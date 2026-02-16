@@ -1,0 +1,23 @@
+# Claude Code
+.claude/
+
+# IDE
+.idea/
+.vscode/
+*.suo
+*.user
+
+# .NET
+bin/
+obj/
+*.dll
+*.exe
+*.pdb
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+*.local
