@@ -1,0 +1,4 @@
+@viewModel OptimalyTrading.Web.ViewModels.TradingMasterPageViewModel, OptimalyTrading.Web
+
+<!-- Logo - placeholder -->
+<span class="fw-bold text-white">OptimalyTrading</span>

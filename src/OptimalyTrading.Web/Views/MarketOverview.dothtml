@@ -1,0 +1,7 @@
+@viewModel OptimalyTrading.Web.ViewModels.MarketOverviewViewModel, OptimalyTrading.Web
+@masterPage Views/MasterPages/TradingMasterPage.dotmaster
+
+<dot:Content ContentPlaceHolderID="MainContent">
+    <h1>Market Overview</h1>
+    <p>Stránka se připravuje...</p>
+</dot:Content>

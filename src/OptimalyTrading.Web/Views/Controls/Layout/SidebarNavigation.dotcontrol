@@ -1,0 +1,5 @@
+@viewModel OptimalyTrading.Web.ViewModels.TradingMasterPageViewModel, OptimalyTrading.Web
+
+<!-- SidebarNavigation - placeholder, bude implementován v příslušné fázi -->
+<div class="sidebar-nav">
+</div>

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="13.0.1" />
+    <PackageReference Include="DotVVM.AspNetCore" Version="4.3.5" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\OptimalyTrading.Web\OptimalyTrading.Web.csproj" />
+    <ProjectReference Include="..\src\OptimalyTrading.ServiceLayer\OptimalyTrading.ServiceLayer.csproj" />
+    <ProjectReference Include="..\src\OptimalyTrading.DataLayer\OptimalyTrading.DataLayer.csproj" />
+    <ProjectReference Include="..\src\OptimalyTrading.UtilitiesLayer\OptimalyTrading.UtilitiesLayer.csproj" />
+  </ItemGroup>
+
+  <!-- DotVVM views z Web projektu linkované do host projektu (DotVVM N-tier konvence) -->
+  <ItemGroup>
+    <Content Include="..\src\OptimalyTrading.Web\Views\**\*.*"
+             Link="Views\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

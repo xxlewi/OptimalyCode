@@ -1,0 +1,250 @@
+@viewModel OptimalyTrading.Web.ViewModels.TradingMasterPageViewModel, OptimalyTrading.Web
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OptimalyTrading</title>
+
+    <!-- Tabler CSS -->
+    <link href="~/dist/css/tabler.min.css" rel="stylesheet" />
+    <link href="~/dist/css/tabler-icons.min.css" rel="stylesheet" />
+
+    <!-- OptimalyTrading Custom CSS -->
+    <link href="~/css/ot-variables.css" rel="stylesheet" />
+    <link href="~/css/ot-components.css" rel="stylesheet" />
+    <link href="~/css/ot-charts.css" rel="stylesheet" />
+    <link href="~/css/ot-pages.css" rel="stylesheet" />
+
+    <dot:ContentPlaceHolder ID="HeadContent" />
+</head>
+<body>
+    <div class="page">
+        <!-- Sidebar -->
+        <aside class="navbar navbar-vertical navbar-expand-lg" style="background-color: var(--ot-bg-dark, #1e293b);">
+            <div class="container-fluid">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <!-- Logo -->
+                <h1 class="navbar-brand navbar-brand-autodark">
+                    <a href="~/">
+                        <span class="text-white fw-bold">OptimalyTrading</span>
+                    </a>
+                </h1>
+
+                <!-- Sidebar Menu -->
+                <div class="collapse navbar-collapse" id="sidebar-menu">
+                    <ul class="navbar-nav pt-lg-3">
+                        <!-- Dashboard -->
+                        <li class="nav-item">
+                            <a class="nav-link" href="~/Dashboard">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-layout-dashboard"></i>
+                                </span>
+                                <span class="nav-link-title text-white">Dashboard</span>
+                            </a>
+                        </li>
+
+                        <!-- Market Overview -->
+                        <li class="nav-item">
+                            <a class="nav-link" href="~/MarketOverview">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-world"></i>
+                                </span>
+                                <span class="nav-link-title text-white">Market Overview</span>
+                            </a>
+                        </li>
+
+                        <!-- Instrument Detail -->
+                        <li class="nav-item">
+                            <a class="nav-link" href="~/InstrumentDetail">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-chart-line"></i>
+                                </span>
+                                <span class="nav-link-title text-white">Detail instrumentu</span>
+                            </a>
+                        </li>
+
+                        <!-- My Screens -->
+                        <li class="nav-item">
+                            <a class="nav-link" href="~/MyScreens">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-filter"></i>
+                                </span>
+                                <span class="nav-link-title text-white">Moje Screeny</span>
+                            </a>
+                        </li>
+
+                        <!-- Screen Config -->
+                        <li class="nav-item">
+                            <a class="nav-link" href="~/ScreenConfig">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-settings-2"></i>
+                                </span>
+                                <span class="nav-link-title text-white">Konfigurace</span>
+                            </a>
+                        </li>
+
+                        <!-- History -->
+                        <li class="nav-item">
+                            <a class="nav-link" href="~/History">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-history"></i>
+                                </span>
+                                <span class="nav-link-title text-white">Historie</span>
+                            </a>
+                        </li>
+
+                        <!-- Divider -->
+                        <li class="nav-item">
+                            <hr class="navbar-divider my-3" style="border-color: rgba(255,255,255,0.2);" />
+                        </li>
+
+                        <!-- Alerts -->
+                        <li class="nav-item">
+                            <a class="nav-link" href="~/Alerts">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-bell"></i>
+                                </span>
+                                <span class="nav-link-title text-white">
+                                    Alerty
+                                    <span class="badge bg-danger ms-2" Visible="{value: UnreadAlertsCount > 0}">
+                                        {{value: UnreadAlertsCount}}
+                                    </span>
+                                </span>
+                            </a>
+                        </li>
+                    </ul>
+
+                    <!-- User section at bottom -->
+                    <div class="mt-auto pt-3" style="border-top: 1px solid rgba(255,255,255,0.2);">
+                        <div class="nav-item">
+                            <a class="nav-link px-3" href="#">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-user"></i>
+                                </span>
+                                <span class="nav-link-title text-white">{{value: CurrentUserName}}</span>
+                            </a>
+                        </div>
+                        <div class="nav-item">
+                            <a class="nav-link px-3" href="~/Logout">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-logout"></i>
+                                </span>
+                                <span class="nav-link-title text-white">Odhlásit</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Page wrapper -->
+        <div class="page-wrapper">
+            <!-- Page header -->
+            <div class="page-header d-print-none">
+                <div class="container-xl">
+                    <div class="row g-2 align-items-center">
+                        <div class="col">
+                            <dot:ContentPlaceHolder ID="PageHeader" />
+                        </div>
+                        <div class="col-auto ms-auto d-print-none">
+                            <div class="btn-list">
+                                <!-- Theme Switcher -->
+                                <a href="#" class="btn btn-icon" title="Přepnout motiv" id="theme-switcher">
+                                    <i class="ti ti-sun"></i>
+                                </a>
+
+                                <!-- User Menu -->
+                                <div class="dropdown">
+                                    <a href="#" class="btn btn-icon dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                        <i class="ti ti-settings"></i>
+                                    </a>
+                                    <div class="dropdown-menu dropdown-menu-end">
+                                        <a class="dropdown-item" href="#">
+                                            <i class="ti ti-user me-2"></i>
+                                            Profil
+                                        </a>
+                                        <a class="dropdown-item" href="#">
+                                            <i class="ti ti-settings me-2"></i>
+                                            Nastavení
+                                        </a>
+                                        <div class="dropdown-divider"></div>
+                                        <a class="dropdown-item" href="~/Logout">
+                                            <i class="ti ti-logout me-2"></i>
+                                            Odhlásit
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page body -->
+            <div class="page-body">
+                <div class="container-xl">
+                    <dot:ContentPlaceHolder ID="MainContent" />
+                </div>
+            </div>
+
+            <!-- Page footer -->
+            <footer class="footer footer-transparent d-print-none">
+                <div class="container-xl">
+                    <div class="row text-center align-items-center">
+                        <div class="col-12 col-lg-auto mt-3 mt-lg-0">
+                            <ul class="list-inline list-inline-dots mb-0">
+                                <li class="list-inline-item">
+                                    Copyright &copy; 2026
+                                    <a href="~/" class="link-secondary">OptimalyTrading</a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Tabler JS -->
+    <script src="~/dist/js/tabler.min.js"></script>
+
+    <!-- Theme switcher script -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const themeSwitcher = document.getElementById('theme-switcher');
+            if (themeSwitcher) {
+                themeSwitcher.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const html = document.documentElement;
+                    const currentTheme = html.getAttribute('data-bs-theme');
+                    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+                    html.setAttribute('data-bs-theme', newTheme);
+
+                    // Update icon
+                    const icon = this.querySelector('i');
+                    icon.classList.toggle('ti-sun');
+                    icon.classList.toggle('ti-moon');
+
+                    // Save preference
+                    localStorage.setItem('theme', newTheme);
+                });
+
+                // Load saved theme
+                const savedTheme = localStorage.getItem('theme') || 'light';
+                document.documentElement.setAttribute('data-bs-theme', savedTheme);
+                if (savedTheme === 'dark') {
+                    const icon = themeSwitcher.querySelector('i');
+                    icon.classList.remove('ti-sun');
+                    icon.classList.add('ti-moon');
+                }
+            }
+        });
+    </script>
+
+    <dot:ContentPlaceHolder ID="ScriptContent" />
+</body>
+</html>

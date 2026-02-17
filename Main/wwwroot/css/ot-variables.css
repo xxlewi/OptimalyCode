@@ -1,0 +1,29 @@
+:root {
+    --ot-primary: #206bc4;
+    --ot-secondary: #626976;
+    --ot-success: #2fb344;
+    --ot-danger: #dc2626;
+    --ot-warning: #f59e0b;
+    --ot-info: #4299e1;
+    --ot-bg-dark: #1e293b;
+    --ot-bg-card: #ffffff;
+    --ot-bg-page: #f8fafc;
+    --ot-text-primary: #1f2937;
+    --ot-text-muted: #6b7280;
+    --ot-text-inverse: #ffffff;
+    --ot-border: #e5e7eb;
+    --ot-gradient: linear-gradient(135deg, #667eea, #764ba2);
+    --ot-radius-sm: 0.25rem;
+    --ot-radius-md: 0.5rem;
+    --ot-radius-lg: 0.75rem;
+    --ot-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --ot-shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07);
+}
+
+[data-bs-theme="dark"] {
+    --ot-bg-card: #1e293b;
+    --ot-bg-page: #0f172a;
+    --ot-text-primary: #f1f5f9;
+    --ot-text-muted: #94a3b8;
+    --ot-border: #334155;
+}

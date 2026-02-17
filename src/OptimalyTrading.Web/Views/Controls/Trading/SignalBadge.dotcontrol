@@ -1,0 +1,4 @@
+@viewModel dynamic
+
+<!-- SignalBadge - placeholder -->
+<span class="badge">Signal</span>

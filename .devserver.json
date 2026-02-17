@@ -1,0 +1,15 @@
+{
+  "name": "OptimalyTrading",
+  "appPort": 5083,
+  "additionalPorts": [],
+  "projectPath": "Main",
+  "csprojPath": "Main/Main.csproj",
+  "healthCheckUrl": "http://localhost:5083",
+  "logFile": "/tmp/optimalytrading-devserver.log",
+  "processPattern": "Main.dll",
+  "startupTimeoutSeconds": 30,
+  "defaultBrowserPath": "/",
+  "useHotReload": false,
+  "login": null,
+  "testUsers": []
+}

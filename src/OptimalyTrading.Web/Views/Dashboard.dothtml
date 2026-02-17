@@ -1,0 +1,7 @@
+@viewModel OptimalyTrading.Web.ViewModels.DashboardViewModel, OptimalyTrading.Web
+@masterPage Views/MasterPages/TradingMasterPage.dotmaster
+
+<dot:Content ContentPlaceHolderID="MainContent">
+    <h1>Dashboard</h1>
+    <p>Stránka se připravuje...</p>
+</dot:Content>

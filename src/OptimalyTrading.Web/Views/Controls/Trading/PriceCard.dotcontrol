@@ -1,0 +1,8 @@
+@viewModel dynamic
+
+<!-- PriceCard - placeholder, bude implementován v příslušné fázi -->
+<div class="card">
+    <div class="card-body">
+        <p class="text-muted">PriceCard - připravuje se</p>
+    </div>
+</div>

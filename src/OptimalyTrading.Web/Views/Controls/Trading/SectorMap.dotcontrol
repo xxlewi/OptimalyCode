@@ -1,0 +1,8 @@
+@viewModel dynamic
+
+<!-- SectorMap - placeholder -->
+<div class="card">
+    <div class="card-body">
+        <p class="text-muted">SectorMap - připravuje se</p>
+    </div>
+</div>

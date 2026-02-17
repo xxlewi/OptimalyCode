@@ -1,0 +1,74 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Main", "Main\Main.csproj", "{A1B2C3D4-E5F6-4A1B-8C2D-3E4F5A6B7C8D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{B2C3D4E5-F6A7-4B2C-9D3E-4F5A6B7C8D9E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OptimalyTrading.Domain", "src\OptimalyTrading.Domain\OptimalyTrading.Domain.csproj", "{C3D4E5F6-A7B8-4C3D-AE4F-5A6B7C8D9E0F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OptimalyTrading.DataLayer", "src\OptimalyTrading.DataLayer\OptimalyTrading.DataLayer.csproj", "{D4E5F6A7-B8C9-4D4E-BF5A-6B7C8D9E0F1A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OptimalyTrading.DTO", "src\OptimalyTrading.DTO\OptimalyTrading.DTO.csproj", "{E5F6A7B8-C9D0-4E5F-CA6B-7C8D9E0F1A2B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OptimalyTrading.ServiceLayer", "src\OptimalyTrading.ServiceLayer\OptimalyTrading.ServiceLayer.csproj", "{F6A7B8C9-D0E1-4F6A-DB7C-8D9E0F1A2B3C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OptimalyTrading.UtilitiesLayer", "src\OptimalyTrading.UtilitiesLayer\OptimalyTrading.UtilitiesLayer.csproj", "{A7B8C9D0-E1F2-4A7B-EC8D-9E0F1A2B3C4D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OptimalyTrading.Web", "src\OptimalyTrading.Web\OptimalyTrading.Web.csproj", "{B8C9D0E1-F2A3-4B8C-FD9E-0F1A2B3C4D5E}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{C9D0E1F2-A3B4-4C9D-AE0F-1A2B3C4D5E6F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OptimalyTrading.Tests", "tests\OptimalyTrading.Tests\OptimalyTrading.Tests.csproj", "{D0E1F2A3-B4C5-4D0E-BF1A-2B3C4D5E6F7A}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A1B2C3D4-E5F6-4A1B-8C2D-3E4F5A6B7C8D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-E5F6-4A1B-8C2D-3E4F5A6B7C8D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-E5F6-4A1B-8C2D-3E4F5A6B7C8D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-E5F6-4A1B-8C2D-3E4F5A6B7C8D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C3D4E5F6-A7B8-4C3D-AE4F-5A6B7C8D9E0F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C3D4E5F6-A7B8-4C3D-AE4F-5A6B7C8D9E0F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C3D4E5F6-A7B8-4C3D-AE4F-5A6B7C8D9E0F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C3D4E5F6-A7B8-4C3D-AE4F-5A6B7C8D9E0F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D4E5F6A7-B8C9-4D4E-BF5A-6B7C8D9E0F1A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D4E5F6A7-B8C9-4D4E-BF5A-6B7C8D9E0F1A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D4E5F6A7-B8C9-4D4E-BF5A-6B7C8D9E0F1A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D4E5F6A7-B8C9-4D4E-BF5A-6B7C8D9E0F1A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E5F6A7B8-C9D0-4E5F-CA6B-7C8D9E0F1A2B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E5F6A7B8-C9D0-4E5F-CA6B-7C8D9E0F1A2B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E5F6A7B8-C9D0-4E5F-CA6B-7C8D9E0F1A2B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E5F6A7B8-C9D0-4E5F-CA6B-7C8D9E0F1A2B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F6A7B8C9-D0E1-4F6A-DB7C-8D9E0F1A2B3C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F6A7B8C9-D0E1-4F6A-DB7C-8D9E0F1A2B3C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F6A7B8C9-D0E1-4F6A-DB7C-8D9E0F1A2B3C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F6A7B8C9-D0E1-4F6A-DB7C-8D9E0F1A2B3C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A7B8C9D0-E1F2-4A7B-EC8D-9E0F1A2B3C4D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A7B8C9D0-E1F2-4A7B-EC8D-9E0F1A2B3C4D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A7B8C9D0-E1F2-4A7B-EC8D-9E0F1A2B3C4D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A7B8C9D0-E1F2-4A7B-EC8D-9E0F1A2B3C4D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B8C9D0E1-F2A3-4B8C-FD9E-0F1A2B3C4D5E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B8C9D0E1-F2A3-4B8C-FD9E-0F1A2B3C4D5E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B8C9D0E1-F2A3-4B8C-FD9E-0F1A2B3C4D5E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B8C9D0E1-F2A3-4B8C-FD9E-0F1A2B3C4D5E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D0E1F2A3-B4C5-4D0E-BF1A-2B3C4D5E6F7A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D0E1F2A3-B4C5-4D0E-BF1A-2B3C4D5E6F7A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D0E1F2A3-B4C5-4D0E-BF1A-2B3C4D5E6F7A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D0E1F2A3-B4C5-4D0E-BF1A-2B3C4D5E6F7A}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{C3D4E5F6-A7B8-4C3D-AE4F-5A6B7C8D9E0F} = {B2C3D4E5-F6A7-4B2C-9D3E-4F5A6B7C8D9E}
+		{D4E5F6A7-B8C9-4D4E-BF5A-6B7C8D9E0F1A} = {B2C3D4E5-F6A7-4B2C-9D3E-4F5A6B7C8D9E}
+		{E5F6A7B8-C9D0-4E5F-CA6B-7C8D9E0F1A2B} = {B2C3D4E5-F6A7-4B2C-9D3E-4F5A6B7C8D9E}
+		{F6A7B8C9-D0E1-4F6A-DB7C-8D9E0F1A2B3C} = {B2C3D4E5-F6A7-4B2C-9D3E-4F5A6B7C8D9E}
+		{A7B8C9D0-E1F2-4A7B-EC8D-9E0F1A2B3C4D} = {B2C3D4E5-F6A7-4B2C-9D3E-4F5A6B7C8D9E}
+		{B8C9D0E1-F2A3-4B8C-FD9E-0F1A2B3C4D5E} = {B2C3D4E5-F6A7-4B2C-9D3E-4F5A6B7C8D9E}
+		{D0E1F2A3-B4C5-4D0E-BF1A-2B3C4D5E6F7A} = {C9D0E1F2-A3B4-4C9D-AE0F-1A2B3C4D5E6F}
+	EndGlobalSection
+EndGlobal

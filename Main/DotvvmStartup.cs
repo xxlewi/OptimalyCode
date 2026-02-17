@@ -1,0 +1,46 @@
+using DotVVM.Framework.Configuration;
+using DotVVM.Framework.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Main;
+
+public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
+{
+    public void ConfigureServices(IDotvvmServiceCollection services)
+    {
+    }
+
+    public void Configure(DotvvmConfiguration config, string applicationPath)
+    {
+        ConfigureRoutes(config);
+        ConfigureControls(config);
+        ConfigureResources(config);
+    }
+
+    private void ConfigureRoutes(DotvvmConfiguration config)
+    {
+        config.RouteTable.Add("Default", "", "Views/Dashboard.dothtml");
+        config.RouteTable.Add("Dashboard", "Dashboard", "Views/Dashboard.dothtml");
+        config.RouteTable.Add("MarketOverview", "MarketOverview", "Views/MarketOverview.dothtml");
+        config.RouteTable.Add("InstrumentDetail", "InstrumentDetail", "Views/InstrumentDetail.dothtml");
+        config.RouteTable.Add("MyScreens", "MyScreens", "Views/MyScreens.dothtml");
+        config.RouteTable.Add("ScreenConfig", "ScreenConfig", "Views/ScreenConfig.dothtml");
+        config.RouteTable.Add("History", "History", "Views/History.dothtml");
+    }
+
+    private void ConfigureControls(DotvvmConfiguration config)
+    {
+        config.Markup.AddMarkupControl("ot", "SidebarNavigation", "Views/Controls/Layout/SidebarNavigation.dotcontrol");
+        config.Markup.AddMarkupControl("ot", "Logo", "Views/Controls/Layout/Logo.dotcontrol");
+        config.Markup.AddMarkupControl("ot", "UserMenu", "Views/Controls/Layout/UserMenu.dotcontrol");
+        config.Markup.AddMarkupControl("ot", "PriceCard", "Views/Controls/Trading/PriceCard.dotcontrol");
+        config.Markup.AddMarkupControl("ot", "SignalBadge", "Views/Controls/Trading/SignalBadge.dotcontrol");
+        config.Markup.AddMarkupControl("ot", "RegimeBanner", "Views/Controls/Trading/RegimeBanner.dotcontrol");
+        config.Markup.AddMarkupControl("ot", "SectorMap", "Views/Controls/Trading/SectorMap.dotcontrol");
+        config.Markup.AddMarkupControl("ot", "ToastContainer", "Views/Controls/ToastContainer.dotcontrol");
+    }
+
+    private void ConfigureResources(DotvvmConfiguration config)
+    {
+    }
+}

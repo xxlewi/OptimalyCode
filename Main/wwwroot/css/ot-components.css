@@ -1,0 +1,153 @@
+/* OptimalyTrading - Shared Component Styles */
+/* SRP: Only shared component styles, using CSS custom properties from ot-variables.css */
+
+/* Badge Component */
+.ot-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--ot-spacing-xs) var(--ot-spacing-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 0.25rem;
+  line-height: 1;
+}
+
+.ot-badge-primary {
+  background-color: var(--ot-primary);
+  color: white;
+}
+
+.ot-badge-success {
+  background-color: var(--ot-success);
+  color: white;
+}
+
+.ot-badge-danger {
+  background-color: var(--ot-danger);
+  color: white;
+}
+
+.ot-badge-warning {
+  background-color: var(--ot-warning);
+  color: white;
+}
+
+.ot-badge-info {
+  background-color: var(--ot-info);
+  color: white;
+}
+
+.ot-badge-secondary {
+  background-color: var(--ot-secondary);
+  color: white;
+}
+
+/* Card Component */
+.ot-card {
+  background-color: white;
+  border: 1px solid var(--ot-border);
+  border-radius: 0.5rem;
+  padding: var(--ot-spacing-md);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+}
+
+.ot-card-header {
+  margin-bottom: var(--ot-spacing-md);
+  padding-bottom: var(--ot-spacing-sm);
+  border-bottom: 1px solid var(--ot-border);
+}
+
+.ot-card-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--ot-text-primary);
+  margin: 0;
+}
+
+.ot-card-body {
+  color: var(--ot-text-primary);
+}
+
+/* Banner Component */
+.ot-banner {
+  display: flex;
+  align-items: center;
+  padding: var(--ot-spacing-md);
+  border-radius: 0.5rem;
+  border-left: 4px solid;
+  margin-bottom: var(--ot-spacing-md);
+}
+
+.ot-banner-success {
+  background-color: rgba(47, 179, 68, 0.1);
+  border-left-color: var(--ot-success);
+  color: var(--ot-success);
+}
+
+.ot-banner-danger {
+  background-color: rgba(220, 38, 38, 0.1);
+  border-left-color: var(--ot-danger);
+  color: var(--ot-danger);
+}
+
+.ot-banner-warning {
+  background-color: rgba(245, 158, 11, 0.1);
+  border-left-color: var(--ot-warning);
+  color: var(--ot-warning);
+}
+
+.ot-banner-info {
+  background-color: rgba(66, 153, 225, 0.1);
+  border-left-color: var(--ot-info);
+  color: var(--ot-info);
+}
+
+.ot-banner-icon {
+  margin-right: var(--ot-spacing-sm);
+  font-size: 1.25rem;
+}
+
+.ot-banner-content {
+  flex: 1;
+}
+
+/* Price Change Component */
+.ot-price-change {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.ot-price-change-positive {
+  color: var(--ot-success);
+}
+
+.ot-price-change-negative {
+  color: var(--ot-danger);
+}
+
+.ot-price-change-neutral {
+  color: var(--ot-text-muted);
+}
+
+.ot-price-change-icon {
+  margin-right: var(--ot-spacing-xs);
+  font-size: 0.875rem;
+}
+
+/* Dark Mode Support */
+@media (prefers-color-scheme: dark) {
+  .ot-card {
+    background-color: #1e293b;
+    border-color: #334155;
+  }
+
+  .ot-card-title,
+  .ot-card-body {
+    color: #f1f5f9;
+  }
+
+  .ot-card-header {
+    border-bottom-color: #334155;
+  }
+}
