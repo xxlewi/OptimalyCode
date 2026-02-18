@@ -2,6 +2,581 @@
 @masterPage Views/MasterPages/TradingMasterPage.dotmaster
 
 <dot:Content ContentPlaceHolderID="MainContent">
-    <h1>Market Overview</h1>
-    <p>Stránka se připravuje...</p>
+    <dot:RequiredResource Name="market-overview-module" />
+
+    <!-- Page Header -->
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h1 class="mb-0">Market Overview</h1>
+    </div>
+
+    <!-- [A] SUMMARY STRIP (4 stat karty - vzdy viditelne) -->
+    <div class="row row-cards mb-4">
+
+        <!-- SPY Card -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-primary text-white avatar">
+                                <i class="ti ti-chart-line"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">SPY</div>
+                            <div class="text-muted">S&P 500 ETF</div>
+                        </div>
+                    </div>
+                    <div class="h2 mt-3 mb-1">${{value: SpyPriceFormatted}}</div>
+                    <div class="d-flex align-items-center">
+                        <span class-text-success="{value: SpySummary.IsPositive}"
+                              class-text-danger="{value: !SpySummary.IsPositive}"
+                              class="fw-semibold">
+                            {{value: SpySummary.ChangePercent}}%
+                        </span>
+                        <i class="ti ms-1"
+                           class-ti-trending-up="{value: SpySummary.IsPositive}"
+                           class-ti-trending-down="{value: !SpySummary.IsPositive}"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DXY Card -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-primary text-white avatar">
+                                <i class="ti ti-currency-dollar"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">DXY</div>
+                            <div class="text-muted">Dollar Index</div>
+                        </div>
+                    </div>
+                    <div class="h2 mt-3 mb-1">{{value: DxyPriceFormatted}}</div>
+                    <div class="d-flex align-items-center">
+                        <span class-text-success="{value: DxySummary.IsPositive}"
+                              class-text-danger="{value: !DxySummary.IsPositive}"
+                              class="fw-semibold">
+                            {{value: DxySummary.ChangePercent}}%
+                        </span>
+                        <i class="ti ms-1"
+                           class-ti-trending-up="{value: DxySummary.IsPositive}"
+                           class-ti-trending-down="{value: !DxySummary.IsPositive}"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIX Card (inverzni barveni) -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-primary text-white avatar">
+                                <i class="ti ti-flame"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">VIX</div>
+                            <div class="text-muted">Volatility Index</div>
+                        </div>
+                    </div>
+                    <div class="h2 mt-3 mb-1">{{value: VixPriceFormatted}}</div>
+                    <div class="d-flex align-items-center">
+                        <span class-text-success="{value: !VixSummary.IsPositive}"
+                              class-text-danger="{value: VixSummary.IsPositive}"
+                              class="fw-semibold">
+                            {{value: VixSummary.ChangePercent}}%
+                        </span>
+                        <i class="ti ms-1"
+                           class-ti-trending-down="{value: !VixSummary.IsPositive}"
+                           class-ti-trending-up="{value: VixSummary.IsPositive}"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Sector Card -->
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-primary text-white avatar">
+                                <i class="ti ti-trending-up"></i>
+                            </span>
+                        </div>
+                        <div class="col">
+                            <div class="font-weight-medium">Nejsilnější</div>
+                            <div class="text-muted">Top sektor</div>
+                        </div>
+                    </div>
+                    <div class="h3 mt-3 mb-1">{{value: TopSector.Etf}}</div>
+                    <div class="d-flex align-items-center">
+                        <span class="text-success fw-semibold">+{{value: TopSector.Change1D}}%</span>
+                        <span class="text-muted ms-2 small">{{value: TopSector.SectorName}}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- [B] TABY: [Forex] [Akcie] [Sektory] -->
+    <ul class="nav nav-tabs mb-3" data-bs-toggle="tabs">
+        <li class="nav-item">
+            <a href="#" class="nav-link" class-active="{value: ActiveTab == 'forex'}"
+               Events.Click="{command: SwitchTab('forex')}">
+                Forex
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="#" class="nav-link" class-active="{value: ActiveTab == 'stocks'}"
+               Events.Click="{command: SwitchTab('stocks')}">
+                Akcie
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="#" class="nav-link" class-active="{value: ActiveTab == 'sectors'}"
+               Events.Click="{command: SwitchTab('sectors')}">
+                Sektory
+            </a>
+        </li>
+    </ul>
+
+    <!-- TAB CONTENT -->
+    <div class="tab-content">
+
+        <!-- ========== TAB FOREX ========== -->
+        <div class="tab-pane" class-active="{value: ActiveTab == 'forex'}" Visible="{value: ActiveTab == 'forex'}">
+
+            <!-- [C] FOREX CENOVA TABULKA (plna sirka) -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">Forex páry</h3>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-vcenter card-table">
+                            <thead>
+                                <tr>
+                                    <th>Pár</th>
+                                    <th class="text-end">Cena</th>
+                                    <th class="text-end">Změna</th>
+                                    <th>Denní range</th>
+                                    <th>Signál</th>
+                                    <th>Mini trend (5D)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <dot:Repeater DataSource="{value: ForexPairs}">
+                                    <ItemTemplate>
+                                        <tr style="cursor: pointer;">
+                                            <td>
+                                                <a href="{value: '/InstrumentDetail?Ticker=' + Ticker}"
+                                                   class="fw-semibold text-primary text-decoration-none">
+                                                    {{value: Ticker}}
+                                                </a>
+                                            </td>
+                                            <td class="text-end">{{value: Price}}</td>
+                                            <td class="text-end">
+                                                <span class-text-success="{value: IsPositive}"
+                                                      class-text-danger="{value: !IsPositive}"
+                                                      class="fw-semibold">
+                                                    {{value: ChangePercent}}%
+                                                </span>
+                                                <i class="ti ms-1"
+                                                   class-ti-trending-up="{value: IsPositive}"
+                                                   class-ti-trending-down="{value: !IsPositive}"></i>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted small">
+                                                    {{value: DayLow}} - {{value: DayHigh}}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span Visible="{value: SignalDirection == 1}" class="badge bg-success">LONG</span>
+                                                <span Visible="{value: SignalDirection == 2}" class="badge bg-danger">SHORT</span>
+                                                <span Visible="{value: SignalDirection == 0}" class="badge bg-secondary">NEUT.</span>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted small">—</span>
+                                            </td>
+                                        </tr>
+                                    </ItemTemplate>
+                                    <EmptyDataTemplate>
+                                        <tr>
+                                            <td colspan="6" class="text-center text-muted py-4">
+                                                <i class="ti ti-chart-line-off fs-1 d-block mb-2"></i>
+                                                Žádná data
+                                            </td>
+                                        </tr>
+                                    </EmptyDataTemplate>
+                                </dot:Repeater>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [D] Currency Strength Meter + [E] Korelacni matice -->
+            <div class="row g-3">
+
+                <!-- [D] CURRENCY STRENGTH METER (1/2 sirky) -->
+                <div class="col-lg-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title mb-0">Currency Strength Meter</h3>
+                        </div>
+                        <div class="card-body">
+                            <dot:Repeater DataSource="{value: CurrencyStrength}">
+                                <ItemTemplate>
+                                    <div class="mb-3">
+                                        <div class="d-flex align-items-center justify-content-between mb-1">
+                                            <span class="fw-semibold">{{value: CurrencyCode}}</span>
+                                            <span class-text-success="{value: ChangePercent >= 0}"
+                                                  class-text-danger="{value: ChangePercent < 0}"
+                                                  class="small fw-semibold">
+                                                {{value: ChangePercent}}%
+                                            </span>
+                                        </div>
+                                        <div class="progress" style="height: 10px;">
+                                            <div class="progress-bar"
+                                                 style="{value: 'width: ' + StrengthScore + '%'}"
+                                                 class-bg-success="{value: StrengthScore >= 60}"
+                                                 class-bg-warning="{value: StrengthScore >= 40 && StrengthScore < 60}"
+                                                 class-bg-danger="{value: StrengthScore < 40}"></div>
+                                        </div>
+                                    </div>
+                                </ItemTemplate>
+                                <EmptyDataTemplate>
+                                    <div class="text-center text-muted py-4">
+                                        <i class="ti ti-currency-off fs-1 d-block mb-2"></i>
+                                        Žádná data
+                                    </div>
+                                </EmptyDataTemplate>
+                            </dot:Repeater>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- [E] KORELACNI MATICE (1/2 sirky) -->
+                <div class="col-lg-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title mb-0">Korelační matice</h3>
+                        </div>
+                        <div class="card-body">
+                            <div id="correlation-heatmap"
+                                 data-matrix="{{value: CorrelationMatrixJson}}"
+                                 data-labels="{{value: CorrelationLabelsJson}}">
+                                <div class="text-muted small text-center">
+                                    <i class="ti ti-grid-pattern"></i>
+                                    Korelační matice (7x7)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- ========== TAB AKCIE ========== -->
+        <div class="tab-pane" class-active="{value: ActiveTab == 'stocks'}" Visible="{value: ActiveTab == 'stocks'}">
+
+            <!-- [F] INDEXY + TOP MOVERS (plna sirka) -->
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">Indexy</h3>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-vcenter card-table">
+                            <thead>
+                                <tr>
+                                    <th>Index</th>
+                                    <th class="text-end">Cena</th>
+                                    <th class="text-end">Změna</th>
+                                    <th>Signál</th>
+                                    <th>Mini trend (5D)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <dot:Repeater DataSource="{value: Indices}">
+                                    <ItemTemplate>
+                                        <tr style="cursor: pointer;">
+                                            <td>
+                                                <a href="{value: '/InstrumentDetail?Ticker=' + Ticker}"
+                                                   class="fw-semibold text-primary text-decoration-none">
+                                                    {{value: Ticker}}
+                                                </a>
+                                            </td>
+                                            <td class="text-end">${{value: Price}}</td>
+                                            <td class="text-end">
+                                                <span class-text-success="{value: IsPositive}"
+                                                      class-text-danger="{value: !IsPositive}"
+                                                      class="fw-semibold">
+                                                    {{value: ChangePercent}}%
+                                                </span>
+                                                <i class="ti ms-1"
+                                                   class-ti-trending-up="{value: IsPositive}"
+                                                   class-ti-trending-down="{value: !IsPositive}"></i>
+                                            </td>
+                                            <td>
+                                                <span Visible="{value: SignalDirection == 1}" class="badge bg-success">LONG</span>
+                                                <span Visible="{value: SignalDirection == 2}" class="badge bg-danger">SHORT</span>
+                                                <span Visible="{value: SignalDirection == 0}" class="badge bg-secondary">NEUT.</span>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted small">—</span>
+                                            </td>
+                                        </tr>
+                                    </ItemTemplate>
+                                    <EmptyDataTemplate>
+                                        <tr>
+                                            <td colspan="5" class="text-center text-muted py-4">
+                                                <i class="ti ti-chart-bar-off fs-1 d-block mb-2"></i>
+                                                Žádná data
+                                            </td>
+                                        </tr>
+                                    </EmptyDataTemplate>
+                                </dot:Repeater>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">Top movers</h3>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-vcenter card-table">
+                            <thead>
+                                <tr>
+                                    <th>Ticker</th>
+                                    <th class="text-end">Cena</th>
+                                    <th class="text-end">Změna</th>
+                                    <th>Signál</th>
+                                    <th>Poznámka</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <dot:Repeater DataSource="{value: TopMovers}">
+                                    <ItemTemplate>
+                                        <tr style="cursor: pointer;">
+                                            <td>
+                                                <a href="{value: '/InstrumentDetail?Ticker=' + Ticker}"
+                                                   class="fw-semibold text-primary text-decoration-none">
+                                                    {{value: Ticker}}
+                                                </a>
+                                            </td>
+                                            <td class="text-end">${{value: Price}}</td>
+                                            <td class="text-end">
+                                                <span class-text-success="{value: IsPositive}"
+                                                      class-text-danger="{value: !IsPositive}"
+                                                      class="fw-semibold">
+                                                    {{value: ChangePercent}}%
+                                                </span>
+                                                <i class="ti ms-1"
+                                                   class-ti-trending-up="{value: IsPositive}"
+                                                   class-ti-trending-down="{value: !IsPositive}"></i>
+                                            </td>
+                                            <td>
+                                                <span Visible="{value: SignalDirection == 1}" class="badge bg-success">LONG</span>
+                                                <span Visible="{value: SignalDirection == 2}" class="badge bg-danger">SHORT</span>
+                                                <span Visible="{value: SignalDirection == 0}" class="badge bg-secondary">NEUT.</span>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted small">{{value: Name}}</span>
+                                            </td>
+                                        </tr>
+                                    </ItemTemplate>
+                                    <EmptyDataTemplate>
+                                        <tr>
+                                            <td colspan="5" class="text-center text-muted py-4">
+                                                <i class="ti ti-chart-line-off fs-1 d-block mb-2"></i>
+                                                Žádná data
+                                            </td>
+                                        </tr>
+                                    </EmptyDataTemplate>
+                                </dot:Repeater>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [G] EARNINGS KALENDAR (plna sirka) -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">Earnings kalendář</h3>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-vcenter card-table">
+                            <thead>
+                                <tr>
+                                    <th>Datum</th>
+                                    <th>Ticker</th>
+                                    <th>Firma</th>
+                                    <th>Čas</th>
+                                    <th class="text-end">Est. EPS</th>
+                                    <th class="text-end">Prev. EPS</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <dot:Repeater DataSource="{value: EarningsCalendar}">
+                                    <ItemTemplate>
+                                        <tr class-fw-bold="{value: IsToday || IsTomorrow}"
+                                            style="{value: (IsToday || IsTomorrow) ? 'background-color: rgba(32,107,196,0.05);' : ''}">
+                                            <td>
+                                                <span class="text-muted small">
+                                                    {{value: Date.ToString("dd.MM.yyyy")}}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <a href="{value: '/InstrumentDetail?Ticker=' + Ticker}"
+                                                   class="fw-semibold text-primary text-decoration-none">
+                                                    {{value: Ticker}}
+                                                </a>
+                                            </td>
+                                            <td>{{value: CompanyName}}</td>
+                                            <td>
+                                                <span Visible="{value: Timing == 'BeforeMarket'}" class="badge bg-info-lt">Před open</span>
+                                                <span Visible="{value: Timing == 'AfterMarket'}" class="badge bg-purple-lt">Po zaverce</span>
+                                            </td>
+                                            <td class="text-end">
+                                                <span Visible="{value: EstimatedEps != null}">${{value: EstimatedEps}}</span>
+                                                <span Visible="{value: EstimatedEps == null}">—</span>
+                                            </td>
+                                            <td class="text-end">
+                                                <span Visible="{value: PreviousEps != null}">${{value: PreviousEps}}</span>
+                                                <span Visible="{value: PreviousEps == null}">—</span>
+                                            </td>
+                                        </tr>
+                                    </ItemTemplate>
+                                    <EmptyDataTemplate>
+                                        <tr>
+                                            <td colspan="6" class="text-center text-muted py-4">
+                                                <i class="ti ti-calendar-off fs-1 d-block mb-2"></i>
+                                                Žádné nadcházející earnings
+                                            </td>
+                                        </tr>
+                                    </EmptyDataTemplate>
+                                </dot:Repeater>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ========== TAB SEKTORY ========== -->
+        <div class="tab-pane" class-active="{value: ActiveTab == 'sectors'}" Visible="{value: ActiveTab == 'sectors'}">
+
+            <!-- [H] SEKTOROVA ROTACE (plna sirka) -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title mb-0">Sektorová rotace</h3>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-vcenter card-table">
+                            <thead>
+                                <tr>
+                                    <th>Sektor</th>
+                                    <th>ETF</th>
+                                    <th class="text-end">1D</th>
+                                    <th class="text-end">1W</th>
+                                    <th class="text-end">1M</th>
+                                    <th class="text-end">3M</th>
+                                    <th>Trend</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <dot:Repeater DataSource="{value: Sectors}">
+                                    <ItemTemplate>
+                                        <tr style="cursor: pointer;">
+                                            <td>{{value: SectorName}}</td>
+                                            <td>
+                                                <a href="{value: '/InstrumentDetail?Ticker=' + Etf}"
+                                                   class="fw-semibold text-primary text-decoration-none">
+                                                    {{value: Etf}}
+                                                </a>
+                                            </td>
+                                            <td class="text-end">
+                                                <span class-text-success="{value: Change1D >= 0}"
+                                                      class-text-danger="{value: Change1D < 0}"
+                                                      class="fw-semibold">
+                                                    {{value: Change1D}}%
+                                                </span>
+                                            </td>
+                                            <td class="text-end">
+                                                <span class-text-success="{value: Change1W >= 0}"
+                                                      class-text-danger="{value: Change1W < 0}"
+                                                      class="fw-semibold">
+                                                    {{value: Change1W}}%
+                                                </span>
+                                            </td>
+                                            <td class="text-end">
+                                                <span class-text-success="{value: Change1M >= 0}"
+                                                      class-text-danger="{value: Change1M < 0}"
+                                                      class="fw-semibold">
+                                                    {{value: Change1M}}%
+                                                </span>
+                                            </td>
+                                            <td class="text-end">
+                                                <span class-text-success="{value: Change3M >= 0}"
+                                                      class-text-danger="{value: Change3M < 0}"
+                                                      class="fw-semibold">
+                                                    {{value: Change3M}}%
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span Visible="{value: TrendDirection == 1}">
+                                                    <i class="ti ti-arrow-up text-success"></i>
+                                                    <span class="text-muted small ms-1">Rostoucí</span>
+                                                </span>
+                                                <span Visible="{value: TrendDirection == -1}">
+                                                    <i class="ti ti-arrow-down text-danger"></i>
+                                                    <span class="text-muted small ms-1">Klesající</span>
+                                                </span>
+                                                <span Visible="{value: TrendDirection == 0}">
+                                                    <i class="ti ti-arrows-right text-secondary"></i>
+                                                    <span class="text-muted small ms-1">Flat</span>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </ItemTemplate>
+                                    <EmptyDataTemplate>
+                                        <tr>
+                                            <td colspan="7" class="text-center text-muted py-4">
+                                                <i class="ti ti-chart-bar-off fs-1 d-block mb-2"></i>
+                                                Žádná data o sektorech
+                                            </td>
+                                        </tr>
+                                    </EmptyDataTemplate>
+                                </dot:Repeater>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
 </dot:Content>

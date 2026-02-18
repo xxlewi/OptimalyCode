@@ -24,7 +24,7 @@ public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
         config.RouteTable.Add("Login", "login", "Views/Login.dothtml");
         config.RouteTable.Add("Logout", "logout", "Views/Login.dothtml");
         config.RouteTable.Add("Dashboard", "Dashboard", "Views/Dashboard.dothtml");
-        config.RouteTable.Add("MarketOverview", "MarketOverview", "Views/MarketOverview.dothtml");
+        config.RouteTable.Add("MarketOverview", "market-overview", "Views/MarketOverview.dothtml");
         config.RouteTable.Add("InstrumentDetail", "InstrumentDetail", "Views/InstrumentDetail.dothtml");
         config.RouteTable.Add("MyScreens", "MyScreens", "Views/MyScreens.dothtml");
         config.RouteTable.Add("ScreenConfig", "ScreenConfig", "Views/ScreenConfig.dothtml");
@@ -53,6 +53,22 @@ public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
         {
             Location = new UrlResourceLocation("~/css/ot-components.css"),
             Dependencies = new[] { "ot-variables" }
+        });
+
+        config.Resources.Register("apexcharts", new ScriptResource
+        {
+            Location = new UrlResourceLocation("~/lib/apexcharts/apexcharts.min.js")
+        });
+
+        config.Resources.Register("lightweight-charts", new ScriptResource
+        {
+            Location = new UrlResourceLocation("~/lib/lightweight-charts/lightweight-charts.standalone.production.js")
+        });
+
+        config.Resources.Register("market-overview-module", new ScriptModuleResource(
+            new UrlResourceLocation("~/js/pages/market-overview-module.js"))
+        {
+            Dependencies = new[] { "apexcharts", "lightweight-charts" }
         });
     }
 }

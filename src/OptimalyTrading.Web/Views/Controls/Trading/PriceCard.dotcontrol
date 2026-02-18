@@ -1,7 +1,31 @@
-<!-- PriceCard control - placeholder pro budoucí použití -->
-<!-- Pro aktuální implementaci je price display přímo v jednotlivých views -->
-<div class="card">
-    <div class="card-body text-center text-muted">
-        <p class="mb-0">PriceCard control - připraveno pro reuse</p>
+@baseType DotVVM.Framework.Controls.DotvvmMarkupControl, DotVVM.Framework
+@property string Icon
+@property string Title
+@property decimal Price
+@property decimal Change
+@property decimal ChangePercent
+@property bool IsInverse = false
+
+<div class="card card-sm">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <div class="col-auto">
+                <span class="bg-primary text-white avatar">
+                    <i class="ti ti-{{value: Icon}}"></i>
+                </span>
+            </div>
+            <div class="col">
+                <div class="font-weight-medium">
+                    {{value: Title}}
+                </div>
+                <div class="text-muted">
+                    <h3 class="mb-1">{{value: Price}}</h3>
+                    <span class="text-{{value: (IsInverse ? (Change < 0) : (Change >= 0)) ? 'success' : 'danger'}}">
+                        <i class="ti ti-{{value: (IsInverse ? (Change < 0) : (Change >= 0)) ? 'trending-up' : 'trending-down'}}"></i>
+                        {{value: ChangePercent}}%
+                    </span>
+                </div>
+            </div>
+        </div>
     </div>
 </div>

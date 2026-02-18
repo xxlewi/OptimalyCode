@@ -1,0 +1,125 @@
+{
+  "projectName": "OptimalyTrading",
+  "projectType": "dotvvm-web",
+  "framework": "net9.0",
+  "structure": {
+    "solutionFile": "OptimalyTrading.sln",
+    "allowedTopLevelDirectories": [],
+    "layers": {
+      "Host": {
+        "path": "Main",
+        "description": "ASP.NET Core host project (DotVVM startup, DI configuration)",
+        "allowedDependencies": ["Web", "BL", "DAL", "DTO", "Domain", "Utilities"]
+      },
+      "Web": {
+        "path": "src/OptimalyTrading.Web",
+        "description": "Presentation layer (Views, ViewModels, Controls)",
+        "allowedDependencies": ["BL", "DTO", "Domain", "Utilities"]
+      },
+      "BL": {
+        "path": "src/OptimalyTrading.ServiceLayer",
+        "description": "Business logic layer (Services)",
+        "allowedDependencies": ["DAL", "DTO", "Domain", "Utilities"]
+      },
+      "DAL": {
+        "path": "src/OptimalyTrading.DataLayer",
+        "description": "Data access layer (Repositories, EF Core)",
+        "allowedDependencies": ["DTO", "Domain"]
+      },
+      "DTO": {
+        "path": "src/OptimalyTrading.DTO",
+        "description": "Data Transfer Objects",
+        "allowedDependencies": ["Domain"]
+      },
+      "Domain": {
+        "path": "src/OptimalyTrading.Domain",
+        "description": "Domain models and interfaces",
+        "allowedDependencies": []
+      },
+      "Utilities": {
+        "path": "src/OptimalyTrading.UtilitiesLayer",
+        "description": "Shared utilities and helpers",
+        "allowedDependencies": ["Domain"]
+      }
+    }
+  },
+  "patterns": {
+    "viewModel": {
+      "location": "src/OptimalyTrading.Web/ViewModels",
+      "baseClass": "DotvvmViewModelBase",
+      "namingPattern": "{Name}ViewModel.cs",
+      "rules": [
+        "Must inherit from DotvvmViewModelBase or MasterPage ViewModel",
+        "Use async Init() for data loading",
+        "Aggregation fields calculate in PreRender()"
+      ]
+    },
+    "service": {
+      "location": "src/OptimalyTrading.ServiceLayer/Services",
+      "interfaceLocation": "src/OptimalyTrading.ServiceLayer/Services",
+      "namingPattern": "{Name}Service.cs / I{Name}Service.cs",
+      "rules": [
+        "Always create interface",
+        "Register in DI container in Program.cs",
+        "Use async methods for I/O"
+      ]
+    },
+    "control": {
+      "location": "src/OptimalyTrading.Web/Controls",
+      "namingPattern": "{Name}.dothtml + {Name}.cs",
+      "rules": [
+        "DotVVM markup control with code-behind",
+        "Register in DotvvmStartup.cs"
+      ]
+    }
+  },
+  "codeRules": {
+    "general": {
+      "maxMethodLines": 30,
+      "maxClassLines": 300,
+      "maxParameters": 5,
+      "maxCyclomaticComplexity": 10
+    },
+    "naming": {
+      "privateFields": "_camelCase",
+      "publicProperties": "PascalCase",
+      "localVariables": "camelCase",
+      "constants": "UPPER_SNAKE_CASE",
+      "asyncMethods": "*Async"
+    },
+    "forbidden": [
+      {
+        "pattern": "Thread.Sleep",
+        "reason": "Use await Task.Delay() instead",
+        "severity": "error"
+      },
+      {
+        "pattern": "Console.Write",
+        "reason": "Use ILogger instead",
+        "severity": "warning"
+      }
+    ]
+  },
+  "dotvvm": {
+    "enabled": true,
+    "checkBindingConstraints": true,
+    "forbiddenInValueBinding": [
+      {
+        "pattern": "ToString\\(\"[A-Z]",
+        "exception": "ToString(\"dd",
+        "reason": "Format strings (except dates) cannot be translated to JavaScript"
+      },
+      {
+        "pattern": "Math\\.Round",
+        "reason": "Math.Round cannot be translated to JavaScript"
+      }
+    ]
+  },
+  "solid": {
+    "checkSingleResponsibility": true,
+    "checkOpenClosed": true,
+    "checkLiskovSubstitution": false,
+    "checkInterfaceSegregation": true,
+    "checkDependencyInversion": true
+  }
+}

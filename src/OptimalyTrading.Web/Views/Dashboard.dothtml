@@ -66,9 +66,7 @@
 
                                 <!-- Direction badge -->
                                 <div class="me-3" style="min-width: 70px;">
-                                    <span Visible="{value: Direction == 1}" class="badge bg-success">LONG</span>
-                                    <span Visible="{value: Direction == 2}" class="badge bg-danger">SHORT</span>
-                                    <span Visible="{value: Direction == 0}" class="badge bg-secondary">NEUTRAL</span>
+                                    <ot:SignalBadge Direction="{value: Direction}" />
                                 </div>
 
                                 <!-- Confidence progress bar -->

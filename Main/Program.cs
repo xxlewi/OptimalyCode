@@ -16,6 +16,7 @@ builder.Services.AddMockServices();
 builder.Services.AddTransient<TradingMasterPageViewModel>();
 builder.Services.AddTransient<DashboardViewModel>();
 builder.Services.AddTransient<LoginViewModel>();
+builder.Services.AddTransient<MarketOverviewViewModel>();
 
 var app = builder.Build();
 
