@@ -24,3 +24,17 @@ Thumbs.db
 .env
 *.local
 appsettings.Development.json
+
+# Temp/backup files
+*.tmp
+*.bak
+*.bak2
+
+# Agent test artifacts (Playwright V9.0 agent creates these)
+test-*.js
+test-*.mjs
+test-summary.txt
+tests/screenshots/
+
+# Screenshots (agent testing artifacts)
+/*.png
