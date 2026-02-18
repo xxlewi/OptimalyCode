@@ -13,7 +13,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFundamentalService, MockFundamentalService>();
         services.AddScoped<IScreenService, MockScreenService>();
         services.AddScoped<ISignalService, MockSignalService>();
-        services.AddScoped<IAlertService, MockAlertService>();
+        services.AddSingleton<IAlertService, MockAlertService>();
         services.AddScoped<IMarketRegimeService, MockMarketRegimeService>();
         services.AddScoped<IEconomicCalendarService, MockEconomicCalendarService>();
         services.AddScoped<ISentimentService, MockSentimentService>();

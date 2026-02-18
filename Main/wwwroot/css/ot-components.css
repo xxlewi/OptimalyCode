@@ -135,6 +135,112 @@
   font-size: 0.875rem;
 }
 
+/* Regime Banner Component */
+.regime-banner {
+  display: flex;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.5rem;
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.regime-banner.regime-risk-on {
+  background: linear-gradient(135deg, #2fb344, #10b981);
+}
+
+.regime-banner.regime-risk-off {
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+}
+
+.regime-banner.regime-neutral {
+  background: linear-gradient(135deg, #626976, #9ca3af);
+}
+
+.regime-banner-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.regime-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.regime-title {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.85;
+}
+
+.regime-type-badge {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.regime-metrics {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.regime-metric-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.regime-metric-link:hover {
+  opacity: 0.85;
+}
+
+.regime-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.regime-metric-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.8;
+}
+
+.regime-metric-value {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.regime-metric-change {
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.regime-separator {
+  width: 1px;
+  height: 2.5rem;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.text-positive {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.text-negative {
+  color: rgba(255, 220, 220, 0.95);
+}
+
 /* Dark Mode Support */
 @media (prefers-color-scheme: dark) {
   .ot-card {

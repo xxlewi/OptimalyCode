@@ -2,6 +2,7 @@ using Main;
 using OptimalyTrading.DataLayer.Extensions;
 using OptimalyTrading.ServiceLayer.Extensions;
 using OptimalyTrading.UtilitiesLayer.MappingProfiles;
+using OptimalyTrading.Web.ViewModels;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +12,10 @@ builder.Services.AddDotVVM<DotvvmStartup>();
 builder.Services.AddDataLayer(builder.Configuration);
 builder.Services.AddAutoMapper(typeof(AppMappingProfile));
 builder.Services.AddMockServices();
+
+builder.Services.AddTransient<TradingMasterPageViewModel>();
+builder.Services.AddTransient<DashboardViewModel>();
+builder.Services.AddTransient<LoginViewModel>();
 
 var app = builder.Build();
 

@@ -1,4 +1,5 @@
 using DotVVM.Framework.Configuration;
+using DotVVM.Framework.ResourceManagement;
 using DotVVM.Framework.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,6 +21,8 @@ public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
     private void ConfigureRoutes(DotvvmConfiguration config)
     {
         config.RouteTable.Add("Default", "", "Views/Dashboard.dothtml");
+        config.RouteTable.Add("Login", "login", "Views/Login.dothtml");
+        config.RouteTable.Add("Logout", "logout", "Views/Login.dothtml");
         config.RouteTable.Add("Dashboard", "Dashboard", "Views/Dashboard.dothtml");
         config.RouteTable.Add("MarketOverview", "MarketOverview", "Views/MarketOverview.dothtml");
         config.RouteTable.Add("InstrumentDetail", "InstrumentDetail", "Views/InstrumentDetail.dothtml");
@@ -42,5 +45,14 @@ public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
 
     private void ConfigureResources(DotvvmConfiguration config)
     {
+        config.Resources.Register("ot-variables", new StylesheetResource
+        {
+            Location = new UrlResourceLocation("~/css/ot-variables.css")
+        });
+        config.Resources.Register("ot-components", new StylesheetResource
+        {
+            Location = new UrlResourceLocation("~/css/ot-components.css"),
+            Dependencies = new[] { "ot-variables" }
+        });
     }
 }

@@ -1,4 +1,74 @@
-@viewModel dynamic
+@viewModel OptimalyTrading.DTO.MarketRegimeDto, OptimalyTrading.DTO
 
-<!-- RegimeBanner - placeholder -->
-<div class="alert alert-info">Tržní režim - připravuje se</div>
+<div class="regime-banner"
+     class-regime-risk-on="{value: RegimeType == 0}"
+     class-regime-risk-off="{value: RegimeType == 1}"
+     class-regime-neutral="{value: RegimeType == 2}">
+
+    <div class="regime-banner-inner">
+
+        <div class="regime-label">
+            <span class="regime-title">TRŽNÍ REŽIM:</span>
+            <span class="regime-type-badge">
+                <span Visible="{value: RegimeType == 0}">RISK-ON</span>
+                <span Visible="{value: RegimeType == 1}">RISK-OFF</span>
+                <span Visible="{value: RegimeType == 2}">NEUTRAL</span>
+            </span>
+        </div>
+
+        <div class="regime-metrics">
+
+            <a href="/InstrumentDetail?Ticker=VIX" class="regime-metric-link">
+                <div class="regime-metric">
+                    <span class="regime-metric-label">VIX</span>
+                    <span class="regime-metric-value">{{value: VIX}}</span>
+                    <span class="regime-metric-change"
+                          class-text-positive="{value: VIXChange >= 0}"
+                          class-text-negative="{value: VIXChange < 0}">
+                        <i class="ti"
+                           class-ti-trending-up="{value: VIXChange >= 0}"
+                           class-ti-trending-down="{value: VIXChange < 0}"></i>
+                        {{value: VIXChange}}
+                    </span>
+                </div>
+            </a>
+
+            <div class="regime-separator"></div>
+
+            <a href="/InstrumentDetail?Ticker=SPY" class="regime-metric-link">
+                <div class="regime-metric">
+                    <span class="regime-metric-label">SPY</span>
+                    <span class="regime-metric-value">${{value: SPY}}</span>
+                    <span class="regime-metric-change"
+                          class-text-positive="{value: SPYChange >= 0}"
+                          class-text-negative="{value: SPYChange < 0}">
+                        <i class="ti"
+                           class-ti-trending-up="{value: SPYChange >= 0}"
+                           class-ti-trending-down="{value: SPYChange < 0}"></i>
+                        {{value: SPYChange}}%
+                    </span>
+                </div>
+            </a>
+
+            <div class="regime-separator"></div>
+
+            <a href="/InstrumentDetail?Ticker=DXY" class="regime-metric-link">
+                <div class="regime-metric">
+                    <span class="regime-metric-label">DXY</span>
+                    <span class="regime-metric-value">{{value: DXY}}</span>
+                    <span class="regime-metric-change"
+                          class-text-positive="{value: DXYChange >= 0}"
+                          class-text-negative="{value: DXYChange < 0}">
+                        <i class="ti"
+                           class-ti-trending-up="{value: DXYChange >= 0}"
+                           class-ti-trending-down="{value: DXYChange < 0}"></i>
+                        {{value: DXYChange}}%
+                    </span>
+                </div>
+            </a>
+
+        </div>
+
+    </div>
+
+</div>

@@ -9,4 +9,6 @@ public class TradingMasterPageViewModel : DotvvmViewModelBase
     public int UnreadAlertsCount { get; set; } = 3;
 
     public bool IsDarkMode { get; set; }
+
+    public string TodayText { get; set; } = DateTime.Now.ToString("dd.MM.yyyy");
 }

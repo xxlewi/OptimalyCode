@@ -1,0 +1,39 @@
+@viewModel OptimalyTrading.Web.ViewModels.LoginViewModel, OptimalyTrading.Web
+@masterPage Views/MasterPages/AuthLayout.dotmaster
+
+<dot:Content ContentPlaceHolderID="MainContent">
+    <div class="card card-md">
+        <div class="card-body">
+            <h2 class="h2 text-center mb-4">OptimalyTrading</h2>
+            <p class="text-center text-muted mb-4">Přihlášení do platformy</p>
+
+            <div class="alert alert-danger" Visible="{value: ErrorMessage != null}">
+                {{value: ErrorMessage}}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Uživatelské jméno</label>
+                <dot:TextBox Text="{value: Username}"
+                             class="form-control"
+                             placeholder="Zadejte uživatelské jméno"
+                             autocomplete="off" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Heslo</label>
+                <dot:TextBox Text="{value: Password}"
+                             Type="Password"
+                             class="form-control"
+                             placeholder="Zadejte heslo"
+                             autocomplete="off" />
+            </div>
+
+            <div class="form-footer">
+                <dot:Button Text="Přihlásit se"
+                            IsSubmitButton="true"
+                            Click="{command: Login()}"
+                            class="btn btn-primary w-100" />
+            </div>
+        </div>
+    </div>
+</dot:Content>

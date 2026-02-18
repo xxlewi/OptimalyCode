@@ -1,4 +1,6 @@
 @viewModel OptimalyTrading.Web.ViewModels.TradingMasterPageViewModel, OptimalyTrading.Web
+@resource ot-variables
+@resource ot-components
 <!DOCTYPE html>
 <html lang="cs">
 <head>
