@@ -5,7 +5,7 @@
 
     <!-- Page Header -->
     <div class="d-flex align-items-center justify-content-between mb-3">
-        <h1 class="mb-0">Dashboard</h1>
+        <h1 class="mb-0" id="dashboard-page-title">Dashboard</h1>
         <span class="text-muted">Dnes: {{value: TodayDateText}}</span>
     </div>
 
@@ -15,27 +15,30 @@
     </div>
 
     <!-- [B] Alerty strip (podmíněně viditelný) -->
-    <div class="mb-3" Visible="{value: UnreadAlertCount > 0}">
-        <div class="d-flex align-items-center flex-wrap gap-2 px-3 py-2"
+    <div id="alerts-strip" class="mb-3" Visible="{value: UnreadAlertCount > 0}">
+        <div class="px-3 py-2"
              style="background-color: rgba(245,158,11,0.1); border-left: 4px solid var(--ot-warning, #f59e0b); border-radius: 4px;">
-            <span class="fw-bold me-2">
-                <i class="ti ti-alert-triangle text-warning me-1"></i>
-                {{value: UnreadAlertCount}} nepřečtené:
-            </span>
-            <dot:Repeater DataSource="{value: ActiveAlerts}" RenderSettings.Mode="Client">
-                <ItemTemplate>
-                    <span Visible="{value: IsRead == false}" class="d-inline-flex align-items-center gap-1 me-3">
-                        <span class="badge bg-warning-lt">
-                            <i class="ti ti-bell me-1"></i>
-                            {{value: Message}}
-                            <span class="text-muted ms-1 small">{{value: TriggeredAt.ToString("dd.MM. HH:mm")}}</span>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <span class="fw-bold me-2">
+                    <i class="ti ti-alert-triangle text-warning me-1"></i>
+                    <span class="badge bg-warning-lt">{{value: UnreadAlertCount}} nepřečtené</span>
+                </span>
+                <dot:Repeater DataSource="{value: ActiveAlerts}" RenderSettings.Mode="Client">
+                    <ItemTemplate>
+                        <span Visible="{value: IsRead == false}" class="d-inline-flex align-items-center gap-1 me-3">
+                            <span class="text-warning-emphasis small fw-semibold">
+                                <i class="ti ti-bell me-1"></i>
+                                {{value: Message}}
+                                <span class="text-muted ms-1">{{value: TriggeredAtFormattedText}}</span>
+                            </span>
                         </span>
-                        <dot:Button Text="Přečíst"
-                                    class="btn btn-sm btn-outline-warning py-0 px-1"
-                                    Click="{command: _root.MarkAlertRead(Id)}" />
-                    </span>
-                </ItemTemplate>
-            </dot:Repeater>
+                    </ItemTemplate>
+                </dot:Repeater>
+                <dot:Button Text="Přečíst"
+                            class="btn btn-sm btn-outline-warning py-0 px-1"
+                            Click="{command: MarkAlertRead(FirstUnreadAlertId)}"
+                            Visible="{value: FirstUnreadAlertId > 0}" />
+            </div>
         </div>
     </div>
 
@@ -43,20 +46,20 @@
     <div class="row g-3 mb-3">
 
         <!-- [C] Dnešní signály (col-lg-8) -->
-        <div class="col-lg-8">
+        <div class="col-lg-8" id="signals-section">
             <div class="card h-100">
                 <div class="card-header d-flex align-items-center justify-content-between">
-                    <h3 class="card-title mb-0">Dnešní signály</h3>
+                    <h3 class="card-title mb-0" id="signals-card-title">Dnešní signály</h3>
                     <span class="badge bg-primary">{{value: TodaySignals.Count}}</span>
                 </div>
                 <div class="card-body p-0">
                     <dot:Repeater DataSource="{value: TodaySignals}" RenderSettings.Mode="Client">
                         <ItemTemplate>
-                            <div class="d-flex align-items-center px-3 py-2" style="border-bottom: 1px solid var(--ot-border, #e5e7eb);">
+                            <div class="d-flex align-items-center px-3 py-2 signal-row" style="border-bottom: 1px solid var(--ot-border, #e5e7eb);">
 
                                 <!-- Ticker -->
                                 <div class="me-3" style="min-width: 80px;">
-                                    <a href="{value: '/InstrumentDetail?Ticker=' + Ticker}" class="fw-bold text-primary fs-5 text-decoration-none">
+                                    <a href="{value: '/InstrumentDetail?Ticker=' + Ticker}" class="signal-ticker-link fw-bold text-primary fs-5 text-decoration-none">
                                         {{value: Ticker}}
                                     </a>
                                 </div>
@@ -71,7 +74,7 @@
                                 <!-- Confidence progress bar -->
                                 <div class="me-3 flex-grow-1" style="max-width: 160px;">
                                     <div class="d-flex align-items-center gap-2">
-                                        <div class="progress flex-grow-1" style="height: 8px;">
+                                        <div class="progress flex-grow-1 confidence-bar" style="height: 8px;">
                                             <div class="progress-bar"
                                                  style="{value: 'width: ' + Confidence + '%'}"
                                                  class-bg-success="{value: Confidence >= 70}"
@@ -101,7 +104,7 @@
 
                                 <!-- Čas signálu -->
                                 <div class="text-muted small ms-auto">
-                                    {{value: GeneratedAt.ToString("dd.MM. HH:mm")}}
+                                    {{value: GeneratedAtFormattedText}}
                                 </div>
 
                             </div>
@@ -115,16 +118,21 @@
                     </dot:Repeater>
                 </div>
                 <div class="card-footer text-end">
-                    <a href="~/MyScreens" class="text-muted small">Zobrazit vše →</a>
+                    <a href="~/MyScreens?source=signals" class="text-muted small">Zobrazit vše →</a>
                 </div>
             </div>
         </div>
 
         <!-- [D] Sektorová mapa (col-lg-4) -->
-        <div class="col-lg-4">
-            <div class="card h-100">
+        <div class="col-lg-4" id="sectors-section">
+            <div class="card h-100" id="sectors-card">
                 <div class="card-header">
-                    <h3 class="card-title mb-0">Sektory</h3>
+                    <h3 class="mb-0" id="sectors-card-title">Sektory</h3>
+                </div>
+                <div class="px-3 pt-2 pb-1">
+                    <div class="progress" style="height: 4px;" title="Celková síla trhu">
+                        <div class="progress-bar bg-success" style="width: 65%"></div>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <dot:Repeater DataSource="{value: Sectors}" RenderSettings.Mode="Client">
@@ -139,11 +147,11 @@
                                     <div class="text-muted" style="font-size: 0.75rem;">{{value: Name}}</div>
                                 </div>
 
-                                <!-- Progress bar -->
+                                <!-- Sector progress bar (using sector-bar class instead of progress) -->
                                 <div class="flex-grow-1 me-2">
-                                    <div class="progress" style="height: 6px;">
-                                        <div class="progress-bar"
-                                             style="{value: 'width: ' + (Change >= 0 ? Change : -Change) + '%'}"
+                                    <div class="sector-bar" style="height: 6px; background-color: #e9ecef; border-radius: 0.25rem; overflow: hidden;">
+                                        <div class="sector-bar-fill"
+                                             style="{value: 'width: ' + (Change >= 0 ? Change : -Change) + '%; height: 100%;'}"
                                              class-bg-success="{value: Change >= 0}"
                                              class-bg-danger="{value: Change < 0}"></div>
                                     </div>
@@ -177,11 +185,14 @@
     </div>
 
     <!-- [E] Nadcházející události (plná šířka) -->
-    <div class="row">
+    <div class="row" id="events-section">
         <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h3 class="card-title mb-0">Nadcházející události</h3>
+            <div class="card" id="events-card">
+                <div class="card-header d-flex align-items-center justify-content-between">
+                    <h3 class="mb-0" id="events-card-title">Nadcházející události</h3>
+                    <span class="badge bg-danger-lt text-danger" Visible="{value: HasHighImpactEvents}">
+                        <i class="ti ti-alert-circle me-1"></i>HIGH
+                    </span>
                 </div>
                 <div class="card-body p-0">
                     <dot:Repeater DataSource="{value: UpcomingEvents}" RenderSettings.Mode="Client">
@@ -201,13 +212,13 @@
 
                                 <!-- Impact indikátor -->
                                 <div class="me-3" style="min-width: 100px;">
-                                    <span Visible="{value: Impact == 3}" class="badge bg-danger-lt text-danger">
+                                    <span Visible="{value: Impact == 3}" class="badge ot-impact-high text-danger">
                                         <i class="ti ti-circle-filled me-1"></i>HIGH
                                     </span>
-                                    <span Visible="{value: Impact == 2}" class="badge bg-warning-lt text-warning">
+                                    <span Visible="{value: Impact == 2}" class="badge ot-impact-medium text-warning">
                                         <i class="ti ti-circle-filled me-1"></i>MEDIUM
                                     </span>
-                                    <span Visible="{value: Impact == 1}" class="badge bg-secondary-lt text-secondary">
+                                    <span Visible="{value: Impact == 1}" class="badge ot-impact-low text-secondary">
                                         <i class="ti ti-circle-filled me-1"></i>LOW
                                     </span>
                                 </div>

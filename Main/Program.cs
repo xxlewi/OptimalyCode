@@ -10,7 +10,7 @@ builder.WebHost.UseUrls("http://localhost:5083");
 
 builder.Services.AddDotVVM<DotvvmStartup>();
 builder.Services.AddDataLayer(builder.Configuration);
-builder.Services.AddAutoMapper(typeof(AppMappingProfile));
+builder.Services.AddAutoMapper(typeof(AppMappingProfile).Assembly);
 builder.Services.AddMockServices();
 
 builder.Services.AddTransient<TradingMasterPageViewModel>();

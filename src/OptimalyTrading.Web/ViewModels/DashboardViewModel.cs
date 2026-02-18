@@ -21,6 +21,8 @@ public class DashboardViewModel : TradingMasterPageViewModel
     public List<SectorPerformanceDto> Sectors { get; set; } = new();
     public List<EconomicEventDto> UpcomingEvents { get; set; } = new();
     public int UnreadAlertCount { get; set; }
+    public int FirstUnreadAlertId { get; set; }
+    public bool HasHighImpactEvents { get; set; }
     public string TodayDateText { get; set; } = DateTime.Today.ToString("dd.MM.yyyy");
 
     public DashboardViewModel(
@@ -72,11 +74,13 @@ public class DashboardViewModel : TradingMasterPageViewModel
                 Title = a.Message,
                 Message = a.Message,
                 TriggeredAt = a.TriggeredAt,
+                TriggeredAtFormattedText = a.TriggeredAt.ToString("dd.MM. HH:mm"),
                 IsRead = a.ReadAt != null,
                 Channel = a.Channel,
                 RelatedTicker = null
             }).ToList();
             UnreadAlertCount = ActiveAlerts.Count(a => !a.IsRead);
+            FirstUnreadAlertId = ActiveAlerts.FirstOrDefault(a => !a.IsRead)?.Id ?? 0;
 
             var signals = await signalsTask;
             TodaySignals = signals.Take(5).Select(s => new SignalDto
@@ -90,6 +94,7 @@ public class DashboardViewModel : TradingMasterPageViewModel
                 TakeProfit = s.TakeProfit ?? 0m,
                 RiskRewardRatio = 0m,
                 GeneratedAt = s.GeneratedAt,
+                GeneratedAtFormattedText = s.GeneratedAt.ToString("dd.MM. HH:mm"),
                 Modules = s.Modules.Split(',', StringSplitOptions.RemoveEmptyEntries)
             }).ToList();
 
@@ -117,6 +122,7 @@ public class DashboardViewModel : TradingMasterPageViewModel
                     ? new[] { "Forex", "Akcie" }
                     : new[] { "Forex" }
             }).ToList();
+            HasHighImpactEvents = UpcomingEvents.Any(e => e.Impact == EventImpact.High);
         }
 
         await base.PreRender();
@@ -132,10 +138,12 @@ public class DashboardViewModel : TradingMasterPageViewModel
             Title = a.Message,
             Message = a.Message,
             TriggeredAt = a.TriggeredAt,
+            TriggeredAtFormattedText = a.TriggeredAt.ToString("dd.MM. HH:mm"),
             IsRead = a.ReadAt != null,
             Channel = a.Channel,
             RelatedTicker = null
         }).ToList();
         UnreadAlertCount = ActiveAlerts.Count(a => !a.IsRead);
+        FirstUnreadAlertId = ActiveAlerts.FirstOrDefault(a => !a.IsRead)?.Id ?? 0;
     }
 }

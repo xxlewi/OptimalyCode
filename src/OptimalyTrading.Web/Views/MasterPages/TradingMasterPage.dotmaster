@@ -30,15 +30,15 @@
                 </button>
 
                 <!-- Logo -->
-                <h1 class="navbar-brand navbar-brand-autodark">
+                <div class="navbar-brand navbar-brand-autodark" id="sidebar-logo">
                     <a href="~/">
                         <span class="text-white fw-bold">OptimalyTrading</span>
                     </a>
-                </h1>
+                </div>
 
                 <!-- Sidebar Menu -->
                 <div class="collapse navbar-collapse" id="sidebar-menu">
-                    <ul class="navbar-nav pt-lg-3">
+                    <ul class="navbar-nav pt-lg-3" id="sidebar-nav">
                         <!-- Dashboard -->
                         <li class="nav-item">
                             <a class="nav-link" href="~/Dashboard">
@@ -55,7 +55,7 @@
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-world"></i>
                                 </span>
-                                <span class="nav-link-title text-white">Market Overview</span>
+                                <span class="nav-link-title">Market Overview</span>
                             </a>
                         </li>
 
@@ -65,7 +65,7 @@
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-chart-line"></i>
                                 </span>
-                                <span class="nav-link-title text-white">Detail instrumentu</span>
+                                <span class="nav-link-title">Detail instrumentu</span>
                             </a>
                         </li>
 
@@ -75,7 +75,7 @@
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-filter"></i>
                                 </span>
-                                <span class="nav-link-title text-white">Moje Screeny</span>
+                                <span class="nav-link-title">Moje Screeny</span>
                             </a>
                         </li>
 
@@ -85,7 +85,7 @@
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-settings-2"></i>
                                 </span>
-                                <span class="nav-link-title text-white">Konfigurace</span>
+                                <span class="nav-link-title">Konfigurace</span>
                             </a>
                         </li>
 
@@ -95,7 +95,7 @@
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-history"></i>
                                 </span>
-                                <span class="nav-link-title text-white">Historie</span>
+                                <span class="nav-link-title">Historie</span>
                             </a>
                         </li>
 
@@ -110,7 +110,7 @@
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-bell"></i>
                                 </span>
-                                <span class="nav-link-title text-white">
+                                <span class="nav-link-title">
                                     Alerty
                                     <span class="badge bg-danger ms-2" Visible="{value: UnreadAlertsCount > 0}">
                                         {{value: UnreadAlertsCount}}
@@ -127,7 +127,7 @@
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-user"></i>
                                 </span>
-                                <span class="nav-link-title text-white">{{value: CurrentUserName}}</span>
+                                <span class="nav-link-title">{{value: CurrentUserName}}</span>
                             </a>
                         </div>
                         <div class="nav-item">
@@ -135,7 +135,7 @@
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-logout"></i>
                                 </span>
-                                <span class="nav-link-title text-white">Odhlásit</span>
+                                <span class="nav-link-title">Odhlásit</span>
                             </a>
                         </div>
                     </div>

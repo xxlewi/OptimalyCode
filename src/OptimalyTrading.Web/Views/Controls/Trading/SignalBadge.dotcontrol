@@ -1,4 +1,3 @@
-@viewModel dynamic
-
-<!-- SignalBadge - placeholder -->
-<span class="badge">Signal</span>
+<!-- SignalBadge control - placeholder pro budoucí použití -->
+<!-- Pro aktuální implementaci jsou signal badges přímo v Dashboard.dothtml -->
+<span class="badge badge-secondary">Signal Badge</span>

@@ -1,0 +1,195 @@
+=============================================================================
+DASHBOARD STRÁNKA - SOUHRN PLAYWRIGHT E2E TESTŮ
+=============================================================================
+
+TESTOVANÁ FÁZE: Dashboard stranka
+APLIKACE: OptimalyTrading (http://localhost:5083)
+DATUM TESTOVÁNÍ: 2026-02-18
+
+=============================================================================
+TESTOVANÉ KOMPONENTY PODLE PROPOSALU
+=============================================================================
+
+[A] TRŽNÍ REŽIM BANNER (RegimeBanner.dotcontrol)
+  ✓ Plná šířka, zelený gradient pro RISK-ON
+  ✓ Zobrazuje VIX: 14.2 (-0.5)
+  ✓ Zobrazuje SPY: $520.3 (+0.8%)
+  ✓ Zobrazuje DXY: 103.2 (-0.3%)
+  ✓ Kliknutelné odkazy na InstrumentDetail fungují
+  ✓ Trending ikony (↑↓) podle změny
+
+[B] ALERTY STRIP (podmíněně viditelný)
+  ✓ Viditelný jen když UnreadAlertCount > 0
+  ✓ Zobrazuje "3 nepřečtené" (podle mock dat)
+  ✓ Žluté pozadí s border-left
+  ✓ Zobrazuje správné alerty z MockAlertService:
+    - "NFLX prosel Fallen Angel filtrem"
+    - "CPI data za 2 hodiny"
+    - "AAPL earnings pristi tyden"
+  ✓ Tlačítko "Přečíst" funguje - snižuje počet
+  ✓ Strip zmizí po přečtení všech alertů
+
+[C] DNEŠNÍ SIGNÁLY (card, 2/3 šířky - col-lg-8)
+  ✓ Zobrazuje 5 signálů z MockSignalService
+  ✓ Seřazeno dle confidence sestupně:
+    1. NVDA (LONG, 78%) - správně první
+    2. EUR/USD (LONG, 72%)
+    3. AAPL (LONG, 68%)
+    4. GBP/USD (SHORT, 61%)
+    5. XLE (SHORT, 55%)
+  ✓ Direction badges (LONG=zelená, SHORT=červená)
+  ✓ Confidence progress bars s barvami:
+    - ≥70% = zelená
+    - 50-69% = žlutá
+    - <50% = červená
+  ✓ SL/TP hodnoty zobrazeny
+  ✓ Kliknutí na ticker → InstrumentDetail?Ticker=NVDA
+
+[D] SEKTOROVÁ MAPA (card, 1/3 šířky - col-lg-4)
+  ✓ Zobrazuje 11 sektorů z MockMarketRegimeService
+  ✓ Prvních 5: XLK, XLC, XLF, XLV, XLI
+  ✓ Sector bars s barvami (zelená/červená)
+  ✓ Change % s trending ikonami
+  ✓ Kliknutelné odkazy na InstrumentDetail
+
+[E] NADCHÁZEJÍCÍ UDÁLOSTI (card, plná šířka)
+  ✓ Zobrazuje 5 událostí z MockEconomicCalendarService:
+    - US CPI (Consumer Prices)
+    - US NFP (zamestnanost)
+    - AAPL Earnings Q1
+    - Fed Meeting (sazby)
+    - ECB Rate Decision
+  ✓ Impact badges (HIGH/MEDIUM/LOW)
+  ✓ Datumy a časy zobrazeny
+  ✓ Currency (USD, EUR) zobrazena
+
+=============================================================================
+LAYOUT & UX HIERARCHIE
+=============================================================================
+
+✓ Informační hierarchie shora dolů (podle proposalu):
+  1. Tržní režim banner (Y: 132px)
+  2. Alerty strip (Y: 227px)
+  3. Signály + Sektory na stejné úrovni (Y: 353px)
+  4. Události (Y: 1040px)
+
+✓ Layout 2/3 + 1/3 (Signály vs Sektory):
+  - Signály šířka: 672px (col-lg-8)
+  - Sektory šířka: 336px (col-lg-4)
+  - Ratio: 2.00 ✓ (přesně podle proposalu)
+  - Sektory napravo od Signálů ✓
+
+✓ Plná šířka sekcí:
+  - Banner: 992px (responzivní container)
+  - Události: 992px (responzivní container)
+
+=============================================================================
+CSS BRANDING (Optimaly vizuální identita)
+=============================================================================
+
+✓ CSS custom properties z ot-variables.css:
+  --ot-primary: #206bc4 ✓
+  --ot-success: #2fb344 ✓
+  --ot-danger: #dc2626 ✓
+  --ot-warning: #f59e0b ✓
+  --ot-bg-dark: #1e293b ✓
+
+✓ Gradient pro RISK-ON:
+  linear-gradient(135deg, #2fb344, #10b981) ✓
+
+=============================================================================
+INTERAKTIVNÍ FUNKCE (KRITICKÉ TESTY)
+=============================================================================
+
+TEST 1: Označení alertu jako přečtený
+  ✓ Kliknutí na "Přečíst" snížilo počet z 3 na 2
+  ✓ Další kliknutí snížilo z 2 na 1
+  ✓ Po přečtení všech alertů strip zmizel
+
+TEST 2: Navigace na InstrumentDetail z tickeru
+  ✓ Kliknutí na "NVDA" → http://localhost:5083/InstrumentDetail?Ticker=NVDA
+
+TEST 3: Navigace z VIX metriky
+  ✓ Kliknutí na VIX → http://localhost:5083/InstrumentDetail?Ticker=VIX
+
+=============================================================================
+MOCK DATA VS. SKUTEČNÁ DATA
+=============================================================================
+
+✓ MockMarketRegimeService:
+  - Tržní režim: RISK-ON ✓
+  - VIX: 14.2 ✓
+  - SPY: $520.3 ✓
+  - DXY: 103.2 ✓
+
+✓ MockAlertService:
+  - 3 alerty zobrazeny ✓
+  - MarkReadAsync() funkce funguje ✓
+
+✓ MockSignalService:
+  - 5 signálů zobrazeno ✓
+  - Seřazeno dle confidence ✓
+
+✓ MockMarketRegimeService (sektory):
+  - 11 sektorů zobrazeno ✓
+
+✓ MockEconomicCalendarService:
+  - 5 událostí zobrazeno ✓
+
+=============================================================================
+VYGENEROVANÉ SCREENSHOTY (DŮKAZY)
+=============================================================================
+
+1. dashboard-full.png - celá stránka
+2. dashboard-alerts.png - detail alertů
+3. dashboard-signals.png - detail signálů
+4. dashboard-sectors.png - detail sektorů
+5. dashboard-events.png - detail událostí
+6. dashboard-after-ticker-click.png - po kliknutí na ticker
+7. interaction-after-read.png - po označení alertu
+8. interaction-instrument-detail.png - detail instrumentu
+9. data-verification-full.png - ověření mock dat
+10. layout-verification-full.png - ověření layoutu
+11. layout-verification-above-fold.png - above the fold view
+12. alerts-flow-step1.png - alerty stav 1 (3 nepřečtené)
+13. alerts-flow-step2.png - alerty stav 2 (2 nepřečtené)
+14. alerts-flow-step3.png - alerty stav 3 (strip zmizel)
+15. regime-banner-detail.png - detail banneru
+16. regime-banner-vix-detail.png - po kliknutí na VIX
+
+=============================================================================
+ZÁVĚREČNÉ HODNOCENÍ
+=============================================================================
+
+Dashboard stránka je PLNĚ FUNKČNÍ podle proposalu.
+
+Všechny komponenty:
+  ✓ [A] Tržní režim banner
+  ✓ [B] Alerty strip
+  ✓ [C] Dnešní signály
+  ✓ [D] Sektorová mapa
+  ✓ [E] Nadcházející události
+
+Všechny interakce:
+  ✓ Označení alertu jako přečtený
+  ✓ Navigace na InstrumentDetail z tickeru
+  ✓ Navigace z VIX/SPY/DXY metrik
+  ✓ Zmizení alerts stripu po přečtení všech
+
+Mock služby:
+  ✓ MockMarketRegimeService
+  ✓ MockAlertService
+  ✓ MockSignalService
+  ✓ MockEconomicCalendarService
+
+Branding:
+  ✓ Optimaly barvy (CSS custom properties)
+  ✓ Tabler Icons (ti-*)
+  ✓ Gradienty pro režimy
+
+Layout:
+  ✓ Informační hierarchie (shora dolů)
+  ✓ 2/3 + 1/3 layout (signály + sektory)
+  ✓ Plná šířka (banner, události)
+
+=============================================================================

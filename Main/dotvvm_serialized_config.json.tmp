@@ -212,6 +212,25 @@
             "DebugName": "DotVVM.Framework.Resources.Styles.DotVVM.Internal.css"
           },
           "MimeType": "text/css"
+        },
+        "ot-components": {
+          "Location": {
+            "$type": "DotVVM.Framework.ResourceManagement.UrlResourceLocation, DotVVM.Framework",
+            "Url": "~/css/ot-components.css",
+            "DebugUrl": "~/css/ot-components.css"
+          },
+          "MimeType": "text/css",
+          "Dependencies": [
+            "ot-variables"
+          ]
+        },
+        "ot-variables": {
+          "Location": {
+            "$type": "DotVVM.Framework.ResourceManagement.UrlResourceLocation, DotVVM.Framework",
+            "Url": "~/css/ot-variables.css",
+            "DebugUrl": "~/css/ot-variables.css"
+          },
+          "MimeType": "text/css"
         }
       }
     },

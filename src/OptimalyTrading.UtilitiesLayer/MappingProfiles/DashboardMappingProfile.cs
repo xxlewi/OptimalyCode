@@ -59,13 +59,9 @@ public class DashboardMappingProfile : Profile
         if (string.IsNullOrWhiteSpace(modules))
             return Array.Empty<string>();
 
-        try
-        {
-            return System.Text.Json.JsonSerializer.Deserialize<string[]>(modules) ?? Array.Empty<string>();
-        }
-        catch
-        {
-            return Array.Empty<string>();
-        }
+        // Mock services return CSV format "FallenAngel,MomentumFilter"
+        return modules.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(m => m.Trim())
+            .ToArray();
     }
 }

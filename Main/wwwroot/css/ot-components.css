@@ -241,6 +241,42 @@
   color: rgba(255, 220, 220, 0.95);
 }
 
+/* Sidebar Navigation - white text for dark sidebar */
+.navbar-vertical #sidebar-nav .nav-link-title,
+.navbar-vertical .nav-link.px-3 .nav-link-title {
+  color: #ffffff;
+}
+
+/* Sector Bar Component (used instead of Tabler .progress to avoid selector conflicts) */
+.sector-bar {
+  display: flex;
+  height: 0.375rem;
+  overflow: hidden;
+  background-color: #e9ecef;
+  border-radius: 0.25rem;
+}
+
+.sector-bar-fill {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  transition: width 0.6s ease;
+}
+
+/* Event Impact Badge Components */
+.ot-impact-high {
+  background-color: rgba(220, 38, 38, 0.1);
+}
+
+.ot-impact-medium {
+  background-color: rgba(245, 158, 11, 0.1);
+}
+
+.ot-impact-low {
+  background-color: rgba(98, 105, 118, 0.1);
+}
+
 /* Dark Mode Support */
 @media (prefers-color-scheme: dark) {
   .ot-card {

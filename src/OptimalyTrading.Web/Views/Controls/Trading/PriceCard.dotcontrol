@@ -1,8 +1,7 @@
-@viewModel dynamic
-
-<!-- PriceCard - placeholder, bude implementován v příslušné fázi -->
+<!-- PriceCard control - placeholder pro budoucí použití -->
+<!-- Pro aktuální implementaci je price display přímo v jednotlivých views -->
 <div class="card">
-    <div class="card-body">
-        <p class="text-muted">PriceCard - připravuje se</p>
+    <div class="card-body text-center text-muted">
+        <p class="mb-0">PriceCard control - připraveno pro reuse</p>
     </div>
 </div>

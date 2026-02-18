@@ -1,0 +1,48 @@
+/* OptimalyTrading Design Tokens - Based on Tabler + custom brand colors */
+
+:root {
+    /* Brand Colors */
+    --ot-primary: #206bc4;
+    --ot-secondary: #626976;
+    --ot-success: #2fb344;
+    --ot-danger: #dc2626;
+    --ot-warning: #f59e0b;
+    --ot-info: #4299e1;
+
+    /* Layout Colors */
+    --ot-bg-dark: #1e293b;
+    --ot-text-primary: #1f2937;
+    --ot-text-muted: #6b7280;
+    --ot-border: #e5e7eb;
+
+    /* Gradient */
+    --ot-gradient: linear-gradient(135deg, #667eea, #764ba2);
+
+    /* Market Regime Colors */
+    --ot-regime-risk-on: var(--ot-success);
+    --ot-regime-risk-off: var(--ot-danger);
+    --ot-regime-neutral: var(--ot-secondary);
+
+    /* Spacing Scale */
+    --ot-spacing-xs: 0.25rem;
+    --ot-spacing-sm: 0.5rem;
+    --ot-spacing-md: 1rem;
+    --ot-spacing-lg: 1.5rem;
+    --ot-spacing-xl: 2rem;
+
+    /* Border Radius */
+    --ot-radius-sm: 0.25rem;
+    --ot-radius-md: 0.5rem;
+    --ot-radius-lg: 0.75rem;
+
+    /* Font Sizes */
+    --ot-font-xs: 0.75rem;
+    --ot-font-sm: 0.875rem;
+    --ot-font-base: 1rem;
+    --ot-font-lg: 1.125rem;
+    --ot-font-xl: 1.25rem;
+
+    /* Shadows */
+    --ot-shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+    --ot-shadow-md: 0 4px 6px rgba(0,0,0,0.1);
+}

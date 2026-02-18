@@ -15,5 +15,6 @@ public record SignalDto
     public decimal TakeProfit { get; init; }
     public decimal RiskRewardRatio { get; init; }
     public DateTime GeneratedAt { get; init; }
+    public string GeneratedAtFormattedText { get; init; } = "";
     public string[] Modules { get; init; } = Array.Empty<string>();
 }
