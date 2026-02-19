@@ -2,6 +2,219 @@
 @masterPage Views/MasterPages/TradingMasterPage.dotmaster
 
 <dot:Content ContentPlaceHolderID="MainContent">
-    <h1>Moje Screeny</h1>
-    <p>Stránka se připravuje...</p>
+    <div class="container-xl">
+        <div class="page-header d-print-none">
+            <div class="row align-items-center">
+                <div class="col">
+                    <h1 class="page-title">MOJE SCREENY</h1>
+                </div>
+            </div>
+        </div>
+
+        <!-- [A] SCREEN TABY -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs">
+                    <dot:Repeater DataSource="{value: ScreenTabs}">
+                        <li class="nav-item">
+                            <a class="{value: Id == _root.ActiveScreenId ? 'nav-link active' : 'nav-link'}"
+                               href="#"
+                               Events.Click="{command: _root.SwitchScreen(Id)}">
+                                {{value: Name}}
+                                <span class="badge bg-primary ms-1">({{value: ActiveHitCount}})</span>
+                            </a>
+                        </li>
+                    </dot:Repeater>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/ScreenConfig">
+                            <i class="ti ti-plus"></i> Přidat screen
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- [B] STATISTIKY SCREENU -->
+        <div class="row row-cards mb-3" Visible="{value: Stats != null}">
+            <!-- Celkem hitů -->
+            <div class="col-sm-6 col-lg-3">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="subheader">Celkem hitů</div>
+                        </div>
+                        <div class="h1 mb-0 mt-1">{{value: Stats.TotalHits}}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hit rate -->
+            <div class="col-sm-6 col-lg-3">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="subheader">Hit rate</div>
+                        </div>
+                        <div class="h1 mb-0 mt-1">
+                            {{value: Stats.HitRate}}%
+                            <span class="text-muted fs-5">({{value: Stats.SuccessfulHits}}/{{value: Stats.TotalHits}})</span>
+                        </div>
+                        <div class="progress progress-sm mt-2">
+                            <div class="{value: Stats.HitRate >= 50 ? 'progress-bar bg-success' : 'progress-bar bg-danger'}"
+                                 style="{value: 'width: ' + Stats.HitRate + '%'}"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Průměrný return -->
+            <div class="col-sm-6 col-lg-3">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="subheader">Průměrný return</div>
+                        </div>
+                        <div class="{value: Stats.AvgReturn >= 0 ? 'h1 mb-0 mt-1 text-success' : 'h1 mb-0 mt-1 text-danger'}">
+                            {{value: Stats.AvgReturn > 0 ? '+' : ''}}{{value: Stats.AvgReturn}}%
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nejlepší hit -->
+            <div class="col-sm-6 col-lg-3">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="subheader">Nejlepší hit</div>
+                        </div>
+                        <div class="h1 mb-0 mt-1 text-success">
+                            +{{value: Stats.BestReturn}}%
+                        </div>
+                        <div class="text-muted">
+                            <a href="{value: '/InstrumentDetail?ticker=' + Stats.BestTicker}">{{value: Stats.BestTicker}}</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- [C] AKTIVNÍ HITY -->
+        <div class="mb-3">
+            <h2 class="mb-3">Aktivní hity</h2>
+
+            <dot:Repeater DataSource="{value: ActiveHits}">
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <div class="d-flex align-items-center">
+                            <span Visible="{value: IsNew}" class="badge bg-primary me-2">NEW</span>
+                            <h3 class="mb-0 me-2">{{value: Ticker}}</h3>
+                            <span class="text-muted">{{value: Name}}</span>
+                            <span class="ms-auto badge bg-danger">{{value: DropPercent}}% od high</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <!-- Technické -->
+                            <div class="col-md-6">
+                                <h4 class="mb-2">TECHNICKY:</h4>
+                                <dot:Repeater DataSource="{value: TechnicalCriteria}">
+                                    <div class="mb-1">
+                                        <i class="{value: IsMet ? 'ti ti-check text-success' : 'ti ti-x text-muted'}"></i>
+                                        {{value: Name}}: {{value: Value}}
+                                    </div>
+                                </dot:Repeater>
+                            </div>
+
+                            <!-- Fundamentální -->
+                            <div class="col-md-6">
+                                <h4 class="mb-2">FUNDAMENTY:</h4>
+                                <dot:Repeater DataSource="{value: FundamentalCriteria}">
+                                    <div class="mb-1">
+                                        <i class="{value: IsMet ? 'ti ti-check text-success' : 'ti ti-x text-muted'}"></i>
+                                        {{value: Name}}: {{value: Value}}
+                                    </div>
+                                </dot:Repeater>
+                            </div>
+                        </div>
+
+                        <!-- Match score -->
+                        <div class="mt-3">
+                            <div class="d-flex align-items-center mb-1">
+                                <strong>Skore shody: {{value: MatchScore}}/{{value: MaxScore}}</strong>
+                                <span class="ms-auto">{{value: MatchPercent}}%</span>
+                            </div>
+                            <div class="progress progress-sm">
+                                <div class="{value: MatchPercent >= 80 ? 'progress-bar bg-success' : (MatchPercent >= 60 ? 'progress-bar bg-warning' : 'progress-bar bg-danger')}"
+                                     style="{value: 'width: ' + MatchPercent + '%'}"></div>
+                            </div>
+                        </div>
+
+                        <!-- Action buttons -->
+                        <div class="mt-3">
+                            <a href="{value: '/InstrumentDetail?ticker=' + Ticker}" class="btn btn-primary me-2">
+                                Detail instrumentu
+                            </a>
+                            <dot:Button Text="Přidat do watchlistu"
+                                       class="btn btn-outline-primary me-2"
+                                       Click="{command: _root.AddToWatchlist(Ticker)}" />
+                            <dot:Button Text="Ignorovat"
+                                       class="btn btn-ghost-secondary"
+                                       Click="{command: _root.IgnoreHit(Id)}" />
+                        </div>
+                    </div>
+                </div>
+            </dot:Repeater>
+        </div>
+
+        <!-- [D] HISTORIE -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <a href="#" Events.Click="{command: _root.ToggleHistory()}">
+                        <i class="{value: IsHistoryExpanded ? 'ti ti-chevron-up' : 'ti ti-chevron-down'}"></i>
+                        Zobrazit historii ({{value: History.Count}} záznamů)
+                    </a>
+                </h3>
+            </div>
+            <div class="card-body" Visible="{value: IsHistoryExpanded}">
+                <div class="table-responsive">
+                    <table class="table table-vcenter">
+                        <thead>
+                            <tr>
+                                <th>Datum</th>
+                                <th>Ticker</th>
+                                <th>Vstup</th>
+                                <th>Aktuálně</th>
+                                <th>Return</th>
+                                <th>Status</th>
+                                <th>Drženo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <dot:Repeater DataSource="{value: History}">
+                                <tr>
+                                    <td>{{value: Date.ToString("dd.MM.yyyy")}}</td>
+                                    <td>
+                                        <a href="{value: '/InstrumentDetail?ticker=' + Ticker}">{{value: Ticker}}</a>
+                                    </td>
+                                    <td>${{value: EntryPrice}}</td>
+                                    <td>${{value: CurrentPrice}}</td>
+                                    <td class="{value: (Return ?? 0) >= 0 ? 'text-success' : 'text-danger'}">
+                                        {{value: (Return ?? 0) > 0 ? '+' : ''}}{{value: Return}}%
+                                    </td>
+                                    <td>
+                                        <span class="{value: Status == 'SUCCESS' ? 'badge bg-success' : (Status == 'OPEN' ? 'badge bg-warning' : 'badge bg-danger')}">
+                                            {{value: Status == 'SUCCESS' ? '✓ ÚSPĚCH' : (Status == 'OPEN' ? '~ OTEVŘENO' : '✗ NEÚSPĚCH')}}
+                                        </span>
+                                    </td>
+                                    <td>{{value: HeldDays}} mes.</td>
+                                </tr>
+                            </dot:Repeater>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </dot:Content>

@@ -18,6 +18,7 @@ builder.Services.AddTransient<DashboardViewModel>();
 builder.Services.AddTransient<LoginViewModel>();
 builder.Services.AddTransient<MarketOverviewViewModel>();
 builder.Services.AddTransient<InstrumentDetailViewModel>();
+builder.Services.AddTransient<MyScreensViewModel>();
 
 var app = builder.Build();
 

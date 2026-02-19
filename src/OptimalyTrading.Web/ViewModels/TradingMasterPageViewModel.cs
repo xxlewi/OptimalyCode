@@ -11,4 +11,12 @@ public class TradingMasterPageViewModel : DotvvmViewModelBase
     public bool IsDarkMode { get; set; }
 
     public string TodayText { get; set; } = DateTime.Now.ToString("dd.MM.yyyy");
+
+    public string CurrentRoute { get; set; } = "";
+
+    public override Task PreRender()
+    {
+        CurrentRoute = Context.Route?.RouteName ?? "";
+        return base.PreRender();
+    }
 }

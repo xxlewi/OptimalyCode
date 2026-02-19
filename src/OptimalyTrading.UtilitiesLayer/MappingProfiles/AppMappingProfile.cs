@@ -69,14 +69,44 @@ public class AppMappingProfile : Profile
             .ForMember(d => d.MlConfidence, opt => opt.MapFrom(s => ParseMlConfidence(s.Notes)));
 
         // ScreenConfig mappings
-        // CreateMap<ScreenConfig, ScreenConfigDto>();
-        // CreateMap<CreateScreenConfigDto, ScreenConfig>()
-        //     .ForMember(d => d.Id, opt => opt.Ignore());
-        // CreateMap<UpdateScreenConfigDto, ScreenConfig>()
-        //     .ForMember(d => d.Id, opt => opt.Ignore());
+        CreateMap<ScreenConfig, ScreenTabDto>()
+            .ConstructUsing(s => new ScreenTabDto(s.Id, s.Name, 0))
+            .ForMember(d => d.ActiveHitCount, opt => opt.Ignore());
+
+        CreateMap<ScreenConfig, ScreenDetailDto>()
+            .ConstructUsing(s => new ScreenDetailDto(
+                s.Id,
+                s.Name,
+                s.ScreenType,
+                GetScreenDescription(s.ScreenType)
+            ));
 
         // ScreenResult mappings
-        // CreateMap<ScreenResult, ScreenResultDto>();
+        CreateMap<ScreenResult, ScreenHitDto>()
+            .ConstructUsing(s => new ScreenHitDto(
+                s.Id,
+                s.Instrument != null ? s.Instrument.Ticker : "",
+                s.Instrument != null ? s.Instrument.Name : "",
+                ParseDropPercent(s.MetricsJson),
+                IsNewHit(s.ScreenedAt),
+                s.ScreenedAt,
+                ParseTechnicalCriteria(s.MetricsJson),
+                ParseFundamentalData(s.MetricsJson),
+                (int)s.Score,
+                100
+            ));
+
+        // Signal -> ScreenHistoryDto mapping
+        CreateMap<Signal, ScreenHistoryDto>()
+            .ConstructUsing(s => new ScreenHistoryDto(
+                s.GeneratedAt,
+                s.Instrument != null ? s.Instrument.Ticker : "",
+                CalculateEntryPrice(s),
+                ParseCurrentPrice(s.Notes),
+                CalculateReturnPercent(s),
+                DetermineSignalStatus(s),
+                CalculateHoldingMonths(s.GeneratedAt)
+            ));
 
         // Alert mappings
         // CreateMap<Alert, AlertDto>();
@@ -234,5 +264,113 @@ public class AppMappingProfile : Profile
             return int.TryParse(confStr, out var conf) ? conf : null;
         }
         return null;
+    }
+
+    // Screen-specific helper methods
+    private static string GetScreenDescription(ScreenType screenType)
+    {
+        return screenType switch
+        {
+            ScreenType.FallenAngel => "Quality stocks beaten down significantly but fundamentally strong",
+            ScreenType.ForexTrend => "Multi-timeframe trending forex pairs with momentum confirmation",
+            ScreenType.SectorRotation => "Rotating sectors based on economic cycle analysis",
+            _ => ""
+        };
+    }
+
+    private static decimal ParseDropPercent(string metricsJson)
+    {
+        if (string.IsNullOrEmpty(metricsJson)) return 0;
+        try
+        {
+            var json = System.Text.Json.JsonDocument.Parse(metricsJson);
+            if (json.RootElement.TryGetProperty("DropPercent", out var drop))
+            {
+                return drop.GetDecimal();
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    private static bool IsNewHit(DateTime screenedAt)
+    {
+        return (DateTime.UtcNow - screenedAt).TotalHours < 24;
+    }
+
+    private static Dictionary<string, bool> ParseTechnicalCriteria(string metricsJson)
+    {
+        var result = new Dictionary<string, bool>();
+        if (string.IsNullOrEmpty(metricsJson)) return result;
+
+        try
+        {
+            var json = System.Text.Json.JsonDocument.Parse(metricsJson);
+            if (json.RootElement.TryGetProperty("TechnicalCriteria", out var criteria))
+            {
+                foreach (var item in criteria.EnumerateObject())
+                {
+                    result[item.Name] = item.Value.GetBoolean();
+                }
+            }
+        }
+        catch { }
+        return result;
+    }
+
+    private static Dictionary<string, string> ParseFundamentalData(string metricsJson)
+    {
+        var result = new Dictionary<string, string>();
+        if (string.IsNullOrEmpty(metricsJson)) return result;
+
+        try
+        {
+            var json = System.Text.Json.JsonDocument.Parse(metricsJson);
+            if (json.RootElement.TryGetProperty("FundamentalData", out var data))
+            {
+                foreach (var item in data.EnumerateObject())
+                {
+                    result[item.Name] = item.Value.GetString() ?? "";
+                }
+            }
+        }
+        catch { }
+        return result;
+    }
+
+    private static decimal? ParseCurrentPrice(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return null;
+        var match = notes.Split('|').FirstOrDefault(p => p.StartsWith("CurrentPrice="));
+        if (match == null) return null;
+
+        var value = match.Split('=')[1];
+        return decimal.TryParse(value, out var price) ? price : null;
+    }
+
+    private static decimal? CalculateReturnPercent(Signal signal)
+    {
+        var entry = CalculateEntryPrice(signal);
+        var current = ParseCurrentPrice(signal.Notes);
+
+        if (entry == 0 || !current.HasValue) return null;
+
+        return Math.Round(((current.Value - entry) / entry) * 100, 2);
+    }
+
+    private static string DetermineSignalStatus(Signal signal)
+    {
+        var returnPercent = CalculateReturnPercent(signal);
+        if (!returnPercent.HasValue) return "OTEVŘENO";
+
+        if (returnPercent.Value >= 20) return "ÚSPĚCH";
+        if (returnPercent.Value <= -10) return "NEÚSPĚCH";
+        return "OTEVŘENO";
+    }
+
+    private static int CalculateHoldingMonths(DateTime generatedAt)
+    {
+        var months = (DateTime.UtcNow.Year - generatedAt.Year) * 12 + DateTime.UtcNow.Month - generatedAt.Month;
+        return Math.Max(0, months);
     }
 }
