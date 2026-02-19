@@ -7,14 +7,131 @@ namespace OptimalyTrading.ServiceLayer.Mock;
 
 public class MockMarketDataService : IMarketDataService
 {
+    private static readonly List<Instrument> _instruments = new()
+    {
+        new Instrument { Id = 1, Ticker = "NVDA", Name = "NVIDIA Corporation", MarketType = MarketType.Stock, Exchange = "NASDAQ" },
+        new Instrument { Id = 2, Ticker = "EUR/USD", Name = "Euro / US Dollar", MarketType = MarketType.Forex, Exchange = "FX" },
+        new Instrument { Id = 3, Ticker = "AAPL", Name = "Apple Inc.", MarketType = MarketType.Stock, Exchange = "NASDAQ" },
+        new Instrument { Id = 4, Ticker = "MSFT", Name = "Microsoft Corporation", MarketType = MarketType.Stock, Exchange = "NASDAQ" },
+        new Instrument { Id = 5, Ticker = "META", Name = "Meta Platforms Inc.", MarketType = MarketType.Stock, Exchange = "NASDAQ" }
+    };
+
     public Task<List<Instrument>> GetInstrumentsAsync(MarketType? marketType = null, CancellationToken ct = default)
     {
-        return Task.FromResult(new List<Instrument>());
+        var instruments = _instruments.AsEnumerable();
+
+        if (marketType.HasValue)
+        {
+            instruments = instruments.Where(i => i.MarketType == marketType.Value);
+        }
+
+        return Task.FromResult(instruments.ToList());
     }
 
     public Task<List<Candle>> GetCandlesAsync(int instrumentId, Timeframe timeframe, int count = 100, CancellationToken ct = default)
     {
-        return Task.FromResult(new List<Candle>());
+        var candles = GenerateRealisticCandles(instrumentId, timeframe, count);
+        return Task.FromResult(candles);
+    }
+
+    private List<Candle> GenerateRealisticCandles(int instrumentId, Timeframe timeframe, int count)
+    {
+        var random = new Random(instrumentId);
+        var candles = new List<Candle>();
+        var now = DateTime.UtcNow;
+
+        var (basePrice, atr, trend, volatility) = GetInstrumentParameters(instrumentId);
+        var timeInterval = GetTimeframeInterval(timeframe);
+
+        var currentPrice = basePrice;
+
+        for (var i = count - 1; i >= 0; i--)
+        {
+            var timestamp = now.AddMinutes(-i * timeInterval);
+
+            var open = currentPrice;
+            var trendMove = trend * atr * (decimal)random.NextDouble() * 0.3m;
+            var randomMove = (decimal)(random.NextDouble() - 0.5) * atr * volatility;
+            var close = open + trendMove + randomMove;
+
+            var highOffset = atr * (decimal)random.NextDouble() * 0.5m;
+            var lowOffset = atr * (decimal)random.NextDouble() * 0.5m;
+            var high = Math.Max(open, close) + highOffset;
+            var low = Math.Min(open, close) - lowOffset;
+
+            var volume = GenerateVolume(timeframe, random);
+
+            candles.Add(new Candle
+            {
+                Id = i,
+                InstrumentId = instrumentId,
+                Timestamp = timestamp,
+                Timeframe = timeframe,
+                Open = Math.Round(open, GetPricePrecision(instrumentId)),
+                High = Math.Round(high, GetPricePrecision(instrumentId)),
+                Low = Math.Round(low, GetPricePrecision(instrumentId)),
+                Close = Math.Round(close, GetPricePrecision(instrumentId)),
+                Volume = volume
+            });
+
+            currentPrice = close;
+        }
+
+        return candles;
+    }
+
+    private (decimal basePrice, decimal atr, decimal trend, decimal volatility) GetInstrumentParameters(int instrumentId)
+    {
+        return instrumentId switch
+        {
+            1 => (890.50m, 28.0m, 0.02m, 1.0m),
+            2 => (1.0885m, 0.0015m, 0.0m, 0.8m),
+            3 => (238.40m, 3.5m, 0.005m, 0.9m),
+            4 => (195.20m, 8.5m, -0.01m, 1.3m),
+            5 => (520.10m, 12.0m, 0.015m, 1.1m),
+            _ => (100.0m, 2.0m, 0.0m, 1.0m)
+        };
+    }
+
+    private int GetTimeframeInterval(Timeframe timeframe)
+    {
+        return timeframe switch
+        {
+            Timeframe.M1 => 1,
+            Timeframe.M5 => 5,
+            Timeframe.M15 => 15,
+            Timeframe.H1 => 60,
+            Timeframe.H4 => 240,
+            Timeframe.D1 => 1440,
+            Timeframe.W1 => 10080,
+            _ => 60
+        };
+    }
+
+    private long GenerateVolume(Timeframe timeframe, Random random)
+    {
+        var baseVolume = timeframe switch
+        {
+            Timeframe.M1 => 50000,
+            Timeframe.M5 => 200000,
+            Timeframe.M15 => 500000,
+            Timeframe.H1 => 1500000,
+            Timeframe.H4 => 5000000,
+            Timeframe.D1 => 15000000,
+            Timeframe.W1 => 50000000,
+            _ => 1000000
+        };
+
+        return (long)(baseVolume * (0.7 + random.NextDouble() * 0.6));
+    }
+
+    private int GetPricePrecision(int instrumentId)
+    {
+        return instrumentId switch
+        {
+            2 => 4,
+            _ => 2
+        };
     }
 
     public Task<decimal> GetLivePriceAsync(int instrumentId, CancellationToken ct = default)

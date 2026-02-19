@@ -66,4 +66,57 @@ public class MockCorrelationService : ICorrelationService
 
         return Task.FromResult(StaticMatrix[index1, index2]);
     }
+
+    public Task<List<(string Ticker, double Correlation)>> GetTopCorrelations(string ticker, int top = 5, CancellationToken ct = default)
+    {
+        var correlations = GetCorrelationsForTicker(ticker);
+        return Task.FromResult(correlations.Take(top).ToList());
+    }
+
+    private static List<(string Ticker, double Correlation)> GetCorrelationsForTicker(string ticker)
+    {
+        return ticker.ToUpperInvariant() switch
+        {
+            "NVDA" => new List<(string, double)>
+            {
+                ("QQQ", 0.92),
+                ("SOX", 0.88),
+                ("AMD", 0.82),
+                ("MSFT", 0.75),
+                ("SPY", 0.68)
+            },
+            "EUR/USD" => new List<(string, double)>
+            {
+                ("DXY", -0.85),
+                ("GBP/USD", 0.78),
+                ("AUD/USD", 0.65),
+                ("Gold", 0.55),
+                ("US10Y", -0.48)
+            },
+            "AAPL" => new List<(string, double)>
+            {
+                ("QQQ", 0.88),
+                ("SPY", 0.82),
+                ("MSFT", 0.76),
+                ("NVDA", 0.71),
+                ("TSLA", 0.58)
+            },
+            "GBP/USD" => new List<(string, double)>
+            {
+                ("EUR/USD", 0.85),
+                ("DXY", -0.82),
+                ("AUD/USD", 0.48),
+                ("NZD/USD", 0.45),
+                ("USD/CHF", -0.82)
+            },
+            _ => new List<(string, double)>
+            {
+                ("SPY", 0.65),
+                ("QQQ", 0.58),
+                ("DXY", -0.42),
+                ("VIX", -0.38),
+                ("Gold", 0.25)
+            }
+        };
+    }
 }

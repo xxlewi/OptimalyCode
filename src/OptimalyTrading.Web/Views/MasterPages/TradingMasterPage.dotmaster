@@ -51,7 +51,7 @@
 
                         <!-- Market Overview -->
                         <li class="nav-item">
-                            <a class="nav-link" class-active="{value: Context.Route.RouteName == "MarketOverview"}" href="~/MarketOverview">
+                            <a class="nav-link" class-active="{value: Context.Route.RouteName == "MarketOverview"}" href="~/market-overview">
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-world"></i>
                                 </span>
@@ -116,6 +116,28 @@
                                         {{value: UnreadAlertsCount}}
                                     </span>
                                 </span>
+                            </a>
+                        </li>
+
+                        <!-- Divider -->
+                        <li class="nav-item">
+                            <hr class="navbar-divider my-3" style="border-color: rgba(255,255,255,0.2);" />
+                        </li>
+
+                        <!-- Development/Testing Section -->
+                        <li class="nav-item">
+                            <div class="nav-link-title text-muted px-3 py-2" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                                Pro vývoj/testování
+                            </div>
+                        </li>
+
+                        <!-- NVDA Detail Demo -->
+                        <li class="nav-item">
+                            <a class="nav-link" href="~/InstrumentDetail/NVDA" title="Detail instrumentu - demo s NVDA">
+                                <span class="nav-link-icon d-md-none d-lg-inline-block">
+                                    <i class="ti ti-chart-candlestick"></i>
+                                </span>
+                                <span class="nav-link-title">NVDA Detail</span>
                             </a>
                         </li>
                     </ul>

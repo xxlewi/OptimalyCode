@@ -8,6 +8,14 @@
       "files": [
         "apexcharts.min.js"
       ]
+    },
+    {
+      "provider": "unpkg",
+      "library": "lightweight-charts@4.2.1",
+      "destination": "wwwroot/lib/lightweight-charts/",
+      "files": [
+        "dist/lightweight-charts.standalone.production.js"
+      ]
     }
   ]
 }

@@ -1,3 +1,5 @@
+@viewModel object
+
 <!-- SectorMap control - placeholder pro budoucí použití -->
 <!-- Pro aktuální implementaci je sektorová mapa přímo v Dashboard.dothtml -->
 <div class="card">

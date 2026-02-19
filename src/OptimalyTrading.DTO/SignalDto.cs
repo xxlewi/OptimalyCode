@@ -17,4 +17,14 @@ public record SignalDto
     public DateTime GeneratedAt { get; init; }
     public string GeneratedAtFormattedText { get; init; } = "";
     public string[] Modules { get; init; } = Array.Empty<string>();
+
+    // Module-specific signals
+    public SignalDirection? TechnicalSignal { get; init; }
+    public string TechnicalReason { get; init; } = "";
+    public string? FundamentalSignal { get; init; }
+    public string FundamentalReason { get; init; } = "";
+    public decimal? SentimentScore { get; init; }
+    public string SentimentReason { get; init; } = "";
+    public SignalDirection? MlSignal { get; init; }
+    public int? MlConfidence { get; init; }
 }

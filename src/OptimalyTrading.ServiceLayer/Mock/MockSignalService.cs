@@ -17,19 +17,21 @@ public class MockSignalService : ISignalService
             StopLoss = 865m,
             TakeProfit = 940m,
             GeneratedAt = DateTime.Today.AddHours(9),
-            Modules = "FallenAngel,MomentumFilter",
+            Modules = "Technical,Fundamental,Sentiment,ML",
+            Notes = "Entry=890.00|Technical=LONG (ADX 38, RSI 62)|Fundamental=SILNÝ (EPS +168%, D/E ok)|Sentiment=+0.7 (velmi pozitivní)|ML=LONG (74% confidence)",
             Instrument = new Instrument { Id = 1, Ticker = "NVDA", Name = "NVIDIA Corporation", MarketType = MarketType.Stock, Exchange = "NASDAQ" }
         },
         new Signal
         {
             Id = 2,
             InstrumentId = 2,
-            Direction = SignalDirection.Long,
-            Confidence = 72m,
-            StopLoss = 1.0810m,
-            TakeProfit = 1.0920m,
+            Direction = SignalDirection.Short,
+            Confidence = 65m,
+            StopLoss = 1.0920m,
+            TakeProfit = 1.0810m,
             GeneratedAt = DateTime.Today.AddHours(8),
-            Modules = "ForexTrend,DXYFilter",
+            Modules = "Technical,Sentiment",
+            Notes = "Entry=1.0865|Technical=SHORT (SMA bearish cross)|Fundamental=N/A (forex)|Sentiment=-0.3 (slabý sentiment)",
             Instrument = new Instrument { Id = 2, Ticker = "EUR/USD", Name = "Euro / US Dollar", MarketType = MarketType.Forex, Exchange = "FX" }
         },
         new Signal
@@ -84,6 +86,12 @@ public class MockSignalService : ISignalService
             .ToList();
 
         return Task.FromResult(result);
+    }
+
+    public Task<Signal?> GetSignalAsync(int instrumentId, CancellationToken ct = default)
+    {
+        var signal = _signals.FirstOrDefault(s => s.InstrumentId == instrumentId);
+        return Task.FromResult(signal);
     }
 
     public Task<List<Signal>> GetHistoryAsync(int instrumentId, int count = 50, CancellationToken ct = default)

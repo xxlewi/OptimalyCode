@@ -1,0 +1,155 @@
+/* OptimalyTrading Chart Styles */
+
+/* Chart containers */
+.ot-chart-container {
+    width: 100%;
+    height: 400px;
+    position: relative;
+    background-color: var(--ot-bg-card);
+    border-radius: var(--ot-border-radius);
+    overflow: hidden;
+}
+
+.ot-chart-container-large {
+    height: 500px;
+}
+
+.ot-chart-container-small {
+    height: 300px;
+}
+
+/* Chart loading state */
+.ot-chart-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--ot-text-muted);
+    font-size: var(--ot-font-sm);
+}
+
+/* Chart error state */
+.ot-chart-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--ot-text-negative);
+    font-size: var(--ot-font-sm);
+}
+
+/* Chart legend */
+.ot-chart-legend {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem;
+    font-size: var(--ot-font-sm);
+}
+
+.ot-chart-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.ot-chart-legend-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+}
+
+/* Lightweight Charts specific */
+.tv-lightweight-charts {
+    width: 100%;
+    height: 100%;
+}
+
+/* Chart tooltips */
+.ot-chart-tooltip {
+    position: absolute;
+    padding: 0.5rem;
+    background-color: var(--ot-bg-card);
+    border: 1px solid var(--ot-border-color);
+    border-radius: var(--ot-border-radius);
+    font-size: var(--ot-font-sm);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    pointer-events: none;
+    z-index: 10;
+}
+
+/* Chart controls */
+.ot-chart-controls {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--ot-border-color);
+}
+
+.ot-chart-control-btn {
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--ot-border-color);
+    border-radius: var(--ot-border-radius);
+    background-color: var(--ot-bg-card);
+    color: var(--ot-text-primary);
+    font-size: var(--ot-font-sm);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.ot-chart-control-btn:hover {
+    background-color: var(--ot-bg-primary);
+    color: white;
+}
+
+.ot-chart-control-btn.active {
+    background-color: var(--ot-bg-primary);
+    color: white;
+    border-color: var(--ot-bg-primary);
+}
+
+/* Candlestick specific */
+.ot-candlestick-chart {
+    background: linear-gradient(to bottom,
+        rgba(0, 0, 0, 0.02) 0%,
+        rgba(0, 0, 0, 0) 100%);
+}
+
+/* Volume chart */
+.ot-volume-chart {
+    height: 100px;
+    margin-top: 0.5rem;
+}
+
+/* Chart grid lines */
+.ot-chart-grid {
+    opacity: 0.1;
+}
+
+/* Price axis */
+.ot-price-axis {
+    font-size: var(--ot-font-sm);
+    color: var(--ot-text-muted);
+}
+
+/* Time axis */
+.ot-time-axis {
+    font-size: var(--ot-font-sm);
+    color: var(--ot-text-muted);
+}
+
+/* Responsive chart sizing */
+@media (max-width: 768px) {
+    .ot-chart-container {
+        height: 300px;
+    }
+
+    .ot-chart-container-large {
+        height: 400px;
+    }
+
+    .ot-chart-container-small {
+        height: 250px;
+    }
+}

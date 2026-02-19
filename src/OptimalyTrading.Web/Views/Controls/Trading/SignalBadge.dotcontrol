@@ -1,6 +1,7 @@
+@viewModel object
 @baseType DotVVM.Framework.Controls.DotvvmMarkupControl, DotVVM.Framework
 @property int Direction
 
-<span Visible="{value: Direction == 1}" class="badge bg-success">LONG</span>
-<span Visible="{value: Direction == 2}" class="badge bg-danger">SHORT</span>
-<span Visible="{value: Direction == 0}" class="badge bg-secondary">NEUTRAL</span>
+<span Visible="{value: _control.Direction == 1}" class="badge bg-success">LONG</span>
+<span Visible="{value: _control.Direction == 2}" class="badge bg-danger">SHORT</span>
+<span Visible="{value: _control.Direction == 0}" class="badge bg-secondary">NEUTRAL</span>

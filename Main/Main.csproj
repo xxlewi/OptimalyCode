@@ -29,4 +29,11 @@
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- wwwroot z Web projektu linkované do host projektu (JS, CSS, assets) -->
+  <ItemGroup>
+    <Content Include="..\src\OptimalyTrading.Web\wwwroot\**\*.*"
+             Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

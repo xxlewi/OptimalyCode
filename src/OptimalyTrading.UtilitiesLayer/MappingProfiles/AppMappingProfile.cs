@@ -1,6 +1,8 @@
 using AutoMapper;
 using OptimalyTrading.Domain.DTOs;
+using OptimalyTrading.Domain.Enums;
 using OptimalyTrading.Domain.Models;
+using OptimalyTrading.DTO;
 
 namespace OptimalyTrading.UtilitiesLayer.MappingProfiles;
 
@@ -50,7 +52,21 @@ public class AppMappingProfile : Profile
         // CreateMap<Candle, CandleDto>();
 
         // Signal mappings
-        // CreateMap<Signal, SignalDto>();
+        CreateMap<Signal, SignalDto>()
+            .ForMember(d => d.Ticker, opt => opt.MapFrom(s => s.Instrument != null ? s.Instrument.Ticker : ""))
+            .ForMember(d => d.Confidence, opt => opt.MapFrom(s => (int)s.Confidence))
+            .ForMember(d => d.EntryPrice, opt => opt.MapFrom(s => CalculateEntryPrice(s)))
+            .ForMember(d => d.RiskRewardRatio, opt => opt.MapFrom(s => CalculateRiskReward(s)))
+            .ForMember(d => d.GeneratedAtFormattedText, opt => opt.MapFrom(s => s.GeneratedAt.ToString("dd.MM.yyyy HH:mm")))
+            .ForMember(d => d.Modules, opt => opt.MapFrom(s => ParseModules(s.Modules)))
+            .ForMember(d => d.TechnicalSignal, opt => opt.MapFrom(s => ParseTechnicalSignal(s.Notes)))
+            .ForMember(d => d.TechnicalReason, opt => opt.MapFrom(s => ParseTechnicalReason(s.Notes)))
+            .ForMember(d => d.FundamentalSignal, opt => opt.MapFrom(s => ParseFundamentalSignal(s.Notes)))
+            .ForMember(d => d.FundamentalReason, opt => opt.MapFrom(s => ParseFundamentalReason(s.Notes)))
+            .ForMember(d => d.SentimentScore, opt => opt.MapFrom(s => ParseSentimentScore(s.Notes)))
+            .ForMember(d => d.SentimentReason, opt => opt.MapFrom(s => ParseSentimentReason(s.Notes)))
+            .ForMember(d => d.MlSignal, opt => opt.MapFrom(s => ParseMlSignal(s.Notes)))
+            .ForMember(d => d.MlConfidence, opt => opt.MapFrom(s => ParseMlConfidence(s.Notes)));
 
         // ScreenConfig mappings
         // CreateMap<ScreenConfig, ScreenConfigDto>();
@@ -84,5 +100,139 @@ public class AppMappingProfile : Profile
 
         // TechnicalIndicators mappings
         // CreateMap<TechnicalIndicators, TechnicalIndicatorsDto>();
+    }
+
+    private static decimal CalculateEntryPrice(Signal signal)
+    {
+        // Try to parse Entry from Notes first
+        if (!string.IsNullOrEmpty(signal.Notes))
+        {
+            var match = signal.Notes.Split('|').FirstOrDefault(p => p.StartsWith("Entry="));
+            if (match != null)
+            {
+                var value = match.Split('=')[1];
+                if (decimal.TryParse(value, out var entry))
+                    return entry;
+            }
+        }
+
+        // Fallback: calculate from SL/TP
+        if (signal.StopLoss.HasValue && signal.TakeProfit.HasValue)
+        {
+            return (signal.StopLoss.Value + signal.TakeProfit.Value) / 2;
+        }
+        return 0;
+    }
+
+    private static decimal CalculateRiskReward(Signal signal)
+    {
+        if (!signal.StopLoss.HasValue || !signal.TakeProfit.HasValue)
+            return 0;
+
+        var entry = CalculateEntryPrice(signal);
+        var risk = Math.Abs(entry - signal.StopLoss.Value);
+        var reward = Math.Abs(signal.TakeProfit.Value - entry);
+
+        return risk > 0 ? Math.Round(reward / risk, 1) : 0;
+    }
+
+    private static string[] ParseModules(string modules)
+    {
+        return string.IsNullOrEmpty(modules) ? Array.Empty<string>() : modules.Split(',');
+    }
+
+    private static SignalDirection? ParseTechnicalSignal(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return null;
+        var match = notes.Split('|').FirstOrDefault(p => p.StartsWith("Technical="));
+        if (match == null) return null;
+
+        var value = match.Split('=')[1].Split(' ')[0];
+        return value.ToUpper() switch
+        {
+            "LONG" => SignalDirection.Long,
+            "SHORT" => SignalDirection.Short,
+            _ => SignalDirection.Neutral
+        };
+    }
+
+    private static string ParseTechnicalReason(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return "";
+        var match = notes.Split('|').FirstOrDefault(p => p.StartsWith("Technical="));
+        if (match == null) return "";
+
+        var parts = match.Split('(', ')');
+        return parts.Length > 1 ? parts[1] : "";
+    }
+
+    private static string? ParseFundamentalSignal(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return null;
+        var match = notes.Split('|').FirstOrDefault(p => p.StartsWith("Fundamental="));
+        if (match == null) return null;
+
+        var value = match.Split('=')[1].Split(' ')[0];
+        return value == "N/A" ? null : value;
+    }
+
+    private static string ParseFundamentalReason(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return "";
+        var match = notes.Split('|').FirstOrDefault(p => p.StartsWith("Fundamental="));
+        if (match == null) return "";
+
+        var parts = match.Split('(', ')');
+        return parts.Length > 1 ? parts[1] : "";
+    }
+
+    private static decimal? ParseSentimentScore(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return null;
+        var match = notes.Split('|').FirstOrDefault(p => p.StartsWith("Sentiment="));
+        if (match == null) return null;
+
+        var value = match.Split('=')[1].Split(' ')[0];
+        return decimal.TryParse(value, out var score) ? score : null;
+    }
+
+    private static string ParseSentimentReason(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return "";
+        var match = notes.Split('|').FirstOrDefault(p => p.StartsWith("Sentiment="));
+        if (match == null) return "";
+
+        var parts = match.Split('(', ')');
+        return parts.Length > 1 ? parts[1] : "";
+    }
+
+    private static SignalDirection? ParseMlSignal(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return null;
+        var match = notes.Split('|').FirstOrDefault(p => p.StartsWith("ML="));
+        if (match == null) return null;
+
+        var value = match.Split('=')[1].Split(' ')[0];
+        return value.ToUpper() switch
+        {
+            "LONG" => SignalDirection.Long,
+            "SHORT" => SignalDirection.Short,
+            _ => SignalDirection.Neutral
+        };
+    }
+
+    private static int? ParseMlConfidence(string? notes)
+    {
+        if (string.IsNullOrEmpty(notes)) return null;
+        var match = notes.Split('|').FirstOrDefault(p => p.StartsWith("ML="));
+        if (match == null) return null;
+
+        var parts = match.Split('(', ')');
+        if (parts.Length > 1)
+        {
+            var confStr = parts[1].Replace("% confidence", "").Trim();
+            return int.TryParse(confStr, out var conf) ? conf : null;
+        }
+        return null;
     }
 }

@@ -1,10 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <OutputType>Library</OutputType>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,6 +14,12 @@
     <ProjectReference Include="..\OptimalyTrading.Domain\OptimalyTrading.Domain.csproj" />
     <ProjectReference Include="..\OptimalyTrading.DTO\OptimalyTrading.DTO.csproj" />
     <ProjectReference Include="..\OptimalyTrading.UtilitiesLayer\OptimalyTrading.UtilitiesLayer.csproj" />
+  </ItemGroup>
+
+  <!-- Views a wwwroot jako None - linkují se v Main projektu -->
+  <ItemGroup>
+    <None Include="Views\**\*.*" />
+    <None Include="wwwroot\**\*.*" />
   </ItemGroup>
 
 </Project>

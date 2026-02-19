@@ -1,0 +1,15 @@
+@viewModel object
+@baseType DotVVM.Framework.Controls.DotvvmMarkupControl, DotVVM.Framework
+@property decimal Value
+@property bool ShowLabel = true
+
+<div class="progress" style="height: 24px;">
+    <div class="progress-bar {{value: _control.Value < 70 ? 'bg-danger' : (_control.Value < 85 ? 'bg-warning' : 'bg-success')}}"
+         role="progressbar"
+         style="{value: 'width: ' + _control.Value + '%'}"
+         aria-valuenow="{{value: _control.Value}}"
+         aria-valuemin="0"
+         aria-valuemax="100">
+        <span Visible="{value: _control.ShowLabel}">{{value: _control.Value}}%</span>
+    </div>
+</div>

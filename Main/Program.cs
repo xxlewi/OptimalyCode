@@ -17,6 +17,7 @@ builder.Services.AddTransient<TradingMasterPageViewModel>();
 builder.Services.AddTransient<DashboardViewModel>();
 builder.Services.AddTransient<LoginViewModel>();
 builder.Services.AddTransient<MarketOverviewViewModel>();
+builder.Services.AddTransient<InstrumentDetailViewModel>();
 
 var app = builder.Build();
 
