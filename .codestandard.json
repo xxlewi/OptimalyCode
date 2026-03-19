@@ -41,8 +41,36 @@
         "description": "Shared utilities and helpers",
         "allowedDependencies": ["Domain"]
       }
-    }
+    },
+    "fileDependencies": [
+      {
+        "providers": ["wwwroot/css/*.css", "wwwroot/js/**/*.js"],
+        "consumers": ["Views/**/*.dothtml", "Views/**/*.dotcontrol"],
+        "scope": "samePhase",
+        "reason": "View musí referencovat skutečné CSS třídy a JS funkce"
+      }
+    ]
   },
+  "registrationRules": [
+    {
+      "filePattern": "wwwroot/css/*.css",
+      "registrationTarget": "Main/DotvvmStartup.cs",
+      "method": "ConfigureResources",
+      "description": "CSS resources musí být registrovány v DotvvmStartup.ConfigureResources"
+    },
+    {
+      "filePattern": "wwwroot/js/**/*.js",
+      "registrationTarget": "Main/DotvvmStartup.cs",
+      "method": "ConfigureResources",
+      "description": "JS resources musí být registrovány v DotvvmStartup.ConfigureResources"
+    },
+    {
+      "filePattern": "Views/Controls/**/*.dotcontrol",
+      "registrationTarget": "Main/DotvvmStartup.cs",
+      "method": "ConfigureControls",
+      "description": "DotVVM controls musí být registrovány v DotvvmStartup"
+    }
+  ],
   "patterns": {
     "viewModel": {
       "location": "src/OptimalyTrading.Web/ViewModels",

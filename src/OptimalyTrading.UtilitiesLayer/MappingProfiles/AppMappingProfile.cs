@@ -68,6 +68,54 @@ public class AppMappingProfile : Profile
             .ForMember(d => d.MlSignal, opt => opt.MapFrom(s => ParseMlSignal(s.Notes)))
             .ForMember(d => d.MlConfidence, opt => opt.MapFrom(s => ParseMlConfidence(s.Notes)));
 
+        // ScreenConfig <-> ScreenConfigDto mapping
+        CreateMap<ScreenConfig, ScreenConfigDto>()
+            .ForMember(d => d.ScreenName, opt => opt.MapFrom(s => s.Name))
+            .ForMember(d => d.SelectedScreenType, opt => opt.MapFrom(s => s.ScreenType))
+            .ForMember(d => d.Frequency, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "Frequency", "Denne")))
+            .ForMember(d => d.IsActive, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "IsActive", true)))
+            .ForMember(d => d.MinDropPercent, opt => opt.MapFrom(s => ParseScreenParamInt(s.Parameters, "MinDropPercent", 50)))
+            .ForMember(d => d.MaxDropPercent, opt => opt.MapFrom(s => ParseScreenParamInt(s.Parameters, "MaxDropPercent", 80)))
+            .ForMember(d => d.MinStabilizationDays, opt => opt.MapFrom(s => ParseScreenParamInt(s.Parameters, "MinStabilizationDays", 20)))
+            .ForMember(d => d.AtrTrend, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "AtrTrend", "klesajici")))
+            .ForMember(d => d.RequireRsiDivergence, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "RequireRsiDivergence", true)))
+            .ForMember(d => d.VolumeTrend, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "VolumeTrend", "rostouci")))
+            .ForMember(d => d.MaxDebtEquity, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "MaxDebtEquity", "sektorovy-prumer")))
+            .ForMember(d => d.RevenueTrend, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "RevenueTrend", "rostouci-nebo-stabilni")))
+            .ForMember(d => d.FreeCashFlow, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "FreeCashFlow", "pozitivni")))
+            .ForMember(d => d.MinMarketCap, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "MinMarketCap", "1B")))
+            .ForMember(d => d.MinAdx, opt => opt.MapFrom(s => ParseScreenParamInt(s.Parameters, "MinAdx", 25)))
+            .ForMember(d => d.EmaConfirmation, opt => opt.MapFrom(s => ParseScreenParamInt(s.Parameters, "EmaConfirmation", 200)))
+            .ForMember(d => d.RequireMacd, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "RequireMacd", true)))
+            .ForMember(d => d.RequireD1Bias, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "RequireD1Bias", true)))
+            .ForMember(d => d.RequireH4Confirmation, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "RequireH4Confirmation", true)))
+            .ForMember(d => d.RequireH1Entry, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "RequireH1Entry", true)))
+            .ForMember(d => d.RequireSentimentAlignment, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "RequireSentimentAlignment", true)))
+            .ForMember(d => d.MinSentimentConfidence, opt => opt.MapFrom(s => ParseScreenParamInt(s.Parameters, "MinSentimentConfidence", 60)))
+            .ForMember(d => d.RankingPeriod, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "RankingPeriod", "1M")))
+            .ForMember(d => d.TopSectorsLong, opt => opt.MapFrom(s => ParseScreenParamInt(s.Parameters, "TopSectorsLong", 3)))
+            .ForMember(d => d.BottomSectorsShort, opt => opt.MapFrom(s => ParseScreenParamInt(s.Parameters, "BottomSectorsShort", 3)))
+            .ForMember(d => d.RebalanceTrigger, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "RebalanceTrigger", "zmena-poradi")))
+            .ForMember(d => d.RequireVolumeConfirmation, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "RequireVolumeConfirmation", true)))
+            .ForMember(d => d.WatchlistType, opt => opt.MapFrom(s => ParseWatchlistType(s.WatchlistJson)))
+            .ForMember(d => d.CustomTickers, opt => opt.MapFrom(s => ParseCustomTickers(s.WatchlistJson)))
+            .ForMember(d => d.TickerCount, opt => opt.MapFrom(s => ParseTickerCount(s.WatchlistJson)))
+            .ForMember(d => d.AlertDashboard, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "AlertDashboard", true)))
+            .ForMember(d => d.AlertTelegram, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "AlertTelegram", false)))
+            .ForMember(d => d.TelegramBotToken, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "TelegramBotToken", "")))
+            .ForMember(d => d.TelegramChatId, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "TelegramChatId", "")))
+            .ForMember(d => d.AlertEmail, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "AlertEmail", false)))
+            .ForMember(d => d.AlertEmailAddress, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "AlertEmailAddress", "")))
+            .ForMember(d => d.AlertRepeat, opt => opt.MapFrom(s => ParseScreenParam(s.Parameters, "AlertRepeat", "ne")))
+            .ForMember(d => d.QuietModeEnabled, opt => opt.MapFrom(s => ParseScreenParamBool(s.Parameters, "QuietModeEnabled", false)))
+            .ReverseMap()
+            .ForMember(d => d.Name, opt => opt.MapFrom(s => s.ScreenName))
+            .ForMember(d => d.ScreenType, opt => opt.MapFrom(s => s.SelectedScreenType))
+            .ForMember(d => d.Parameters, opt => opt.MapFrom(s => SerializeScreenParams(s)))
+            .ForMember(d => d.WatchlistJson, opt => opt.MapFrom(s => SerializeWatchlist(s)))
+            .ForMember(d => d.CreatedAt, opt => opt.Ignore())
+            .ForMember(d => d.UpdatedAt, opt => opt.Ignore());
+
         // ScreenConfig mappings
         CreateMap<ScreenConfig, ScreenTabDto>()
             .ConstructUsing(s => new ScreenTabDto(s.Id, s.Name, 0))
@@ -372,5 +420,136 @@ public class AppMappingProfile : Profile
     {
         var months = (DateTime.UtcNow.Year - generatedAt.Year) * 12 + DateTime.UtcNow.Month - generatedAt.Month;
         return Math.Max(0, months);
+    }
+
+    // ScreenConfig JSON helper methods
+    private static string ParseScreenParam(string json, string key, string defaultValue)
+    {
+        if (string.IsNullOrEmpty(json)) return defaultValue;
+        try
+        {
+            var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty(key, out var prop))
+                return prop.GetString() ?? defaultValue;
+        }
+        catch { }
+        return defaultValue;
+    }
+
+    private static int ParseScreenParamInt(string json, string key, int defaultValue)
+    {
+        if (string.IsNullOrEmpty(json)) return defaultValue;
+        try
+        {
+            var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty(key, out var prop))
+                return prop.GetInt32();
+        }
+        catch { }
+        return defaultValue;
+    }
+
+    private static bool ParseScreenParamBool(string json, string key, bool defaultValue)
+    {
+        if (string.IsNullOrEmpty(json)) return defaultValue;
+        try
+        {
+            var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty(key, out var prop))
+                return prop.GetBoolean();
+        }
+        catch { }
+        return defaultValue;
+    }
+
+    private static string ParseWatchlistType(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return "custom";
+        try
+        {
+            var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("WatchlistType", out var prop))
+                return prop.GetString() ?? "custom";
+        }
+        catch { }
+        return "custom";
+    }
+
+    private static string ParseCustomTickers(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return string.Empty;
+        try
+        {
+            var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("CustomTickers", out var prop))
+                return prop.GetString() ?? string.Empty;
+        }
+        catch { }
+        return string.Empty;
+    }
+
+    private static int ParseTickerCount(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return 0;
+        try
+        {
+            var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("TickerCount", out var prop))
+                return prop.GetInt32();
+        }
+        catch { }
+        return 0;
+    }
+
+    private static string SerializeScreenParams(ScreenConfigDto dto)
+    {
+        var dict = new Dictionary<string, object?>
+        {
+            ["Frequency"] = dto.Frequency,
+            ["IsActive"] = dto.IsActive,
+            ["MinDropPercent"] = dto.MinDropPercent,
+            ["MaxDropPercent"] = dto.MaxDropPercent,
+            ["MinStabilizationDays"] = dto.MinStabilizationDays,
+            ["AtrTrend"] = dto.AtrTrend,
+            ["RequireRsiDivergence"] = dto.RequireRsiDivergence,
+            ["VolumeTrend"] = dto.VolumeTrend,
+            ["MaxDebtEquity"] = dto.MaxDebtEquity,
+            ["RevenueTrend"] = dto.RevenueTrend,
+            ["FreeCashFlow"] = dto.FreeCashFlow,
+            ["MinMarketCap"] = dto.MinMarketCap,
+            ["MinAdx"] = dto.MinAdx,
+            ["EmaConfirmation"] = dto.EmaConfirmation,
+            ["RequireMacd"] = dto.RequireMacd,
+            ["RequireD1Bias"] = dto.RequireD1Bias,
+            ["RequireH4Confirmation"] = dto.RequireH4Confirmation,
+            ["RequireH1Entry"] = dto.RequireH1Entry,
+            ["RequireSentimentAlignment"] = dto.RequireSentimentAlignment,
+            ["MinSentimentConfidence"] = dto.MinSentimentConfidence,
+            ["RankingPeriod"] = dto.RankingPeriod,
+            ["TopSectorsLong"] = dto.TopSectorsLong,
+            ["BottomSectorsShort"] = dto.BottomSectorsShort,
+            ["RebalanceTrigger"] = dto.RebalanceTrigger,
+            ["RequireVolumeConfirmation"] = dto.RequireVolumeConfirmation,
+            ["AlertDashboard"] = dto.AlertDashboard,
+            ["AlertTelegram"] = dto.AlertTelegram,
+            ["TelegramBotToken"] = dto.TelegramBotToken,
+            ["TelegramChatId"] = dto.TelegramChatId,
+            ["AlertEmail"] = dto.AlertEmail,
+            ["AlertEmailAddress"] = dto.AlertEmailAddress,
+            ["AlertRepeat"] = dto.AlertRepeat,
+            ["QuietModeEnabled"] = dto.QuietModeEnabled,
+        };
+        return System.Text.Json.JsonSerializer.Serialize(dict);
+    }
+
+    private static string SerializeWatchlist(ScreenConfigDto dto)
+    {
+        var dict = new Dictionary<string, object?>
+        {
+            ["WatchlistType"] = dto.WatchlistType,
+            ["CustomTickers"] = dto.CustomTickers,
+            ["TickerCount"] = dto.TickerCount,
+        };
+        return System.Text.Json.JsonSerializer.Serialize(dict);
     }
 }

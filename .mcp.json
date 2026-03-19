@@ -1,0 +1,71 @@
+{
+  "mcpServers": {
+    "opt-playwright": {
+      "command": "node",
+      "args": ["/mcp-config/mcp-adapter.mjs"],
+      "env": {
+        "URI": "http://host.docker.internal:5805/",
+        "MCP_STATELESS": "1",
+        "MCP_NAME": "opt-playwright"
+      }
+    },
+    "opt-devserver": {
+      "command": "node",
+      "args": ["/mcp-config/mcp-adapter.mjs"],
+      "env": {
+        "URI": "http://host.docker.internal:5802/",
+        "MCP_STATELESS": "1",
+        "MCP_NAME": "opt-devserver"
+      }
+    },
+    "postgres": {
+      "command": "npx",
+      "args": ["-y", "@zeddotdev/postgres-context-server", "postgresql://optimaly:SecurePass123!@postgres:5432/optimaly"],
+      "env": {}
+    },
+    "docker": {
+      "command": "/root/.local/bin/uvx",
+      "args": ["docker-mcp"],
+      "env": {
+        "DOCKER_HOST": "unix:///var/run/docker.sock"
+      }
+    },
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"],
+      "env": {}
+    },
+    "fetch": {
+      "command": "npx",
+      "args": ["-y", "mcp-fetch-server"],
+      "env": {}
+    },
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_TOKEN": "your-github-token-here"
+      },
+      "disabled": true
+    },
+    "opt-linkedin": {
+      "command": "node",
+      "args": ["/mcp-config/mcp-adapter.mjs"],
+      "env": {
+        "URI": "http://host.docker.internal:5807/",
+        "MCP_STATELESS": "1",
+        "MCP_NAME": "opt-linkedin"
+      }
+    },
+    "opt-devflow": {
+      "command": "node",
+      "args": ["/mcp-config/mcp-adapter.mjs"],
+      "env": {
+        "URI": "http://host.docker.internal:5801/",
+        "MCP_STATELESS": "1",
+        "MCP_NAME": "opt-devflow",
+        "DEVFLOW_AGENT_MODE": "LmStudio"
+      }
+    }
+  }
+}

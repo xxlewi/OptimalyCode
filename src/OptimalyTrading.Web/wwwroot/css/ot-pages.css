@@ -485,3 +485,31 @@
     background-color: var(--ot-blue);
     transition: width 0.3s ease;
 }
+
+/* ========================================
+   SCREENCONFIG PAGE
+   ======================================== */
+
+.cursor-pointer {
+    cursor: pointer;
+}
+
+.card.border-primary {
+    border: 2px solid var(--ot-primary) !important;
+}
+
+.card.bg-primary-lt {
+    background-color: rgba(32, 107, 196, 0.1);
+}
+
+.card.cursor-pointer:hover {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    transform: translateY(-2px);
+    transition: all 0.2s ease;
+}
+
+@media (max-width: 768px) {
+    .col-md-4 {
+        margin-bottom: 1rem;
+    }
+}

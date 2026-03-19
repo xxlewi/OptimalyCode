@@ -1,3 +1,4 @@
+using AutoMapper;
 using OptimalyTrading.Domain.DTOs;
 using OptimalyTrading.Domain.Enums;
 using OptimalyTrading.Domain.Interfaces;
@@ -7,13 +8,105 @@ namespace OptimalyTrading.ServiceLayer.Mock;
 
 public class MockScreenService : IScreenService
 {
+    private static readonly Dictionary<int, ScreenConfigDto> _configs;
+    private static int _nextId;
+
+    private readonly IMapper _mapper;
+
+    public MockScreenService(IMapper mapper)
+    {
+        _mapper = mapper;
+    }
+
+    static MockScreenService()
+    {
+        var initial = new[]
+        {
+            new ScreenConfigDto
+            {
+                Id = 1,
+                ScreenName = "Conservative FA",
+                SelectedScreenType = ScreenType.FallenAngel,
+                Frequency = "Denne",
+                IsActive = true,
+                MinDropPercent = 50,
+                MaxDropPercent = 80,
+                MinStabilizationDays = 20,
+                AtrTrend = "klesajici",
+                RequireRsiDivergence = true,
+                VolumeTrend = "rostouci",
+                MaxDebtEquity = "prumer",
+                RevenueTrend = "rostouci-nebo-stabilni",
+                FreeCashFlow = "pozitivni",
+                MinMarketCap = "1B",
+                WatchlistType = "sp500",
+                AlertDashboard = true,
+                AlertTelegram = false,
+                AlertEmail = false
+            },
+            new ScreenConfigDto
+            {
+                Id = 2,
+                ScreenName = "Major Pairs Trend",
+                SelectedScreenType = ScreenType.ForexTrend,
+                Frequency = "Denne",
+                IsActive = true,
+                MinAdx = 25,
+                EmaConfirmation = 200,
+                RequireMacd = true,
+                RequireD1Bias = true,
+                RequireH4Confirmation = true,
+                RequireH1Entry = true,
+                RequireSentimentAlignment = true,
+                MinSentimentConfidence = 60,
+                WatchlistType = "major_forex",
+                AlertDashboard = true,
+                AlertTelegram = false,
+                AlertEmail = false
+            },
+            new ScreenConfigDto
+            {
+                Id = 3,
+                ScreenName = "Monthly Rotation",
+                SelectedScreenType = ScreenType.SectorRotation,
+                Frequency = "Denne",
+                IsActive = true,
+                RankingPeriod = "1M",
+                TopSectorsLong = 3,
+                BottomSectorsShort = 3,
+                RebalanceTrigger = "zmena-poradi",
+                RequireVolumeConfirmation = true,
+                WatchlistType = "sp500",
+                AlertDashboard = true,
+                AlertTelegram = false,
+                AlertEmail = false
+            }
+        };
+
+        _configs = initial.ToDictionary(c => c.Id);
+        _nextId = 4;
+    }
+
     public Task<List<ScreenConfig>> GetConfigsAsync(CancellationToken ct = default)
     {
-        return Task.FromResult(new List<ScreenConfig>());
+        return Task.FromResult(_mapper.Map<List<ScreenConfig>>(_configs.Values.ToList()));
     }
 
     public Task SaveConfigAsync(ScreenConfig config, CancellationToken ct = default)
     {
+        var dto = _mapper.Map<ScreenConfigDto>(config);
+        ScreenConfigDto saved;
+        if (dto.Id == 0)
+        {
+            var newId = _nextId++;
+            saved = dto with { Id = newId };
+        }
+        else
+        {
+            saved = dto;
+        }
+
+        _configs[saved.Id] = saved;
         return Task.CompletedTask;
     }
 

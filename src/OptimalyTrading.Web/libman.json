@@ -16,6 +16,26 @@
       "files": [
         "dist/lightweight-charts.standalone.production.js"
       ]
+    },
+    {
+      "provider": "unpkg",
+      "library": "@tabler/core@1.0.0-beta21",
+      "destination": "wwwroot/",
+      "files": [
+        "dist/css/tabler.min.css",
+        "dist/js/tabler.min.js"
+      ]
+    },
+    {
+      "provider": "unpkg",
+      "library": "@tabler/icons-webfont@3.31.0",
+      "destination": "wwwroot/",
+      "files": [
+        "dist/tabler-icons.min.css",
+        "dist/fonts/tabler-icons.woff2",
+        "dist/fonts/tabler-icons.woff",
+        "dist/fonts/tabler-icons.ttf"
+      ]
     }
   ]
 }

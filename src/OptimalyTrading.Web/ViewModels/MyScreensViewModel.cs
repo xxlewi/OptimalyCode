@@ -1,6 +1,8 @@
 #nullable enable
 
+using DotVVM.Framework.Hosting;
 using DotVVM.Framework.ViewModel;
+using Microsoft.AspNetCore.Http;
 using OptimalyTrading.Domain.DTOs;
 using OptimalyTrading.Domain.Interfaces;
 
@@ -11,6 +13,7 @@ public class MyScreensViewModel : TradingMasterPageViewModel
     private readonly IScreenService _screenService;
     private readonly IFundamentalService _fundamentalService;
 
+    public string? SuccessMessage { get; set; }
     public List<ScreenTabDto> ScreenTabs { get; set; } = new();
     public int ActiveScreenId { get; set; }
     public ScreenDetailDto? ActiveScreen { get; set; }
@@ -29,6 +32,14 @@ public class MyScreensViewModel : TradingMasterPageViewModel
 
     public override async Task PreRender()
     {
+        var session = Context.GetAspNetCoreContext().Session;
+        if (session.TryGetValue("ToastMessage", out var messageBytes))
+        {
+            SuccessMessage = System.Text.Encoding.UTF8.GetString(messageBytes);
+            session.Remove("ToastMessage");
+            session.Remove("ToastType");
+        }
+
         if (!Context.IsPostBack)
         {
             var ct = CancellationToken.None;

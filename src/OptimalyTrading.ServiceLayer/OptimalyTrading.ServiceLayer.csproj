@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="13.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\OptimalyTrading.Domain\OptimalyTrading.Domain.csproj" />
     <ProjectReference Include="..\OptimalyTrading.DataLayer\OptimalyTrading.DataLayer.csproj" />
     <ProjectReference Include="..\OptimalyTrading.DTO\OptimalyTrading.DTO.csproj" />

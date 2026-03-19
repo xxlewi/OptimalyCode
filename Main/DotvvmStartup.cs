@@ -27,7 +27,8 @@ public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
         config.RouteTable.Add("MarketOverview", "market-overview", "Views/MarketOverview.dothtml");
         config.RouteTable.Add("InstrumentDetail", "InstrumentDetail/{Ticker}", "Views/InstrumentDetail.dothtml");
         config.RouteTable.Add("MyScreens", "MyScreens", "Views/MyScreens.dothtml");
-        config.RouteTable.Add("ScreenConfig", "ScreenConfig", "Views/ScreenConfig.dothtml");
+        config.RouteTable.Add("ScreenConfigNew", "ScreenConfig", "Views/ScreenConfig.dothtml");
+        config.RouteTable.Add("ScreenConfigEdit", "ScreenConfig/{Id:int}", "Views/ScreenConfig.dothtml");
         config.RouteTable.Add("History", "History", "Views/History.dothtml");
     }
 
@@ -64,6 +65,11 @@ public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
             Location = new UrlResourceLocation("~/css/ot-pages.css"),
             Dependencies = new[] { "ot-components" }
         });
+        config.Resources.Register("ot-screens", new StylesheetResource
+        {
+            Location = new UrlResourceLocation("~/css/ot-screens.css"),
+            Dependencies = new[] { "ot-components" }
+        });
 
         config.Resources.Register("apexcharts", new ScriptResource
         {
@@ -86,5 +92,8 @@ public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
         {
             Dependencies = new[] { "lightweight-charts" }
         });
+
+        config.Resources.Register("ot-screen-config-module", new ScriptModuleResource(
+            new UrlResourceLocation("~/js/pages/screen-config-module.js")));
     }
 }

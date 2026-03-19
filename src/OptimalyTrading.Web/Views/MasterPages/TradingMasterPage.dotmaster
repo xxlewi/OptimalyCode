@@ -10,7 +10,7 @@
 
     <!-- Tabler CSS -->
     <link href="~/dist/css/tabler.min.css" rel="stylesheet" />
-    <link href="~/dist/css/tabler-icons.min.css" rel="stylesheet" />
+    <link href="~/dist/tabler-icons.min.css" rel="stylesheet" />
 
     <!-- OptimalyTrading Custom CSS -->
     <link href="~/css/ot-variables.css" rel="stylesheet" />
@@ -71,7 +71,7 @@
 
                         <!-- My Screens -->
                         <li class="nav-item">
-                            <a class="nav-link" class-active="{value: CurrentRoute == "MyScreens"}" href="~/MyScreens">
+                            <a class="nav-link" class-active="{value: CurrentRoute == "MyScreens" || CurrentRoute == "ScreenConfigNew" || CurrentRoute == "ScreenConfigEdit"}" href="~/MyScreens">
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-filter"></i>
                                 </span>

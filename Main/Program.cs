@@ -13,17 +13,27 @@ builder.Services.AddDataLayer(builder.Configuration);
 builder.Services.AddAutoMapper(typeof(AppMappingProfile).Assembly);
 builder.Services.AddMockServices();
 
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromMinutes(10);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+
 builder.Services.AddTransient<TradingMasterPageViewModel>();
 builder.Services.AddTransient<DashboardViewModel>();
 builder.Services.AddTransient<LoginViewModel>();
 builder.Services.AddTransient<MarketOverviewViewModel>();
 builder.Services.AddTransient<InstrumentDetailViewModel>();
 builder.Services.AddTransient<MyScreensViewModel>();
+builder.Services.AddTransient<ScreenConfigViewModel>();
 
 var app = builder.Build();
 
 app.UseStaticFiles();
 app.UseRouting();
+app.UseSession();
 app.UseDotVVM<DotvvmStartup>();
 
 app.Run();
