@@ -33,12 +33,12 @@ public class MyScreensViewModel : TradingMasterPageViewModel
     public override async Task PreRender()
     {
         var session = Context.GetAspNetCoreContext().Session;
-        if (session.TryGetValue("ToastMessage", out var messageBytes))
-        {
-            SuccessMessage = System.Text.Encoding.UTF8.GetString(messageBytes);
-            session.Remove("ToastMessage");
-            session.Remove("ToastType");
-        }
+        // Načtení toast zprávy z session
+        SuccessMessage = session.GetString("ToastMessage");
+        var toastType = session.GetString("ToastType") ?? "info";
+        // Smažeme toast ze session po načtení
+        session.Remove("ToastMessage");
+        session.Remove("ToastType");
 
         if (!Context.IsPostBack)
         {
