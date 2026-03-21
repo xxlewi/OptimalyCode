@@ -1,0 +1,122 @@
+# OptimalyTrading - CLINE Rules
+
+## Project Overview
+- **Type**: DotVVM Web Application (.NET 9.0)
+- **Architecture**: Layered architecture (Host, Web, BL, DAL, DTO, Domain, Utilities)
+- **Solution**: OptimalyTrading.sln
+
+## Layer Dependencies (STRICT - violations are errors)
+```
+Host (Main) → Web, BL, DAL, DTO, Domain, Utilities
+Web → BL, DTO, Domain, Utilities
+BL → DAL, DTO, Domain, Utilities
+DAL → DTO, Domain
+DTO → Domain
+Utilities → Domain
+Domain → (no dependencies)
+```
+
+## File Structure
+- **ViewModels**: `src/OptimalyTrading.Web/ViewModels/{Name}ViewModel.cs`
+- **Views**: `Main/Views/` or `src/OptimalyTrading.Web/Views/`
+- **Services**: `src/OptimalyTrading.ServiceLayer/Services/{Name}Service.cs`
+- **Repositories**: `src/OptimalyTrading.DataLayer/Repositories/`
+- **Domain Models**: `src/OptimalyTrading.Domain/Models/`
+- **DTOs**: `src/OptimalyTrading.Domain/DTOs/`
+
+## Code Standards
+
+### Naming Conventions
+- Private fields: `_camelCase`
+- Public properties: `PascalCase`
+- Local variables: `camelCase`
+- Constants: `UPPER_SNAKE_CASE`
+- Async methods: `*Async` suffix
+
+### Limits
+- Max method lines: 30
+- Max class lines: 300
+- Max parameters: 5
+- Max cyclomatic complexity: 10
+
+### Forbidden Patterns
+- ❌ `Thread.Sleep` → Use `await Task.Delay()`
+- ⚠️ `Console.Write` → Use `ILogger`
+
+### DotVVM Specific
+
+#### ViewModel Rules
+- ViewModels MUST inherit from `DotvvmViewModelBase`
+- Use `async Init()` for data loading on first request
+- Aggregation fields calculate in `PreRender()`
+- Properties MUST be plain `{ get; set; }` - NO logic in getters/setters/constructors
+- Separate three types of properties:
+  1. **Main data** → Put in DTO class (e.g., `CustomerDetailDto`)
+  2. **Page state** → Direct in ViewModel, use `[Protect(ProtectMode.SignData)]`
+  3. **Environment data** → Use `[Bind(Direction.ServerToClientFirstRequest)]`
+
+#### DTO Rules
+- NEVER use Entity Framework entities directly in ViewModels
+- Always create DTO classes for data transfer
+- Use `Dto` suffix naming (e.g., `CustomerDetailDto`)
+- Use AutoMapper for entity→DTO mapping
+
+#### Nested ViewModels
+- Use child ViewModels for logical page sections
+- Separate ViewModels for modal dialogs
+- Use events for communication between nested ViewModels
+
+#### Binding Expressions - Supported Methods
+**String methods**: `Contains`, `EndsWith`, `StartsWith`, `IndexOf`, `Length`, `Replace`, `Split`, `Trim`, `ToLower`, `ToUpper`, `PadLeft`, `PadRight`, `IsNullOrEmpty`, `IsNullOrWhiteSpace`
+
+**Collection methods**: `Count`, `List<T>.Add`, `Remove`, `Clear`, `Contains`, `Insert`, `Reverse`
+
+**Dictionary methods**: `ContainsKey`, `Remove`, `Clear`
+
+**LINQ methods**: `All`, `Any`, `Count`, `First`, `FirstOrDefault`, `Last`, `Max`, `Min`, `OrderBy`, `OrderByDescending`, `Select`, `Skip`, `Sum`, `Take`, `Where`
+
+#### Binding Expressions - Forbidden
+- ❌ `ToString("[A-Z]...")` except dates: `ToString("dd/MM/yyyy")`
+- ❌ `Math.Round` - not translatable to JavaScript
+- ❌ Custom methods without `[AllowStaticCommand]` in static commands
+- ❌ Non-translatable .NET methods in value bindings
+
+#### Supported Binding Syntax
+- Member access: `SomeProperty.NestedProperty`
+- Parent context: `_root.Property`, `_parent.Property`
+- Collection index: `Collection[0]`, `_collection.Index`, `_collection.IsOdd`
+- Ternary: `Condition ? "yes" : "no"`
+- Null coalescing: `Property ?? "default"`
+- String interpolation: `$"Hello {Name}!"`, `$"Date: {Date:dd/MM/yyyy}"`
+- Lambda (v3.0+): `(int x) => Method(x)`
+- Local variables (v3.0+): `var x = Method(); x.Property`
+
+## SOLID Principles
+- ✓ Single Responsibility
+- ✓ Open/Closed
+- ✓ Interface Segregation
+- ✓ Dependency Inversion
+
+## Registration Rules
+When creating new files:
+1. **CSS/JS** → Register in `Main/DotvvmStartup.cs` → `ConfigureResources`
+2. **Controls (.dotcontrol)** → Register in `Main/DotvvmStartup.cs` → `ConfigureControls`
+3. **Services** → Register DI in `Main/Program.cs`
+
+## Development Workflow
+1. Always check `.codestandard.json` before implementing
+2. Use devflow MCP tools for task management
+3. Build validation: `devserver_build_and_restart`
+4. E2E testing: Use opt-playwright MCP tools
+
+## MCP Tools Available
+- **opt-devflow**: Task management, planning, validation
+- **opt-playwright**: Browser automation, E2E testing
+- **opt-devserver**: Build, restart, user management
+- **opt-dotvvm-docs**: DotVVM documentation and best practices
+- **filesystem**: File operations
+
+## Language
+- Code: English
+- Comments: Czech
+- Commit messages: Czech

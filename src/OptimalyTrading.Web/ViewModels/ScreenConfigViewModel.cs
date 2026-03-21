@@ -22,6 +22,8 @@ public class ScreenConfigViewModel : TradingMasterPageViewModel
 
     public string? ErrorMessage { get; set; }
     public string? SuccessMessage { get; set; }
+    public string? ToastMessage { get; set; }
+    public string? ToastType { get; set; }
 
     // Basic properties
     [Required(ErrorMessage = "Název screenu je povinný")]
@@ -104,6 +106,14 @@ public class ScreenConfigViewModel : TradingMasterPageViewModel
     public override async Task PreRender()
     {
         await base.PreRender();
+
+        // Načtení toast zprávy z session
+        var session = Context.GetAspNetCoreContext().Session;
+        ToastMessage = session.GetString("ToastMessage");
+        ToastType = session.GetString("ToastType") ?? "info";
+        // Smažeme toast ze session po načtení
+        session.Remove("ToastMessage");
+        session.Remove("ToastType");
 
         if (!Context.IsPostBack && ScreenId.HasValue && ScreenId > 0)
         {

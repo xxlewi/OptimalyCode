@@ -4,6 +4,10 @@
 <dot:RequiredResource Name="ot-screen-config-module" />
 
 <dot:Content ContentPlaceHolderID="MainContent">
+    <!-- Hidden toast data for JavaScript -->
+    <span id="toast-message" style="display:none">{{value: ToastMessage}}</span>
+    <span id="toast-type" style="display:none">{{value: ToastType}}</span>
+
     <div class="container-xl">
 
         <!-- Page Header -->

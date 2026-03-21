@@ -66,6 +66,15 @@
         "MCP_NAME": "opt-devflow",
         "DEVFLOW_AGENT_MODE": "LmStudio"
       }
+    },
+    "opt-dotvvm-docs": {
+      "command": "node",
+      "args": ["/mcp-config/mcp-adapter.mjs"],
+      "env": {
+        "URI": "http://host.docker.internal:5803/",
+        "MCP_STATELESS": "1",
+        "MCP_NAME": "opt-dotvvm-docs"
+      }
     }
   }
 }
