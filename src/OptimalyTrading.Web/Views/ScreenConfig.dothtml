@@ -243,8 +243,8 @@
                 <h4 class="text-muted mb-3">Momentum</h4>
                 <div class="row g-3">
                     <div class="col-md-3">
-                        <label class="form-label">Ranking perioda</label>
-                        <dot:ComboBox DataSource="{value: RankingPeriodOptions}" SelectedValue="{value: RankingPeriod}" class="form-select" />
+                        <label class="form-label" for="sr-ranking-period">Ranking perioda</label>
+                        <dot:ComboBox ID="sr-ranking-period" DataSource="{value: RankingPeriodOptions}" SelectedValue="{value: RankingPeriod}" class="form-select" />
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Top sektorů (LONG)</label>
@@ -318,33 +318,33 @@
                     </div>
                     <div class="col-md-4">
                         <div class="form-check">
-                            <dot:CheckBox Checked="{value: AlertTelegram}" class="form-check-input" />
-                            <label class="form-check-label">Telegram</label>
+                            <dot:CheckBox ID="alert-telegram-checkbox" Checked="{value: AlertTelegram}" class="form-check-input" Changed="{command: OnAlertTelegramChanged()}" />
+                            <label class="form-check-label" for="alert-telegram-checkbox">Telegram</label>
                         </div>
                     </div>
                     <div class="col-md-4">
                         <div class="form-check">
-                            <dot:CheckBox Checked="{value: AlertEmail}" class="form-check-input" />
-                            <label class="form-check-label">Email</label>
+                            <dot:CheckBox ID="alert-email-checkbox" Checked="{value: AlertEmail}" class="form-check-input" Changed="{command: OnAlertEmailChanged()}" />
+                            <label class="form-check-label" for="alert-email-checkbox">Email</label>
                         </div>
                     </div>
                 </div>
 
-                <div class="row g-3 mb-3" Visible="{value: AlertTelegram}">
+                <div class="row g-3 mb-3" Visible="{value: AlertTelegram}" id="telegram-fields">
                     <div class="col-md-6">
-                        <label class="form-label">Bot token</label>
-                        <dot:TextBox Text="{value: TelegramBotToken}" class="form-control" Type="Password" />
+                        <label class="form-label" for="telegram-bot-token">Bot token</label>
+                        <dot:TextBox ID="telegram-bot-token" Text="{value: TelegramBotToken}" class="form-control" Type="Password" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Chat ID</label>
-                        <dot:TextBox Text="{value: TelegramChatId}" class="form-control" />
+                        <label class="form-label" for="telegram-chat-id">Chat ID</label>
+                        <dot:TextBox ID="telegram-chat-id" Text="{value: TelegramChatId}" class="form-control" />
                     </div>
                 </div>
 
-                <div class="row g-3 mb-3" Visible="{value: AlertEmail}">
+                <div class="row g-3 mb-3" Visible="{value: AlertEmail}" id="email-fields">
                     <div class="col-md-12">
-                        <label class="form-label">Email adresa</label>
-                        <dot:TextBox Text="{value: AlertEmailAddress}" class="form-control" Type="Email" />
+                        <label class="form-label" for="alert-email-address">Email adresa</label>
+                        <dot:TextBox ID="alert-email-address" Text="{value: AlertEmailAddress}" class="form-control" Type="Email" />
                     </div>
                 </div>
 

@@ -324,4 +324,12 @@ public class ScreenConfigViewModel : TradingMasterPageViewModel
             .Where(x => !string.IsNullOrEmpty(x))
             .Count();
     }
+
+    public void OnAlertTelegramChanged()
+    {
+    }
+
+    public void OnAlertEmailChanged()
+    {
+    }
 }
