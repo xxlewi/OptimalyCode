@@ -38,8 +38,8 @@
       },
       "Utilities": {
         "path": "src/OptimalyTrading.UtilitiesLayer",
-        "description": "Shared utilities and helpers",
-        "allowedDependencies": ["Domain"]
+        "description": "Shared utilities, helpers and mapping profiles (Domain → DTO)",
+        "allowedDependencies": ["Domain", "DTO"]
       }
     },
     "fileDependencies": [

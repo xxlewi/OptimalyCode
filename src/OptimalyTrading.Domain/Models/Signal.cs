@@ -21,12 +21,18 @@ public class Signal
 
     public DateTime GeneratedAt { get; set; }
 
+    public DateTime Timestamp { get; set; }
+
     /// <summary>
     /// Serialized list of modules that generated this signal (JSON)
     /// </summary>
     public string Modules { get; set; } = string.Empty;
 
     public string? Notes { get; set; }
+
+    public ScreenConfig ScreenConfig { get; set; } = null!;
+
+    public SignalStatus Status { get; set; }
 
     // Navigation property
     public Instrument? Instrument { get; set; }

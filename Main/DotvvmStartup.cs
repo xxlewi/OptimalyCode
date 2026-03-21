@@ -95,5 +95,11 @@ public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
 
         config.Resources.Register("ot-screen-config-module", new ScriptModuleResource(
             new UrlResourceLocation("~/js/pages/screen-config-module.js")));
+
+        config.Resources.Register("ot-history-module", new ScriptModuleResource(
+            new UrlResourceLocation("~/js/pages/history-module.js"))
+        {
+            Dependencies = new[] { "apexcharts", "ot-core", "ot-components-css" }
+        });
     }
 }
