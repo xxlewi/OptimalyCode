@@ -2,6 +2,344 @@
 @masterPage Views/MasterPages/TradingMasterPage.dotmaster
 
 <dot:Content ContentPlaceHolderID="MainContent">
-    <h1>Historie</h1>
-    <p>Stránka se připravuje...</p>
+    <!-- Page header -->
+    <div class="page-header d-flex justify-content-between align-items-center">
+        <h1 class="page-title">Historie signalů</h1>
+    </div>
+
+    <!-- Summary statistics cards -->
+    <div class="row row-cards mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-lh-1">
+                            <span class="text-muted">Celkem signalů</span>
+                            <h2 class="mt-1 mb-0">@Model.TotalSignals</h2>
+                        </div>
+                        <div class="col-auto">
+                            <span class="badge bg-primary-lt text-primary">+12 tento mes.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3">
+            <div class="card">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-lh-1">
+                            <span class="text-muted">Hit Rate</span>
+                            <h2 class="mt-1 mb-0">@Model.HitRate.ToString("0%")</h2>
+                        </div>
+                        <div class="col-auto">
+                            <span class="badge bg-success-lt text-success">▲ +3% vs min.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3">
+            <div class="card">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-lh-1">
+                            <span class="text-muted">Prumerny ROI</span>
+                            <h2 class="mt-1 mb-0">@Model.AvgReturn.ToString("0%")</h2>
+                        </div>
+                        <div class="col-auto">
+                            <span class="badge bg-success-lt text-success">▲ +5% vs min.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-lg-3">
+            <div class="card">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-lh-1">
+                            <span class="text-muted">Sharpe Ratio</span>
+                            <h2 class="mt-1 mb-0">@Model.SharpeRatio.ToString("0.0")</h2>
+                        </div>
+                        <div class="col-auto">
+                            <span class="badge bg-secondary-lt text-secondary">▲ stabilni</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Performance chart -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <h3 class="card-title">Performance chart</h3>
+            <div id="performance-chart" style="height: 200px;"></div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <h3 class="card-title">Filtry</h3>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label small text-muted">Screen</label>
+                    <select class="form-select" dotvvm-property="FilterScreen">
+                        <option value="all">Vsechny</option>
+                        <option value="Fallen Angel">Fallen Angel</option>
+                        <option value="Forex Trend">Forex Trend</option>
+                        <option value="Sector Rotation">Sector Rotation</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-muted">Datum od</label>
+                    <input type="date" class="form-control" dotvvm-property="FilterDateFrom" />
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-muted">Datum do</label>
+                    <input type="date" class="form-control" dotvvm-property="FilterDateTo" />
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-muted">Smer</label>
+                    <select class="form-select" dotvvm-property="FilterDirection">
+                        <option value="all">Vsechny</option>
+                        <option value="Long">Long</option>
+                        <option value="Short">Short</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-muted">Status</label>
+                    <select class="form-select" dotvvm-property="FilterStatus">
+                        <option value="all">Vsechny</option>
+                        <option value="Success">Uspech</option>
+                        <option value="Failure">Neuspech</option>
+                        <option value="Open">Otevreno</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <button class="btn btn-primary w-100" dotvvm-command="{command: ApplyFilters()}">Filtrovat</button>
+                </div>
+
+                <div class="col-md-1">
+                    <button class="btn btn-outline-secondary w-100" dotvvm-command="{command: ResetFilters()}">Reset</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Signals table -->
+    <div class="card">
+        <div class="card-body">
+            <h3 class="card-title">Tabulka signalu</h3>
+            
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered">
+                    <thead>
+                        <tr>
+                            <th><a href="#" dotvvm-command="{command: SortBy('date')}">Datum</a></th>
+                            <th><a href="#" dotvvm-command="{command: SortBy('screenName')}">Screen</a></th>
+                            <th><a href="#" dotvvm-command="{command: SortBy('ticker')}">Ticker</a></th>
+                            <th><a href="#" dotvvm-command="{command: SortBy('direction')}">Smer</a></th>
+                            <th><a href="#" dotvvm-command="{command: SortBy('confidence')}">Conf.</a></th>
+                            <th><a href="#" dotvvm-command="{command: SortBy('entryPrice')}">Vstup</a></th>
+                            <th><a href="#" dotvvm-command="{command: SortBy('currentPrice')}">Aktualne</a></th>
+                            <th><a href="#" dotvvm-command="{command: SortBy('returnPercent')}">Return</a></th>
+                            <th><a href="#" dotvvm-command="{command: SortBy('status')}">Status</a></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Signals.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="9" class="text-center text-muted">Zadne signaly odpovidajici filtrum</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var signal in Model.Signals)
+                            {
+                                <tr>
+                                    <td>@signal.Date.ToString("dd.M.yyyy")</td>
+                                    <td>@signal.ScreenName</td>
+                                    <td><a href="InstrumentDetail?ticker=@signal.Ticker" class="text-primary fw-bold">@signal.Ticker</a></td>
+                                    <td>
+                                        @if (signal.Direction == "Long")
+                                        {
+                                            <span class="badge bg-success">LONG</span>
+                                        }
+                                        else if (signal.Direction == "Short")
+                                        {
+                                            <span class="badge bg-danger">SHORT</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">NEUTRAL</span>
+                                        }
+                                    </td>
+                                    <td>@signal.Confidence%</td>
+                                    <td>@signal.EntryPrice.ToString("0.00")</td>
+                                    <td>
+                                        @if (signal.CurrentPrice.HasValue)
+                                        {
+                                            @signal.CurrentPrice.Value.ToString("0.00")
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (signal.ReturnPercent.HasValue)
+                                        {
+                                            var returnVal = signal.ReturnPercent.Value;
+                                            if (returnVal > 0)
+                                            {
+                                                <span class="text-success fw-bold">@returnVal.ToString("0.00%")</span>
+                                            }
+                                            else if (returnVal < 0)
+                                            {
+                                                <span class="text-danger fw-bold">@returnVal.ToString("0.00%")</span>
+                                            }
+                                            else
+                                            {
+                                                <span>@returnVal.ToString("0.00%")</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (signal.Status == "Success")
+                                        {
+                                            <span class="badge bg-success">USPECH</span>
+                                        }
+                                        else if (signal.Status == "Failure")
+                                        {
+                                            <span class="badge bg-danger">NEUSPECH</span>
+                                        }
+                                        else if (signal.Status == "Open")
+                                        {
+                                            <span class="badge bg-warning">OTEVRENO</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">@signal.Status</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <div>
+                    Zobrazeno @(Model.Signals.Count > 0 ? (Model.CurrentPage - 1) * Model.PageSize + 1 : 0)-@(Math.Min(Model.CurrentPage * Model.PageSize, Model.TotalSignals)) z @Model.TotalSignals
+                </div>
+                
+                <div class="d-flex align-items-center gap-2">
+                    <select class="form-select form-select-sm" style="width: auto;" dotvvm-command="{command: ChangePage(1)}">
+                        <option value="10" selected>10 na stranku</option>
+                        <option value="20">20 na stranku</option>
+                        <option value="50">50 na stranku</option>
+                    </select>
+
+                    <nav aria-label="Page navigation">
+                        <ul class="pagination mb-0">
+                            @if (Model.CurrentPage > 1)
+                            {
+                                <li class="page-item">
+                                    <a class="page-link" href="#" dotvvm-command="{command: ChangePage(@Model.CurrentPage - 1)}">&lt;</a>
+                                </li>
+                            }
+                            
+                            @for (int i = 1; i <= Model.TotalPages; i++)
+                            {
+                                <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                                    <a class="page-link" href="#" dotvvm-command="{command: ChangePage(@i)}">@i</a>
+                                </li>
+                            }
+                            
+                            @if (Model.CurrentPage < Model.TotalPages)
+                            {
+                                <li class="page-item">
+                                    <a class="page-link" href="#" dotvvm-command="{command: ChangePage(@Model.CurrentPage + 1)}">&gt;</a>
+                                </li>
+                            }
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Performance Chart Script -->
+    <script src="~/lib/apexcharts/apexcharts.min.js"></script>
+    <script type="text/javascript">
+        document.addEventListener('DOMContentLoaded', function () {
+            var chartData = @Html.Raw(Model.PerformanceChartJson);
+            
+            if (chartData && chartData.months) {
+                var options = {
+                    chart: {
+                        height: 200,
+                        type: 'area',
+                        toolbar: { show: false },
+                        animations: { enabled: false }
+                    },
+                    series: [
+                        {
+                            name: 'Celkem',
+                            data: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.PerformanceChartJson.Contains("total") ? new double[0] : Model.PerformanceChartJson))
+                        }
+                    ],
+                    xaxis: {
+                        categories: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.PerformanceChartJson.Contains("months") ? new string[0] : Model.PerformanceChartJson))
+                    },
+                    colors: ['#206bc4'],
+                    fill: {
+                        type: 'gradient',
+                        gradient: {
+                            shadeIntensity: 1,
+                            opacityFrom: 0.4,
+                            opacityTo: 0.1,
+                            stops: [0, 100]
+                        }
+                    },
+                    markers: {
+                        size: 4,
+                        colors: ['#206bc4'],
+                        strokeColors: '#206bc4',
+                        strokeWidth: 2,
+                        hover: { size: 7 }
+                    },
+                    tooltip: {
+                        y: {
+                            formatter: function (val) { return val.toFixed(2) + '%'; }
+                        }
+                    },
+                    grid: {
+                        borderColor: '#e5e7eb'
+                    }
+                };
+
+                var chart = new ApexCharts(document.querySelector("#performance-chart"), options);
+                chart.render();
+            }
+        });
+    </script>
 </dot:Content>

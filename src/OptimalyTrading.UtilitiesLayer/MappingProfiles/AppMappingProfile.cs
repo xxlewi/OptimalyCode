@@ -158,14 +158,15 @@ public class AppMappingProfile : Profile
 
         // Signal -> SignalHistoryDto mapping
         CreateMap<Signal, SignalHistoryDto>()
-            .ForMember(d => d.Id, opt => opt.MapFrom(s => s.Id))
+            .ForMember(d => d.Date, opt => opt.MapFrom(s => s.Timestamp))
+            .ForMember(d => d.ScreenName, opt => opt.MapFrom(s => s.ScreenConfig.Name))
             .ForMember(d => d.Ticker, opt => opt.MapFrom(s => s.Instrument != null ? s.Instrument.Ticker : ""))
-            .ForMember(d => d.GeneratedAt, opt => opt.MapFrom(s => s.GeneratedAt))
+            .ForMember(d => d.Direction, opt => opt.MapFrom(s => s.Direction.ToString()))
+            .ForMember(d => d.Confidence, opt => opt.MapFrom(s => (int)s.Confidence))
             .ForMember(d => d.EntryPrice, opt => opt.MapFrom(s => CalculateEntryPrice(s)))
             .ForMember(d => d.CurrentPrice, opt => opt.MapFrom(s => ParseCurrentPrice(s.Notes)))
             .ForMember(d => d.ReturnPercent, opt => opt.MapFrom(s => CalculateReturnPercent(s)))
-            .ForMember(d => d.Status, opt => opt.MapFrom(s => DetermineSignalStatus(s)))
-            .ForMember(d => d.HoldingMonths, opt => opt.MapFrom(s => CalculateHoldingMonths(s.GeneratedAt)));
+            .ForMember(d => d.Status, opt => opt.MapFrom(s => DetermineSignalStatus(s)));
 
         // Alert mappings
         // CreateMap<Alert, AlertDto>();

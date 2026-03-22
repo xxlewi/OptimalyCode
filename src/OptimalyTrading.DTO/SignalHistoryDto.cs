@@ -3,12 +3,13 @@ using System;
 namespace OptimalyTrading.DTO;
 
 public record SignalHistoryDto(
-    int Id,
+    DateTime Date,
+    string ScreenName,
     string Ticker,
-    DateTime GeneratedAt,
+    string Direction,
+    int Confidence,
     decimal EntryPrice,
     decimal? CurrentPrice,
-    decimal ReturnPercent,
-    string Status,
-    int HoldingMonths
+    decimal? ReturnPercent,
+    string Status
 );
