@@ -1,4 +1,5 @@
 using OptimalyTrading.Domain.Enums;
+using OptimalyTrading.Domain.Interfaces;
 
 namespace OptimalyTrading.Domain.Models;
 
