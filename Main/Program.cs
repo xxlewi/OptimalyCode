@@ -3,7 +3,6 @@ using OptimalyTrading.DataLayer.Extensions;
 using OptimalyTrading.ServiceLayer.Extensions;
 using OptimalyTrading.UtilitiesLayer.MappingProfiles;
 using OptimalyTrading.Web.ViewModels;
-
 var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.UseUrls("http://localhost:5083");
@@ -12,7 +11,6 @@ builder.Services.AddDotVVM<DotvvmStartup>();
 builder.Services.AddDataLayer(builder.Configuration);
 builder.Services.AddAutoMapper(typeof(AppMappingProfile).Assembly);
 builder.Services.AddMockServices();
-
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
