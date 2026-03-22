@@ -1,3 +1,4 @@
+using System;
 using OptimalyTrading.Domain.Enums;
 using OptimalyTrading.Domain.Interfaces;
 
