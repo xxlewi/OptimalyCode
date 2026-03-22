@@ -24,16 +24,20 @@ public class HistoryViewModel : TradingMasterPageViewModel
 
     // Filters
     public string FilterScreen { get; set; } = "all";
+    public List<string> ScreenOptions { get; set; } = new() { "all", "Fallen Angel", "Forex Trend", "Sector Rotation" };
     public DateTime? FilterDateFrom { get; set; }
     public DateTime? FilterDateTo { get; set; }
     public string FilterDirection { get; set; } = "all";
+    public List<string> DirectionOptions { get; set; } = new() { "all", "Long", "Short" };
     public string FilterStatus { get; set; } = "all";
+    public List<string> StatusOptions { get; set; } = new() { "all", "Success", "Failure", "Open" };
 
     // Table
     public List<SignalHistoryDto> Signals { get; set; } = new();
     public int CurrentPage { get; set; } = 1;
     public int PageSize { get; set; } = 10;
     public int TotalPages { get; set; }
+    public List<int> Pages { get; set; } = new();
     public string SortColumn { get; set; } = "date";
     public string SortDirection { get; set; } = "desc";
 
@@ -93,6 +97,7 @@ public class HistoryViewModel : TradingMasterPageViewModel
         )).ToList();
 
         TotalPages = (int)Math.Ceiling(result.TotalCount / (double)PageSize);
+        Pages = Enumerable.Range(1, TotalPages).ToList();
     }
 
     public async Task ApplyFilters()

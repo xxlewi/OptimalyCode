@@ -28,6 +28,7 @@ builder.Services.AddTransient<MarketOverviewViewModel>();
 builder.Services.AddTransient<InstrumentDetailViewModel>();
 builder.Services.AddTransient<MyScreensViewModel>();
 builder.Services.AddTransient<ScreenConfigViewModel>();
+builder.Services.AddTransient<HistoryViewModel>();
 
 var app = builder.Build();
 
