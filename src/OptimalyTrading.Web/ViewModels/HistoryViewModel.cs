@@ -80,18 +80,17 @@ public class HistoryViewModel : TradingMasterPageViewModel
             sortDirection: SortDirection
         );
 
-        Signals = result.Signals.Select(s => new SignalHistoryDto
-        {
-            Date = s.Date,
-            ScreenName = s.ScreenName,
-            Ticker = s.Ticker,
-            Direction = s.Direction,
-            Confidence = s.Confidence,
-            EntryPrice = s.EntryPrice,
-            CurrentPrice = s.CurrentPrice,
-            ReturnPercent = s.ReturnPercent,
-            Status = s.Status
-        }).ToList();
+        Signals = result.Signals.Select(s => new SignalHistoryDto(
+            Date: s.Date,
+            ScreenName: s.ScreenName,
+            Ticker: s.Ticker,
+            Direction: s.Direction,
+            Confidence: s.Confidence,
+            EntryPrice: s.EntryPrice,
+            CurrentPrice: s.CurrentPrice,
+            ReturnPercent: s.ReturnPercent,
+            Status: s.Status
+        )).ToList();
 
         TotalPages = (int)Math.Ceiling(result.TotalCount / (double)PageSize);
     }
