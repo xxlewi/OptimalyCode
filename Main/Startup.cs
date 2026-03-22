@@ -12,6 +12,7 @@ public class Startup
         services.AddScoped<IMarketDataService, MockMarketDataService>();
         services.AddScoped<ITechnicalAnalysisService, MockTechnicalAnalysisService>();
         services.AddScoped<IFundamentalService, MockFundamentalService>();
+        // Demo phase - mock screen service, reálnou implementaci přidat později
         services.AddScoped<IScreenService, MockScreenService>();
         services.AddScoped<ISignalService, MockSignalService>();
         services.AddScoped<IAlertService, MockAlertService>();
