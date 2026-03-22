@@ -1,4 +1,5 @@
 using DotVVM.Framework.ViewModel;
+using Newtonsoft.Json;
 using OptimalyTrading.Domain.Interfaces;
 using OptimalyTrading.DTO;
 
