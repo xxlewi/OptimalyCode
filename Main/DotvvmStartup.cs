@@ -46,60 +46,79 @@ public class DotvvmStartup : IDotvvmStartup, IDotvvmServiceConfigurator
 
     private void ConfigureResources(DotvvmConfiguration config)
     {
+        // Cesta k wwwroot souborům v Web projektu (N-tier: Main/ → src/OptimalyTrading.Web/wwwroot/)
+        const string wwwroot = "../src/OptimalyTrading.Web/wwwroot";
+
+        // Tabler UI framework
+        config.Resources.Register("tabler-css", new StylesheetResource
+        {
+            Location = new FileResourceLocation($"{wwwroot}/dist/css/tabler.min.css")
+        });
+        config.Resources.Register("tabler-icons", new StylesheetResource
+        {
+            Location = new FileResourceLocation($"{wwwroot}/dist/tabler-icons.min.css"),
+            Dependencies = new[] { "tabler-css" }
+        });
+        config.Resources.Register("tabler-js", new ScriptResource
+        {
+            Location = new FileResourceLocation($"{wwwroot}/dist/js/tabler.min.js"),
+            Dependencies = new[] { "tabler-css" }
+        });
+
+        // OptimalyTrading custom CSS
         config.Resources.Register("ot-variables", new StylesheetResource
         {
-            Location = new UrlResourceLocation("~/css/ot-variables.css")
+            Location = new FileResourceLocation($"{wwwroot}/css/ot-variables.css"),
+            Dependencies = new[] { "tabler-css" }
         });
         config.Resources.Register("ot-components", new StylesheetResource
         {
-            Location = new UrlResourceLocation("~/css/ot-components.css"),
+            Location = new FileResourceLocation($"{wwwroot}/css/ot-components.css"),
             Dependencies = new[] { "ot-variables" }
         });
         config.Resources.Register("ot-charts", new StylesheetResource
         {
-            Location = new UrlResourceLocation("~/css/ot-charts.css"),
+            Location = new FileResourceLocation($"{wwwroot}/css/ot-charts.css"),
             Dependencies = new[] { "ot-components" }
         });
         config.Resources.Register("ot-pages", new StylesheetResource
         {
-            Location = new UrlResourceLocation("~/css/ot-pages.css"),
+            Location = new FileResourceLocation($"{wwwroot}/css/ot-pages.css"),
             Dependencies = new[] { "ot-components" }
         });
         config.Resources.Register("ot-screens", new StylesheetResource
         {
-            Location = new UrlResourceLocation("~/css/ot-screens.css"),
+            Location = new FileResourceLocation($"{wwwroot}/css/ot-screens.css"),
             Dependencies = new[] { "ot-components" }
         });
 
+        // JS libraries
         config.Resources.Register("apexcharts", new ScriptResource
         {
-            Location = new UrlResourceLocation("~/lib/apexcharts/apexcharts.min.js")
+            Location = new FileResourceLocation($"{wwwroot}/lib/apexcharts/apexcharts.min.js")
         });
-
         config.Resources.Register("lightweight-charts", new ScriptResource
         {
-            Location = new UrlResourceLocation("~/lib/lightweight-charts/dist/lightweight-charts.standalone.production.js")
+            Location = new FileResourceLocation($"{wwwroot}/lib/lightweight-charts/dist/lightweight-charts.standalone.production.js")
         });
 
+        // Page modules
         config.Resources.Register("market-overview-module", new ScriptModuleResource(
-            new UrlResourceLocation("~/js/pages/market-overview-module.js"))
+            new FileResourceLocation($"{wwwroot}/js/pages/market-overview-module.js"))
         {
             Dependencies = new[] { "apexcharts", "lightweight-charts" }
         });
-
         config.Resources.Register("ot-instrument-detail-module", new ScriptModuleResource(
-            new UrlResourceLocation("~/js/pages/instrument-detail-module.js"))
+            new FileResourceLocation($"{wwwroot}/js/pages/instrument-detail-module.js"))
         {
             Dependencies = new[] { "lightweight-charts" }
         });
-
         config.Resources.Register("ot-screen-config-module", new ScriptModuleResource(
-            new UrlResourceLocation("~/js/pages/screen-config-module.js")));
-
+            new FileResourceLocation($"{wwwroot}/js/pages/screen-config-module.js")));
         config.Resources.Register("ot-history-module", new ScriptModuleResource(
-            new UrlResourceLocation("~/js/pages/history-module.js"))
+            new FileResourceLocation($"{wwwroot}/js/pages/history-module.js"))
         {
-            Dependencies = new[] { "apexcharts", "ot-core", "ot-components-css" }
+            Dependencies = new[] { "apexcharts" }
         });
     }
 }

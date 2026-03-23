@@ -30,7 +30,12 @@ builder.Services.AddTransient<HistoryViewModel>();
 
 var app = builder.Build();
 
-app.UseStaticFiles();
+// Static files z Web projektu (obrázky, fonty)
+var webWwwroot = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "src", "OptimalyTrading.Web", "wwwroot"));
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webWwwroot)
+});
 app.UseRouting();
 app.UseSession();
 app.UseDotVVM<DotvvmStartup>();

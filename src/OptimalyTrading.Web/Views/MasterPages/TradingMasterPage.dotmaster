@@ -1,6 +1,10 @@
 @viewModel OptimalyTrading.Web.ViewModels.TradingMasterPageViewModel, OptimalyTrading.Web
+@resource tabler-css
+@resource tabler-icons
 @resource ot-variables
 @resource ot-components
+@resource ot-charts
+@resource ot-pages
 <!DOCTYPE html>
 <html lang="cs">
 <head>
@@ -8,22 +12,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OptimalyTrading</title>
 
-    <!-- Tabler CSS -->
-    <link href="~/dist/css/tabler.min.css" rel="stylesheet" />
-    <link href="~/dist/tabler-icons.min.css" rel="stylesheet" />
-
-    <!-- OptimalyTrading Custom CSS -->
-    <link href="~/css/ot-variables.css" rel="stylesheet" />
-    <link href="~/css/ot-components.css" rel="stylesheet" />
-    <link href="~/css/ot-charts.css" rel="stylesheet" />
-    <link href="~/css/ot-pages.css" rel="stylesheet" />
-
     <dot:ContentPlaceHolder ID="HeadContent" />
 </head>
 <body>
     <div class="page">
         <!-- Sidebar -->
-        <aside class="navbar navbar-vertical navbar-expand-lg" style="background-color: var(--ot-bg-dark, #1e293b);">
+        <aside class="navbar navbar-vertical navbar-expand-lg" data-bs-theme="dark">
             <div class="container-fluid">
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
@@ -32,7 +26,7 @@
                 <!-- Logo -->
                 <div class="navbar-brand navbar-brand-autodark" id="sidebar-logo">
                     <a href="~/">
-                        <span class="text-white fw-bold">OptimalyTrading</span>
+                        <span class="fw-bold">OptimalyTrading</span>
                     </a>
                 </div>
 
@@ -45,7 +39,7 @@
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
                                     <i class="ti ti-layout-dashboard"></i>
                                 </span>
-                                <span class="nav-link-title text-white">Dashboard</span>
+                                <span class="nav-link-title">Dashboard</span>
                             </a>
                         </li>
 
@@ -101,7 +95,7 @@
 
                         <!-- Divider -->
                         <li class="nav-item">
-                            <hr class="navbar-divider my-3" style="border-color: rgba(255,255,255,0.2);" />
+                            <hr class="navbar-divider my-3" />
                         </li>
 
                         <!-- Alerts -->
@@ -121,7 +115,7 @@
 
                         <!-- Divider -->
                         <li class="nav-item">
-                            <hr class="navbar-divider my-3" style="border-color: rgba(255,255,255,0.2);" />
+                            <hr class="navbar-divider my-3" />
                         </li>
 
                         <!-- Development/Testing Section -->
@@ -143,7 +137,7 @@
                     </ul>
 
                     <!-- User section at bottom -->
-                    <div class="mt-auto pt-3" style="border-top: 1px solid rgba(255,255,255,0.2);">
+                    <div class="mt-auto pt-3 border-top">
                         <div class="nav-item">
                             <a class="nav-link px-3" href="#">
                                 <span class="nav-link-icon d-md-none d-lg-inline-block">
@@ -233,8 +227,7 @@
         </div>
     </div>
 
-    <!-- Tabler JS -->
-    <script src="~/dist/js/tabler.min.js"></script>
+    <dot:RequiredResource Name="tabler-js" />
 
     <!-- Theme switcher script -->
     <script>

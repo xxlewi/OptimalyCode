@@ -98,8 +98,15 @@ public class HistoryViewModel : TradingMasterPageViewModel
             Status: s.Status
         )).ToList();
 
-        TotalPages = (int)Math.Ceiling(result.TotalCount / (double)PageSize);
-        Pages = Enumerable.Range(1, TotalPages).ToList();
+        if (PageSize > 0)
+        {
+            TotalPages = result.TotalCount == 0 ? 1 : (int)Math.Ceiling(result.TotalCount / (double)PageSize);
+        }
+        else
+        {
+            TotalPages = 1;
+        }
+        Pages = TotalPages > 0 ? Enumerable.Range(1, TotalPages).ToList() : new List<int>();
     }
 
     public async Task ApplyFilters()
