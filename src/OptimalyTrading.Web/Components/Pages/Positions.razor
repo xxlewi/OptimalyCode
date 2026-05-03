@@ -1,0 +1,125 @@
+@page "/positions"
+@rendermode InteractiveServer
+@inject IPipelineDataService PipelineService
+@inject NavigationManager Nav
+@implements IDisposable
+@using OptimalyTrading.Web.Helpers
+
+<PageTitle>Pozice — OptimalyTrading</PageTitle>
+
+<div class="page-header mt-3">
+    <h2 class="page-title"><i class="ti ti-briefcase me-2"></i>Pozice</h2>
+</div>
+
+<div class="row row-cards mt-3">
+    <div class="col-12">
+        <div class="card">
+            <ul class="nav nav-tabs" data-bs-toggle="tabs">
+                <li class="nav-item">
+                    <a class="nav-link @(_showActive ? "active" : "")" @onclick="() => _showActive = true" style="cursor:pointer">
+                        Aktivní <span class="badge bg-cyan-lt ms-2">@_active.Count</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(!_showActive ? "active" : "")" @onclick="() => _showActive = false" style="cursor:pointer">
+                        Uzavřené <span class="badge bg-secondary ms-2">@_closed.Count</span>
+                    </a>
+                </li>
+            </ul>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-vcenter table-hover mb-0">
+                        <thead>
+                            <tr class="text-muted">
+                                <th>Token</th>
+                                <th class="text-end">Entry</th>
+                                <th class="text-end">Current</th>
+                                <th class="text-end">Multi</th>
+                                <th class="text-end">P&amp;L</th>
+                                <th>TP/SL Ladder</th>
+                                <th>Smart Money Exit</th>
+                                <th class="text-end">Held</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                var rows = _showActive ? _active : _closed;
+                            }
+                            @foreach (var p in rows)
+                            {
+                                var profitClass = p.TotalProfit > 0 ? "text-green" : p.TotalProfit < 0 ? "text-red" : "text-muted";
+                                var posUrl = $"/position/{p.Id}";
+                                <tr style="cursor:pointer" @onclick="() => Nav.NavigateTo(posUrl)">
+                                    <td><strong>$@p.Ticker</strong></td>
+                                    <td class="text-end">@UiFormatters.FormatPrice(p.EntryPriceUsd)</td>
+                                    <td class="text-end">@UiFormatters.FormatPrice(p.CurrentPriceUsd)</td>
+                                    <td class="text-end fw-bold @(p.Multiplier >= 2 ? "text-green" : p.Multiplier < 1 ? "text-red" : "")">
+                                        @UiFormatters.FormatMultiplier(p.Multiplier)
+                                    </td>
+                                    <td class="text-end fw-bold @profitClass">
+                                        @(p.TotalProfit >= 0 ? "+" : "")$@p.TotalProfit.ToString("0.00")
+                                        <div class="text-muted small">@(p.ProfitPercent >= 0 ? "+" : "")@p.ProfitPercent.ToString("0")%</div>
+                                    </td>
+                                    <td>
+                                        @if (p.TakeProfit1Hit) { <span class="badge bg-green-lt me-1">TP1 ✓</span> } else { <span class="badge bg-secondary me-1">TP1</span> }
+                                        @if (p.TakeProfit2Hit) { <span class="badge bg-green me-1">TP2 ✓</span> } else { <span class="badge bg-secondary me-1">TP2</span> }
+                                        @if (p.TakeProfit3Hit) { <span class="badge bg-green-lt me-1">TP3 ✓</span> } else { <span class="badge bg-secondary me-1">TP3</span> }
+                                        @if (p.StopLossHit) { <span class="badge bg-red">SL ✗</span> } else { <span class="badge bg-secondary">SL</span> }
+                                    </td>
+                                    <td>
+                                        @if (p.SmartMoneyOriginalCount == 0)
+                                        {
+                                            <span class="text-muted small">—</span>
+                                        }
+                                        else
+                                        {
+                                            var ratio = (double)p.SmartMoneyExitedCount / p.SmartMoneyOriginalCount;
+                                            var icon = ratio >= 0.66 ? "🚨" : ratio >= 0.33 ? "⚠️" : "✅";
+                                            <span class="@(ratio >= 0.5 ? "text-red" : ratio > 0 ? "text-yellow" : "text-green")">
+                                                @icon @p.SmartMoneyExitedCount / @p.SmartMoneyOriginalCount
+                                            </span>
+                                        }
+                                    </td>
+                                    <td class="text-end text-muted">@p.HoldDurationDisplay</td>
+                                </tr>
+                            }
+                            @if (rows.Count == 0)
+                            {
+                                <tr><td colspan="8" class="text-center text-muted py-4">Žádné pozice</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool _showActive = true;
+    private List<PositionDto> _active = new();
+    private List<PositionDto> _closed = new();
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        PipelineService.OnPipelineUpdated += HandleUpdated;
+    }
+
+    private async void HandleUpdated()
+    {
+        Refresh();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Refresh()
+    {
+        _active = PipelineService.GetActivePositions().ToList();
+        _closed = PipelineService.GetClosedPositions().ToList();
+    }
+
+    public void Dispose()
+    {
+        PipelineService.OnPipelineUpdated -= HandleUpdated;
+    }
+}

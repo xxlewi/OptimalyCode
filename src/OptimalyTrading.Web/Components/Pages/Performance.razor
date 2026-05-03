@@ -1,0 +1,175 @@
+@page "/performance"
+@rendermode InteractiveServer
+@inject IPipelineDataService PipelineService
+@implements IDisposable
+@using OptimalyTrading.Web.Helpers
+
+<PageTitle>Výkonnost — OptimalyTrading</PageTitle>
+
+<div class="page-header mt-3">
+    <h2 class="page-title"><i class="ti ti-chart-bar me-2"></i>Výkonnost</h2>
+</div>
+
+<div class="row row-cards mt-3">
+    <!-- Funnel -->
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header"><strong>🔻 Funnel dnes</strong></div>
+            <div class="card-body">
+                @{
+                    var funnelTotal = Math.Max(1, _stats.TotalDetectedToday);
+                    var rejected = _stats.RejectedTotal;
+                    var passed = _stats.PassedTotal;
+                    var bought = _stats.BoughtToday;
+                }
+                <div class="mb-3">
+                    <div class="d-flex"><span class="me-auto">Detekováno</span><strong>@_stats.TotalDetectedToday</strong></div>
+                    <div class="progress"><div class="progress-bar bg-blue" style="width:100%">100%</div></div>
+                </div>
+                @{
+                    var rejectedPct = (double)rejected / funnelTotal * 100;
+                    var passedPct = (double)passed / funnelTotal * 100;
+                    var boughtPct = (double)bought / funnelTotal * 100;
+                }
+                <div class="mb-3">
+                    <div class="d-flex"><span class="me-auto">Vyřazeno (bezpečnostní filtr)</span><strong>@rejected</strong></div>
+                    <div class="progress"><div class="progress-bar bg-red" style="width:@rejectedPct.ToString("0.0")%">@rejectedPct.ToString("0.0")%</div></div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex"><span class="me-auto">Prošlo do analýzy</span><strong>@passed</strong></div>
+                    <div class="progress"><div class="progress-bar bg-green" style="width:@passedPct.ToString("0.0")%">@passedPct.ToString("0.0")%</div></div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex"><span class="me-auto">Nakoupeno</span><strong>@bought</strong></div>
+                    <div class="progress"><div class="progress-bar bg-cyan" style="width:@boughtPct.ToString("0.00")%">@boughtPct.ToString("0.00")%</div></div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col text-center">
+                        <div class="text-muted small">Profitabilní</div>
+                        <div class="h2 text-green mb-0">@_stats.ProfitableTrades</div>
+                    </div>
+                    <div class="col text-center">
+                        <div class="text-muted small">Ztráta</div>
+                        <div class="h2 text-red mb-0">@_stats.LossTrades</div>
+                    </div>
+                    <div class="col text-center">
+                        <div class="text-muted small">Win rate</div>
+                        <div class="h2 mb-0">
+                            @{
+                                var totalDecided = _stats.ProfitableTrades + _stats.LossTrades;
+                                var winRate = totalDecided > 0 ? (double)_stats.ProfitableTrades / totalDecided * 100 : 0;
+                            }
+                            @winRate.ToString("0")%
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rejection breakdown -->
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header"><strong>❌ Proč jsme vyřazovali</strong></div>
+            <div class="card-body p-0">
+                <table class="table table-vcenter mb-0">
+                    @{
+                        var totalRej = Math.Max(1, _stats.RejectionBreakdown.Values.Sum());
+                    }
+                    @foreach (var kvp in _stats.RejectionBreakdown.OrderByDescending(k => k.Value))
+                    {
+                        var pct = (double)kvp.Value / totalRej * 100;
+                        <tr>
+                            <td>@UiFormatters.ReasonLabel(kvp.Key)</td>
+                            <td class="w-50">
+                                <div class="progress progress-sm">
+                                    <div class="progress-bar bg-red-lt" style="width:@pct%"></div>
+                                </div>
+                            </td>
+                            <td class="text-end"><strong>@kvp.Value</strong></td>
+                            <td class="text-end text-muted">@pct.ToString("0")%</td>
+                        </tr>
+                    }
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Today's trades -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header"><strong>📈 Dnešní obchody</strong></div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-vcenter mb-0">
+                        <thead>
+                            <tr class="text-muted">
+                                <th>#</th>
+                                <th>Token</th>
+                                <th>Bought</th>
+                                <th class="text-end">Multi</th>
+                                <th class="text-end">P&amp;L</th>
+                                <th>Outcome</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                var i = 1;
+                            }
+                            @foreach (var p in _allPositions)
+                            {
+                                var outcome = p.IsOpen
+                                    ? (p.TakeProfit1Hit ? "TP1 hit" : "open")
+                                    : (p.StopLossHit ? "Stop loss" : p.TakeProfit3Hit ? "Full exit (TP3)" : "Closed");
+                                <tr>
+                                    <td>@i</td>
+                                    <td><strong>$@p.Ticker</strong></td>
+                                    <td class="text-muted">@p.BoughtAtUtc.LocalDateTime.ToString("HH:mm")</td>
+                                    <td class="text-end @(p.Multiplier >= 2 ? "text-green" : p.Multiplier < 1 ? "text-red" : "")">
+                                        @UiFormatters.FormatMultiplier(p.Multiplier)
+                                    </td>
+                                    <td class="text-end fw-bold @(p.TotalProfit >= 0 ? "text-green" : "text-red")">
+                                        @(p.TotalProfit >= 0 ? "+" : "")$@p.TotalProfit.ToString("0.00")
+                                    </td>
+                                    <td>@outcome</td>
+                                </tr>
+                                i++;
+                            }
+                            @if (_allPositions.Count == 0)
+                            {
+                                <tr><td colspan="6" class="text-center text-muted py-3">Zatím žádné obchody</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private PipelineStatsDto _stats = new();
+    private List<PositionDto> _allPositions = new();
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        PipelineService.OnPipelineUpdated += HandleUpdated;
+    }
+
+    private async void HandleUpdated()
+    {
+        Refresh();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Refresh()
+    {
+        _stats = PipelineService.GetStats();
+        var active = PipelineService.GetActivePositions();
+        var closed = PipelineService.GetClosedPositions();
+        _allPositions = active.Concat(closed).OrderByDescending(p => p.BoughtAtUtc).ToList();
+    }
+
+    public void Dispose() => PipelineService.OnPipelineUpdated -= HandleUpdated;
+}

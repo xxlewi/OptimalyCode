@@ -1,8 +1,0 @@
-<?php
-// Vytvoření prázdného favicon.ico souboru
-$base64Data = "AAEAAAAKAAACAAgABAAAAAEABAAAAAIAAgAEAAAAAAADAAgA";
-$binaryData = base64_decode($base64Data);
-
-// Uložení do souboru
-file_put_contents('/Users/lewi/DevelopmentLocal/OptimalyTrading/src/OptimalyTrading.Web/wwwroot/img/favicon.ico', $binaryData);
-?>

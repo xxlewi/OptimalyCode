@@ -1,0 +1,192 @@
+@page "/position/{Id:guid}"
+@rendermode InteractiveServer
+@inject IPipelineDataService PipelineService
+@inject NavigationManager Nav
+@implements IDisposable
+@using OptimalyTrading.Web.Helpers
+
+<PageTitle>@(_pos?.Ticker ?? "Pozice") — Detail</PageTitle>
+
+@if (_pos is null)
+{
+    <div class="card mt-3">
+        <div class="card-body text-center py-5">
+            <h3>Pozice nenalezena</h3>
+            <a href="/positions" class="btn btn-primary mt-2">← Zpět</a>
+        </div>
+    </div>
+}
+else
+{
+    var profit = _pos.TotalProfit;
+    var profitClass = profit > 0 ? "text-green" : profit < 0 ? "text-red" : "text-muted";
+
+    <div class="page-header mt-3">
+        <a href="/positions" class="text-muted text-decoration-none small">← Pozice</a>
+        <h2 class="page-title">
+            💼 $@_pos.Ticker
+            <span class="badge ms-2 @(_pos.IsOpen ? "bg-green" : "bg-secondary")">
+                @(_pos.IsOpen ? "OTEVŘENÁ" : "UZAVŘENÁ")
+            </span>
+        </h2>
+        <div class="text-muted small">
+            Bought: @_pos.BoughtAtUtc.LocalDateTime.ToString("dd.MM HH:mm")
+            <span class="ms-3">Held: @_pos.HoldDurationDisplay</span>
+        </div>
+    </div>
+
+    <div class="row row-cards mt-3">
+        <!-- P&L card -->
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header"><strong>💰 P&amp;L</strong></div>
+                <div class="card-body">
+                    <table class="table table-borderless mb-0">
+                        <tr>
+                            <td class="text-muted">Investováno</td>
+                            <td class="text-end fw-bold">$@_pos.InvestedUsd.ToString("0.00")</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Entry price</td>
+                            <td class="text-end">@UiFormatters.FormatPrice(_pos.EntryPriceUsd)</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Current price</td>
+                            <td class="text-end">@UiFormatters.FormatPrice(_pos.CurrentPriceUsd)</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Multiplier</td>
+                            <td class="text-end fw-bold @(_pos.Multiplier >= 2 ? "text-green" : _pos.Multiplier < 1 ? "text-red" : "")">
+                                @UiFormatters.FormatMultiplier(_pos.Multiplier)
+                            </td>
+                        </tr>
+                        <tr><td colspan="2"><hr class="my-1" /></td></tr>
+                        <tr>
+                            <td class="text-muted">Realizovaný zisk</td>
+                            <td class="text-end @(_pos.RealizedProfitUsd >= 0 ? "text-green" : "text-red")">
+                                @(_pos.RealizedProfitUsd >= 0 ? "+" : "")$@_pos.RealizedProfitUsd.ToString("0.00")
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Nerealizovaný</td>
+                            <td class="text-end @(_pos.UnrealizedProfitUsd >= 0 ? "text-green" : "text-red")">
+                                @(_pos.UnrealizedProfitUsd >= 0 ? "+" : "")$@_pos.UnrealizedProfitUsd.ToString("0.00")
+                            </td>
+                        </tr>
+                        <tr class="border-top">
+                            <td><strong>Total P&amp;L</strong></td>
+                            <td class="text-end fs-3 fw-bold @profitClass">
+                                @(profit >= 0 ? "+" : "")$@profit.ToString("0.00")
+                                <div class="small">@(_pos.ProfitPercent >= 0 ? "+" : "")@_pos.ProfitPercent.ToString("0")%</div>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exit Ladder -->
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header"><strong>🎯 Exit Ladder</strong></div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex align-items-center @(_pos.TakeProfit1Hit ? "bg-green-lt" : "")">
+                            <span class="me-2">@(_pos.TakeProfit1Hit ? "✅" : "⏳")</span>
+                            <strong>TP1: 5×</strong>
+                            <span class="ms-2 text-muted">→ Sell 50%</span>
+                            <span class="ms-auto">@(_pos.TakeProfit1Hit ? "DONE" : "pending")</span>
+                        </li>
+                        <li class="list-group-item d-flex align-items-center @(_pos.TakeProfit2Hit ? "bg-green-lt" : "")">
+                            <span class="me-2">@(_pos.TakeProfit2Hit ? "✅" : "⏳")</span>
+                            <strong>TP2: 10×</strong>
+                            <span class="ms-2 text-muted">→ Sell 25%</span>
+                            <span class="ms-auto">@(_pos.TakeProfit2Hit ? "DONE" : "pending")</span>
+                        </li>
+                        <li class="list-group-item d-flex align-items-center @(_pos.TakeProfit3Hit ? "bg-green-lt" : "")">
+                            <span class="me-2">@(_pos.TakeProfit3Hit ? "✅" : "⏳")</span>
+                            <strong>TP3: 50×</strong>
+                            <span class="ms-2 text-muted">→ Sell zbytek</span>
+                            <span class="ms-auto">@(_pos.TakeProfit3Hit ? "DONE" : "pending")</span>
+                        </li>
+                        <li class="list-group-item d-flex align-items-center @(_pos.StopLossHit ? "bg-red-lt" : "")">
+                            <span class="me-2">@(_pos.StopLossHit ? "🛑" : "🛡️")</span>
+                            <strong>SL: −50%</strong>
+                            <span class="ms-2 text-muted">→ Sell vše</span>
+                            <span class="ms-auto">@(_pos.StopLossHit ? "TRIGGERED" : "armed")</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Smart Money Exit Watch -->
+        <div class="col-12">
+            @if (_pos.SmartMoneyOriginalCount > 0)
+            {
+                var ratio = (double)_pos.SmartMoneyExitedCount / _pos.SmartMoneyOriginalCount;
+                var alertClass = ratio >= 0.5 ? "alert-danger" : ratio > 0 ? "alert-warning" : "alert-success";
+                var icon = ratio >= 0.66 ? "🚨" : ratio >= 0.33 ? "⚠️" : "✅";
+                <div class="alert @alertClass">
+                    <div class="d-flex">
+                        <span class="fs-2 me-3">@icon</span>
+                        <div>
+                            <h4 class="alert-title">Smart Money Exit Watch</h4>
+                            <div>
+                                @_pos.SmartMoneyExitedCount z @_pos.SmartMoneyOriginalCount
+                                smart money peněženek prodalo svou pozici.
+                            </div>
+                            @if (ratio >= 0.66)
+                            {
+                                <strong>Doporučení: zvážit okamžitý exit — chytří lidé odcházejí.</strong>
+                            }
+                            else if (ratio >= 0.33)
+                            {
+                                <span>Sleduj pozorně, zvaž zvýšení take-profitu.</span>
+                            }
+                            else
+                            {
+                                <span>Smart money stále drží — pokračuj v plánu.</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="btn-list">
+                        <button class="btn btn-danger" disabled><i class="ti ti-currency-dollar me-1"></i>SELL NOW (mock)</button>
+                        <button class="btn btn-warning" disabled><i class="ti ti-adjustments me-1"></i>ADJUST EXITS</button>
+                        <button class="btn btn-outline-primary" disabled><i class="ti ti-download me-1"></i>EXPORT TRADE</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private PositionDto? _pos;
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        PipelineService.OnPipelineUpdated += HandleUpdated;
+    }
+
+    protected override void OnParametersSet() => Refresh();
+
+    private async void HandleUpdated()
+    {
+        Refresh();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Refresh() => _pos = PipelineService.GetPositionById(Id);
+
+    public void Dispose() => PipelineService.OnPipelineUpdated -= HandleUpdated;
+}
