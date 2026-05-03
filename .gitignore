@@ -38,3 +38,7 @@ tests/screenshots/
 
 # Screenshots (agent testing artifacts)
 /*.png
+
+# Gulp/webpack bundle cache — never commit Windows absolute-path dirs
+**/wwwroot/bundles/
+C:\*/
