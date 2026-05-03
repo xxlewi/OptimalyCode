@@ -1,0 +1,399 @@
+@page "/historie"
+@rendermode InteractiveServer
+@inject IPipelineDataService PipelineService
+@implements IDisposable
+@using OptimalyTrading.Web.Helpers
+
+<PageTitle>Historie — OptimalyTrading</PageTitle>
+
+<!-- ===== STATS BAR ===== -->
+<div class="card stats-bar mt-3 mb-3">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">Rozhodnutí</div>
+                <div class="h3 mb-0">@_filtered.Count</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Nakoupeno</div>
+                <div class="h3 mb-0 text-cyan">@_boughtCount</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Hit rate</div>
+                <div class="h3 mb-0 @(_hitRate >= 50 ? "text-green" : "text-yellow")">@_hitRate.ToString("0")%</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Best</div>
+                <div class="h3 mb-0 text-green">
+                    @if (_best is not null)
+                    {
+                        <span>@_best.PeakMultiplier.ToString("0.0")×</span>
+                    }
+                    else { <span>—</span> }
+                </div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">P&amp;L total</div>
+                <div class="h3 mb-0 @(_totalPnL >= 0 ? "text-green" : "text-red")">
+                    @(_totalPnL >= 0 ? "+" : "")$@_totalPnL.ToString("0.00")
+                </div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">MISSED 💎</div>
+                <div class="h3 mb-0 text-red">@_missedCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== FILTRY ===== -->
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <div class="d-flex flex-wrap align-items-center gap-3 small">
+            <div>
+                <label class="text-muted me-2">Decision:</label>
+                <select class="form-select form-select-sm d-inline-block" style="width:150px" @bind="_filterDecision">
+                    <option value="all">Všechny</option>
+                    <option value="bought">Nakoupeno (BUY)</option>
+                    <option value="skipped">Skipnuto/Watch</option>
+                    <option value="dropped">Disqualified</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-muted me-2">Rating:</label>
+                <select class="form-select form-select-sm d-inline-block" style="width:170px" @bind="_filterRating">
+                    <option value="all">Všechny</option>
+                    <option value="correct-buy">✅ Správný BUY</option>
+                    <option value="failed-buy">❌ FAIL BUY</option>
+                    <option value="correct-skip">✅ Správný SKIP</option>
+                    <option value="missed-gem">💎 MISSED GEM</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-muted me-2">Min peak:</label>
+                <select class="form-select form-select-sm d-inline-block" style="width:100px" @bind="_filterMinPeak">
+                    <option value="0">0×</option>
+                    <option value="2">2×+</option>
+                    <option value="5">5×+</option>
+                    <option value="10">10×+</option>
+                    <option value="50">50×+</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-muted me-2">Min score:</label>
+                <select class="form-select form-select-sm d-inline-block" style="width:90px" @bind="_filterMinScore">
+                    <option value="0">0</option>
+                    <option value="5">5</option>
+                    <option value="7.5">7.5</option>
+                    <option value="10">10</option>
+                </select>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary ms-auto" disabled>
+                <i class="ti ti-download me-1"></i>Export CSV
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== DECISION LOG ===== -->
+<div class="row g-3">
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-list text-cyan me-2"></i>Decision Log
+            <HelpIcon Text="Každý detekovaný token + score v moment rozhodnutí + naše rozhodnutí + skutečný peak multi + post-hoc rating. Klíč je MISSED GEM (💎) — tokeny co jsme skipli/watchli ale udělaly 10×+. Tady se učíme co tunit." />
+        </h3>
+        <div class="card pipe-card h-positions-active">
+            <div class="card-header py-2 px-2">
+                <strong>Log (@_filtered.Count záznamů)</strong>
+                <span class="badge bg-cyan ms-auto">@_decisions.Count total</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <table class="table table-vcenter table-hover mb-0 small analysis-table">
+                    <thead>
+                        <tr>
+                            <th>Čas</th>
+                            <th>Token</th>
+                            <th>Narrative</th>
+                            <th class="text-center">V2</th>
+                            <th class="text-center">V3</th>
+                            <th class="text-center">V4</th>
+                            <th class="text-center">V5</th>
+                            <th class="text-center">V6</th>
+                            <th class="text-end">Score</th>
+                            <th>Decision</th>
+                            <th class="text-end">Náš P&amp;L</th>
+                            <th class="text-center">Peak</th>
+                            <th>Rating</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in _filtered)
+                        {
+                            <tr class="@UiFormatters.RatingClass(d.Rating)">
+                                <td class="text-muted small">@d.DecisionAtUtc.LocalDateTime.ToString("HH:mm")</td>
+                                <td><strong>$@d.Ticker</strong></td>
+                                <td><span class="small">@UiFormatters.NarrativeLabel(d.Narrative)</span></td>
+                                <td class="text-center"><span class="@UiFormatters.LayerScoreColor(d.DevWalletScore)">@d.DevWalletScore</span></td>
+                                <td class="text-center"><span class="@UiFormatters.LayerScoreColor(d.HolderScore)">@d.HolderScore</span></td>
+                                <td class="text-center"><span class="@UiFormatters.LayerScoreColor(d.VelocityScore)">@d.VelocityScore</span></td>
+                                <td class="text-center"><span class="@UiFormatters.LayerScoreColor(d.SmartMoneyScore)">@d.SmartMoneyScore</span></td>
+                                <td class="text-center"><span class="@UiFormatters.LayerScoreColor(d.SocialScore)">@d.SocialScore</span></td>
+                                <td class="text-end fw-bold @UiFormatters.ScoreColor(d.FinalScore)">
+                                    @d.FinalScore.ToString("0.0")
+                                </td>
+                                <td>
+                                    <span class="badge @UiFormatters.ActionBadgeClass(d.OurDecision)">
+                                        @UiFormatters.ActionLabel(d.OurDecision)
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    @if (d.OurPnlUsd.HasValue)
+                                    {
+                                        <span class="@(d.OurPnlUsd >= 0 ? "text-green" : "text-red") fw-bold">
+                                            @(d.OurPnlUsd >= 0 ? "+" : "")$@d.OurPnlUsd.Value.ToString("0.00")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <span class="@UiFormatters.PeakMultiplierClass(d.PeakMultiplier)">
+                                        @d.PeakMultiplier.ToString("0.#")×
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="rating-badge @UiFormatters.RatingClass(d.Rating)">
+                                        @UiFormatters.RatingLabel(d.Rating)
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                        @if (_filtered.Count == 0)
+                        {
+                            <tr><td colspan="13" class="text-center text-muted py-4">Žádné záznamy odpovídající filtrům</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== KALIBRACE ===== -->
+    <div class="col-lg-4">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-gauge text-cyan me-2"></i>Kalibrace score
+            <HelpIcon Text="Win rate per score bucket. Pokud naše score má predictive power, vyšší skóre by mělo mít vyšší win rate. Pokud ne, score je špatně kalibrovaný a potřebuje úpravu." />
+        </h3>
+        <div class="card pipe-card h-stage-sm">
+            <div class="card-header py-2 px-2">
+                <strong>Win rate per bucket</strong>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="bucket-grid">
+                    <div class="bucket-head">
+                        <span>Score</span>
+                        <span class="text-center">Total</span>
+                        <span class="text-center">Win</span>
+                        <span class="text-end">Win %</span>
+                    </div>
+                    @foreach (var bucket in _buckets)
+                    {
+                        <div class="bucket-row">
+                            <span class="bucket-range">@bucket.Range</span>
+                            <span class="text-center">@bucket.Total</span>
+                            <span class="text-center text-green">@bucket.Wins</span>
+                            <span class="text-end fw-bold @(bucket.WinRate >= 50 ? "text-green" : bucket.WinRate >= 25 ? "text-yellow" : "text-red")">
+                                @bucket.WinRate.ToString("0")%
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== FALSE POSITIVES ===== -->
+    <div class="col-lg-4">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-alert-circle text-red me-2"></i>False Positive
+            <HelpIcon Text="BOUGHT ale prohráli — naše BUY logika selhala. Ukazuje 5 nejhorších failed buys s jejich score. Pokud měly vysoké skóre = score je calibrated špatně. Pokud nízké = stop-loss nás zachránil ale měli jsme být přísnější." />
+        </h3>
+        <div class="card pipe-card h-stage-sm">
+            <div class="card-header py-2 px-2">
+                <strong>Bought but lost</strong>
+                <span class="badge bg-red ms-auto">@_failedBuys.Count</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="miss-list">
+                    @foreach (var d in _failedBuys.Take(10))
+                    {
+                        <div class="miss-item miss-fail">
+                            <div class="d-flex align-items-center mb-1">
+                                <span class="me-2">❌</span>
+                                <strong>$@d.Ticker</strong>
+                                <span class="ms-2 small text-muted">@UiFormatters.NarrativeLabel(d.Narrative)</span>
+                                <span class="ms-auto fw-bold text-red">
+                                    @(d.OurPnlUsd >= 0 ? "+" : "")$@d.OurPnlUsd?.ToString("0.00")
+                                </span>
+                            </div>
+                            <div class="small text-muted">
+                                Score: <strong>@d.FinalScore.ToString("0.0")</strong>
+                                · Peak: @d.PeakMultiplier.ToString("0.0")×
+                                · @d.DecisionAtUtc.LocalDateTime.ToString("HH:mm")
+                            </div>
+                        </div>
+                    }
+                    @if (_failedBuys.Count == 0)
+                    {
+                        <div class="text-muted text-center py-4 small">Žádný failed buy 🎉</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== FALSE NEGATIVE — MISSED GEMS ===== -->
+    <div class="col-lg-4">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-diamond text-yellow me-2"></i>Missed Gems 💎
+            <HelpIcon Text="SKIPnuté/WATCHnuté tokeny ale udělaly 10×+. NEJCENNĚJŠÍ data — co jsme přehlédli? Které layer scores jsou u missed gems vysoké? Tam musíme posílit weight nebo snížit threshold." />
+        </h3>
+        <div class="card pipe-card h-stage-sm">
+            <div class="card-header py-2 px-2">
+                <strong>Skipped but mooned</strong>
+                <span class="badge bg-yellow ms-auto">@_missedGems.Count</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="miss-list">
+                    @foreach (var d in _missedGems.OrderByDescending(d => d.PeakMultiplier).Take(10))
+                    {
+                        <div class="miss-item miss-gem">
+                            <div class="d-flex align-items-center mb-1">
+                                <span class="me-2">💎</span>
+                                <strong>$@d.Ticker</strong>
+                                <span class="ms-2 small text-muted">@UiFormatters.NarrativeLabel(d.Narrative)</span>
+                                <span class="ms-auto">
+                                    <span class="@UiFormatters.PeakMultiplierClass(d.PeakMultiplier)">
+                                        @d.PeakMultiplier.ToString("0.#")×
+                                    </span>
+                                </span>
+                            </div>
+                            <div class="small text-muted">
+                                Score: <strong>@d.FinalScore.ToString("0.0")</strong>
+                                · @UiFormatters.ActionLabel(d.OurDecision)
+                                · @d.DecisionAtUtc.LocalDateTime.ToString("HH:mm")
+                            </div>
+                        </div>
+                    }
+                    @if (_missedGems.Count == 0)
+                    {
+                        <div class="text-muted text-center py-4 small">Žádné missed gems — buď jsme všechno chytli, nebo žádný gem nebyl 🤷</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<DecisionRecordDto> _decisions = new();
+    private List<DecisionRecordDto> _filtered = new();
+    private List<DecisionRecordDto> _failedBuys = new();
+    private List<DecisionRecordDto> _missedGems = new();
+    private List<ScoreBucket> _buckets = new();
+    private DecisionRecordDto? _best;
+    private int _boughtCount;
+    private int _missedCount;
+    private double _hitRate;
+    private decimal _totalPnL;
+
+    private string _filterDecision = "all";
+    private string _filterRating = "all";
+    private string _filterMinPeak = "0";
+    private string _filterMinScore = "0";
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        PipelineService.OnPipelineUpdated += HandleUpdated;
+    }
+
+    private async void HandleUpdated()
+    {
+        Refresh();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Refresh()
+    {
+        _decisions = PipelineService.GetDecisionHistory().ToList();
+        ApplyFilters();
+        ComputeStats();
+    }
+
+    private void ApplyFilters()
+    {
+        IEnumerable<DecisionRecordDto> q = _decisions;
+
+        if (_filterDecision == "bought")
+            q = q.Where(d => d.OurDecision is DecisionAction.Buy or DecisionAction.StrongBuy or DecisionAction.Bought);
+        else if (_filterDecision == "skipped")
+            q = q.Where(d => d.OurDecision is DecisionAction.Skip or DecisionAction.Watch);
+        else if (_filterDecision == "dropped")
+            q = q.Where(d => d.OurDecision is DecisionAction.Disqualified);
+
+        if (_filterRating == "correct-buy") q = q.Where(d => d.Rating == DecisionRating.CorrectBuy);
+        else if (_filterRating == "failed-buy") q = q.Where(d => d.Rating == DecisionRating.FailedBuy);
+        else if (_filterRating == "correct-skip") q = q.Where(d => d.Rating == DecisionRating.CorrectSkip);
+        else if (_filterRating == "missed-gem") q = q.Where(d => d.Rating == DecisionRating.MissedGem);
+
+        if (decimal.TryParse(_filterMinPeak, out var minPeak) && minPeak > 0)
+            q = q.Where(d => d.PeakMultiplier >= minPeak);
+
+        if (double.TryParse(_filterMinScore, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var minScore) && minScore > 0)
+            q = q.Where(d => d.FinalScore >= minScore);
+
+        _filtered = q.OrderByDescending(d => d.DecisionAtUtc).ToList();
+    }
+
+    private void ComputeStats()
+    {
+        _failedBuys = _decisions.Where(d => d.Rating == DecisionRating.FailedBuy).ToList();
+        _missedGems = _decisions.Where(d => d.Rating == DecisionRating.MissedGem).ToList();
+
+        _boughtCount = _decisions.Count(d => d.OurDecision is DecisionAction.Buy or DecisionAction.StrongBuy or DecisionAction.Bought);
+        _missedCount = _missedGems.Count;
+        _totalPnL = _decisions.Where(d => d.OurPnlUsd.HasValue).Sum(d => d.OurPnlUsd!.Value);
+        _best = _decisions.OrderByDescending(d => d.PeakMultiplier).FirstOrDefault();
+
+        var bought = _decisions.Where(d => d.OurDecision is DecisionAction.Buy or DecisionAction.StrongBuy or DecisionAction.Bought && d.OurPnlUsd.HasValue).ToList();
+        _hitRate = bought.Count > 0
+            ? (double)bought.Count(b => b.OurPnlUsd!.Value > 0) / bought.Count * 100
+            : 0;
+
+        // Bucket calibration
+        _buckets = new()
+        {
+            BuildBucket("9-15", _decisions.Where(d => d.FinalScore >= 9).ToList()),
+            BuildBucket("7.5-9", _decisions.Where(d => d.FinalScore >= 7.5 && d.FinalScore < 9).ToList()),
+            BuildBucket("5-7.5", _decisions.Where(d => d.FinalScore >= 5 && d.FinalScore < 7.5).ToList()),
+            BuildBucket("3-5", _decisions.Where(d => d.FinalScore >= 3 && d.FinalScore < 5).ToList()),
+            BuildBucket("0-3", _decisions.Where(d => d.FinalScore < 3).ToList()),
+        };
+    }
+
+    private static ScoreBucket BuildBucket(string range, List<DecisionRecordDto> items)
+    {
+        var total = items.Count;
+        // "Win" = peak >= 2× (token mohl být profitabilní pokud bys koupil)
+        var wins = items.Count(d => d.PeakMultiplier >= 2m);
+        var winRate = total > 0 ? (double)wins / total * 100 : 0;
+        return new ScoreBucket(range, total, wins, winRate);
+    }
+
+    public void Dispose() => PipelineService.OnPipelineUpdated -= HandleUpdated;
+
+    private record ScoreBucket(string Range, int Total, int Wins, double WinRate);
+}

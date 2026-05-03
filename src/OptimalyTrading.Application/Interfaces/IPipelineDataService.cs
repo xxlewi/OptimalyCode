@@ -16,5 +16,8 @@ public interface IPipelineDataService
     IReadOnlyList<PositionDto> GetClosedPositions();
     PositionDto? GetPositionById(Guid id);
 
+    /// <summary>Historie všech rozhodnutí (decisions) s post-hoc rating.</summary>
+    IReadOnlyList<DecisionRecordDto> GetDecisionHistory();
+
     PipelineStatsDto GetStats();
 }

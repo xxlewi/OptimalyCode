@@ -1,0 +1,421 @@
+@page "/rozpocet"
+@rendermode InteractiveServer
+@inject IBankrollService BankrollService
+@implements IDisposable
+@using OptimalyTrading.Web.Helpers
+
+<PageTitle>Rozpočet — OptimalyTrading</PageTitle>
+
+<!-- ===== STATS BAR ===== -->
+<div class="card stats-bar mt-3 mb-3">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">Total</div>
+                <div class="h3 mb-0">$@_bankroll.TotalUsd.ToString("0.00")</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Volné</div>
+                <div class="h3 mb-0 text-cyan">$@_bankroll.AvailableUsd.ToString("0.00")</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V pozicích</div>
+                <div class="h3 mb-0 text-azure">$@_bankroll.InPositionsUsd.ToString("0.00")</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Dnes P&amp;L</div>
+                <div class="h3 mb-0 @(_bankroll.TodayPnLUsd >= 0 ? "text-green" : "text-red")">
+                    @(_bankroll.TodayPnLUsd >= 0 ? "+" : "")$@_bankroll.TodayPnLUsd.ToString("0.00")
+                </div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Drawdown</div>
+                <div class="h3 mb-0 @(_bankroll.DrawdownPct >= 0 ? "text-green" : "text-red")">
+                    @(_bankroll.DrawdownPct >= 0 ? "+" : "")@_bankroll.DrawdownPct.ToString("0.0")%
+                </div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Reserve</div>
+                <div class="h3 mb-0 text-yellow">$@_bankroll.ReserveUsd.ToString("0.00")</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- ===== STAV PENĚŽENKY ===== -->
+    <div class="col-lg-6">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-wallet text-cyan me-2"></i>Stav peněženky
+            <HelpIcon Text="Aktuální stav SOL + USDC. Total = SOL value + USDC + V pozicích. Available = Cash − Reserve. Reserve je untouchable kapitál pro safety." />
+        </h3>
+        <div class="card pipe-card h-stage-md">
+            <div class="card-header py-2 px-2">
+                <strong>Holdings</strong>
+                <span class="badge bg-cyan ms-auto">$@_bankroll.TotalUsd.ToString("0.00") total</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="bankroll-grid">
+                    <div class="bankroll-row">
+                        <span class="bankroll-label"><i class="ti ti-coin text-orange"></i> SOL</span>
+                        <span class="bankroll-value">@_bankroll.SolBalance.ToString("0.0000")</span>
+                        <span class="bankroll-note">$@_bankroll.SolValueUsd.ToString("0.00") @@ $@_bankroll.SolPriceUsd.ToString("0")/SOL</span>
+                    </div>
+                    <div class="bankroll-row">
+                        <span class="bankroll-label"><i class="ti ti-currency-dollar text-green"></i> USDC</span>
+                        <span class="bankroll-value">$@_bankroll.UsdcBalance.ToString("0.00")</span>
+                        <span class="bankroll-note">stable</span>
+                    </div>
+                    <div class="bankroll-divider"></div>
+                    <div class="bankroll-row">
+                        <span class="bankroll-label">Cash celkem</span>
+                        <span class="bankroll-value">$@_bankroll.CashUsd.ToString("0.00")</span>
+                        <span class="bankroll-note">SOL + USDC</span>
+                    </div>
+                    <div class="bankroll-row">
+                        <span class="bankroll-label">V aktivních pozicích</span>
+                        <span class="bankroll-value text-azure">$@_bankroll.InPositionsUsd.ToString("0.00")</span>
+                        <span class="bankroll-note">@_daily.ActivePositionCount pozic</span>
+                    </div>
+                    <div class="bankroll-row">
+                        <span class="bankroll-label">Reserve (untouchable)</span>
+                        <span class="bankroll-value text-yellow">$@_bankroll.ReserveUsd.ToString("0.00")</span>
+                        <span class="bankroll-note">@_settings.ReservePct.ToString("0")% z bankrollu</span>
+                    </div>
+                    <div class="bankroll-divider"></div>
+                    <div class="bankroll-row bankroll-row-total">
+                        <span class="bankroll-label"><strong>Available pro nový trade</strong></span>
+                        <span class="bankroll-value text-cyan" style="font-size:1.2rem;font-weight:800">$@_bankroll.AvailableUsd.ToString("0.00")</span>
+                        <span class="bankroll-note">cash − reserve</span>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer py-2 d-flex gap-2">
+                <button class="btn btn-sm btn-success" @onclick="() => _showTopUp = true"><i class="ti ti-plus me-1"></i>Top up</button>
+                <button class="btn btn-sm btn-warning" @onclick="() => _showWithdraw = true"><i class="ti ti-minus me-1"></i>Withdraw</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== DENNÍ STAV ===== -->
+    <div class="col-lg-6">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-clock text-yellow me-2"></i>Denní stav
+            <HelpIcon Text="Limity pro dnešní obchodní den. Pokud kterýkoliv limit dojde, bot se zastaví a čeká do půlnoci nebo manuálního resetu." />
+        </h3>
+        <div class="card pipe-card h-stage-md">
+            <div class="card-header py-2 px-2">
+                <strong>Limity dnes</strong>
+                @if (_daily.IsPaused)
+                {
+                    <span class="badge bg-red ms-auto">⏸ PAUSED</span>
+                }
+                else if (AnyLimitHit())
+                {
+                    <span class="badge bg-red ms-auto">🛑 LIMIT HIT</span>
+                }
+                else
+                {
+                    <span class="badge bg-green ms-auto">✅ OK</span>
+                }
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="limits-grid">
+                    <!-- Daily loss budget -->
+                    <div class="limit-item @(_daily.DailyLossLimitHit ? "limit-hit" : "limit-ok")">
+                        <div class="d-flex align-items-center mb-1">
+                            <span class="me-2">@(_daily.DailyLossLimitHit ? "🛑" : "💰")</span>
+                            <strong>Daily loss budget</strong>
+                            <span class="ms-auto">@_daily.LossBudgetLeftPct.ToString("0")% zbývá</span>
+                        </div>
+                        <div class="progress progress-sm">
+                            <div class="progress-bar @(_daily.DailyLossLimitHit ? "bg-red" : _daily.LossBudgetLeftPct < 30 ? "bg-yellow" : "bg-green")"
+                                 style="width:@_daily.LossBudgetLeftPct.ToString("0.0")%"></div>
+                        </div>
+                        <div class="small text-muted mt-1">
+                            P&amp;L $@_daily.TodayPnLUsd.ToString("0.00") / max ztráta $@_daily.TodayMaxLossUsd.ToString("0.00")
+                        </div>
+                    </div>
+
+                    <!-- SL streak -->
+                    <div class="limit-item @(_daily.SlStreakHit(_settings.MaxSlStreak) ? "limit-hit" : "limit-ok")">
+                        <div class="d-flex align-items-center mb-1">
+                            <span class="me-2">@(_daily.SlStreakHit(_settings.MaxSlStreak) ? "🛑" : "🔥")</span>
+                            <strong>SL streak</strong>
+                            <span class="ms-auto">@_daily.CurrentSlStreak / @_settings.MaxSlStreak</span>
+                        </div>
+                        <div class="progress progress-sm">
+                            <div class="progress-bar @(_daily.SlStreakHit(_settings.MaxSlStreak) ? "bg-red" : "bg-yellow-lt")"
+                                 style="width:@(((double)_daily.CurrentSlStreak / Math.Max(1, _settings.MaxSlStreak) * 100).ToString("0"))%"></div>
+                        </div>
+                        <div class="small text-muted mt-1">SL hit za sebou bez wina</div>
+                    </div>
+
+                    <!-- Concurrent positions -->
+                    <div class="limit-item @(_daily.MaxConcurrentHit(_settings.MaxConcurrentPositions) ? "limit-hit" : "limit-ok")">
+                        <div class="d-flex align-items-center mb-1">
+                            <span class="me-2">@(_daily.MaxConcurrentHit(_settings.MaxConcurrentPositions) ? "🛑" : "📊")</span>
+                            <strong>Aktivní pozice</strong>
+                            <span class="ms-auto">@_daily.ActivePositionCount / @_settings.MaxConcurrentPositions</span>
+                        </div>
+                        <div class="progress progress-sm">
+                            <div class="progress-bar @(_daily.MaxConcurrentHit(_settings.MaxConcurrentPositions) ? "bg-red" : "bg-azure")"
+                                 style="width:@(((double)_daily.ActivePositionCount / Math.Max(1, _settings.MaxConcurrentPositions) * 100).ToString("0"))%"></div>
+                        </div>
+                        <div class="small text-muted mt-1">Max paralelně otevřených pozic</div>
+                    </div>
+
+                    <!-- Time window -->
+                    <div class="limit-item limit-ok">
+                        <div class="d-flex align-items-center mb-1">
+                            <span class="me-2">⏰</span>
+                            <strong>Time window</strong>
+                            <span class="ms-auto">@_settings.TimeWindowFromUtc — @_settings.TimeWindowToUtc UTC</span>
+                        </div>
+                        <div class="small text-muted mt-1">Mimo toto okno bot neobchoduje</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer py-2 d-flex gap-2">
+                <button class="btn btn-sm @(_daily.IsPaused ? "btn-success" : "btn-warning")" @onclick="OnTogglePause">
+                    @if (_daily.IsPaused)
+                    {
+                        <span><i class="ti ti-player-play me-1"></i>Resume</span>
+                    }
+                    else
+                    {
+                        <span><i class="ti ti-player-pause me-1"></i>Pauznout dnes</span>
+                    }
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" @onclick="OnResetDay">
+                    <i class="ti ti-refresh me-1"></i>Reset day counters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== STRATEGIE ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-target text-blue me-2"></i>Strategie
+            <HelpIcon Text="Konzervativní = malé trades, brzké stop. Vyvážená = default. Agresivní = větší trades, vyšší risk. Custom = nastav si vlastní hodnoty. Změna preset → přepíše všechny hodnoty na default." />
+        </h3>
+        <div class="card pipe-card">
+            <div class="card-header py-2 px-2">
+                <strong>Mode: @_settings.Mode</strong>
+                <div class="ms-auto btn-group btn-group-sm">
+                    <button class="btn @(_settings.Mode == StrategyMode.Conservative ? "btn-primary" : "btn-outline-secondary")"
+                            @onclick="() => OnSwitchMode(StrategyMode.Conservative)">
+                        Konzervativní
+                    </button>
+                    <button class="btn @(_settings.Mode == StrategyMode.Balanced ? "btn-primary" : "btn-outline-secondary")"
+                            @onclick="() => OnSwitchMode(StrategyMode.Balanced)">
+                        Vyvážená
+                    </button>
+                    <button class="btn @(_settings.Mode == StrategyMode.Aggressive ? "btn-primary" : "btn-outline-secondary")"
+                            @onclick="() => OnSwitchMode(StrategyMode.Aggressive)">
+                        Agresivní
+                    </button>
+                    <button class="btn @(_settings.Mode == StrategyMode.Custom ? "btn-primary" : "btn-outline-secondary")"
+                            @onclick="() => OnSwitchMode(StrategyMode.Custom)">
+                        Custom
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <h5 class="mb-2 text-muted small text-uppercase">Trade size</h5>
+                        <div class="mb-2">
+                            <label class="form-label small">Base trade USD</label>
+                            <input type="number" step="0.5" class="form-control form-control-sm" @bind="_editTradeUsd" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Base trade SOL</label>
+                            <input type="number" step="0.01" class="form-control form-control-sm" @bind="_editTradeSol" />
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <h5 class="mb-2 text-muted small text-uppercase">Per-score scaling</h5>
+                        <div class="mb-2">
+                            <label class="form-label small">Score 9-10 multiplier</label>
+                            <input type="number" step="0.1" class="form-control form-control-sm" @bind="_editScale910" />
+                            <div class="small text-muted">= $@(_editTradeUsd * (decimal)_editScale910)</div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Score 7.5-9 multiplier</label>
+                            <input type="number" step="0.1" class="form-control form-control-sm" @bind="_editScale75_9" />
+                            <div class="small text-muted">= $@(_editTradeUsd * (decimal)_editScale75_9)</div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Score 5-7.5 multiplier</label>
+                            <input type="number" step="0.1" class="form-control form-control-sm" @bind="_editScale5_75" />
+                            <div class="small text-muted">= $@(_editTradeUsd * (decimal)_editScale5_75)</div>
+                        </div>
+                        <div class="small text-muted">Score &lt; 5: SKIP (žádný trade)</div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <h5 class="mb-2 text-muted small text-uppercase">Limity</h5>
+                        <div class="mb-2">
+                            <label class="form-label small">Daily loss limit %</label>
+                            <input type="number" step="0.5" class="form-control form-control-sm" @bind="_editLossPct" />
+                            <div class="small text-muted">= max ztráta $@((decimal)(_editLossPct/100) * _bankroll.StartingBankrollUsd)</div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Max concurrent positions</label>
+                            <input type="number" step="1" class="form-control form-control-sm" @bind="_editMaxConcurrent" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Max SL streak</label>
+                            <input type="number" step="1" class="form-control form-control-sm" @bind="_editMaxSl" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Reserve %</label>
+                            <input type="number" step="0.5" class="form-control form-control-sm" @bind="_editReservePct" />
+                            <div class="small text-muted">= $@((decimal)(_editReservePct/100) * _bankroll.StartingBankrollUsd) untouchable</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3 border-top pt-3">
+                    <button class="btn btn-success" @onclick="OnSaveSettings">
+                        <i class="ti ti-device-floppy me-1"></i>Uložit jako Custom
+                    </button>
+                    <button class="btn btn-outline-secondary" @onclick="ResetEdit">
+                        <i class="ti ti-arrow-back me-1"></i>Zahodit změny
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Top Up modal (jednoduchý) -->
+@if (_showTopUp)
+{
+    <div class="modal-backdrop-custom" @onclick="() => _showTopUp = false"></div>
+    <div class="modal-popup">
+        <h4>Top up</h4>
+        <div class="mb-2"><label class="small">SOL:</label><input type="number" step="0.01" class="form-control form-control-sm" @bind="_topUpSol" /></div>
+        <div class="mb-2"><label class="small">USDC:</label><input type="number" step="1" class="form-control form-control-sm" @bind="_topUpUsdc" /></div>
+        <div class="d-flex gap-2 mt-2">
+            <button class="btn btn-success btn-sm" @onclick="OnTopUp">Provést</button>
+            <button class="btn btn-outline-secondary btn-sm" @onclick="() => _showTopUp = false">Zrušit</button>
+        </div>
+    </div>
+}
+
+@if (_showWithdraw)
+{
+    <div class="modal-backdrop-custom" @onclick="() => _showWithdraw = false"></div>
+    <div class="modal-popup">
+        <h4>Withdraw</h4>
+        <div class="mb-2"><label class="small">USD částka:</label><input type="number" step="1" class="form-control form-control-sm" @bind="_withdrawUsd" /></div>
+        <div class="small text-muted mb-2">Available: $@_bankroll.AvailableUsd.ToString("0.00")</div>
+        <div class="d-flex gap-2 mt-2">
+            <button class="btn btn-warning btn-sm" @onclick="OnWithdraw">Provést</button>
+            <button class="btn btn-outline-secondary btn-sm" @onclick="() => _showWithdraw = false">Zrušit</button>
+        </div>
+    </div>
+}
+
+@code {
+    private BankrollDto _bankroll = new();
+    private BankrollSettingsDto _settings = new();
+    private DailyStateDto _daily = new();
+
+    private decimal _editTradeUsd;
+    private decimal _editTradeSol;
+    private double _editScale910;
+    private double _editScale75_9;
+    private double _editScale5_75;
+    private double _editLossPct;
+    private int _editMaxConcurrent;
+    private int _editMaxSl;
+    private double _editReservePct;
+
+    private bool _showTopUp;
+    private bool _showWithdraw;
+    private decimal _topUpSol = 1m;
+    private decimal _topUpUsdc;
+    private decimal _withdrawUsd;
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        BankrollService.OnBankrollChanged += HandleChanged;
+    }
+
+    private async void HandleChanged()
+    {
+        Refresh();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Refresh()
+    {
+        _bankroll = BankrollService.GetBankroll();
+        _settings = BankrollService.GetSettings();
+        _daily = BankrollService.GetDailyState();
+        ResetEdit();
+    }
+
+    private void ResetEdit()
+    {
+        _editTradeUsd = _settings.BaseTradeUsd;
+        _editTradeSol = _settings.BaseTradeSol;
+        _editScale910 = _settings.Scale910;
+        _editScale75_9 = _settings.Scale75_9;
+        _editScale5_75 = _settings.Scale5_75;
+        _editLossPct = _settings.DailyLossLimitPct;
+        _editMaxConcurrent = _settings.MaxConcurrentPositions;
+        _editMaxSl = _settings.MaxSlStreak;
+        _editReservePct = _settings.ReservePct;
+    }
+
+    private bool AnyLimitHit() =>
+        _daily.DailyLossLimitHit ||
+        _daily.SlStreakHit(_settings.MaxSlStreak) ||
+        _daily.MaxConcurrentHit(_settings.MaxConcurrentPositions);
+
+    private void OnSwitchMode(StrategyMode mode) => BankrollService.SwitchMode(mode);
+
+    private void OnSaveSettings()
+    {
+        var newSettings = _settings with
+        {
+            BaseTradeUsd = _editTradeUsd,
+            BaseTradeSol = _editTradeSol,
+            Scale910 = _editScale910,
+            Scale75_9 = _editScale75_9,
+            Scale5_75 = _editScale5_75,
+            DailyLossLimitPct = _editLossPct,
+            MaxConcurrentPositions = _editMaxConcurrent,
+            MaxSlStreak = _editMaxSl,
+            ReservePct = _editReservePct
+        };
+        BankrollService.SaveSettings(newSettings);
+    }
+
+    private void OnTopUp()
+    {
+        BankrollService.TopUp(_topUpSol, _topUpUsdc);
+        _topUpSol = 0;
+        _topUpUsdc = 0;
+        _showTopUp = false;
+    }
+
+    private void OnWithdraw()
+    {
+        BankrollService.Withdraw(_withdrawUsd);
+        _withdrawUsd = 0;
+        _showWithdraw = false;
+    }
+
+    private void OnTogglePause() => BankrollService.TogglePause();
+    private void OnResetDay() => BankrollService.ResetDay();
+
+    public void Dispose() => BankrollService.OnBankrollChanged -= HandleChanged;
+}

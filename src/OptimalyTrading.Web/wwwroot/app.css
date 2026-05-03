@@ -454,9 +454,222 @@ body {
     transform: translateX(2px);
 }
 
+/* ===== Decision log row tinting podle rating ===== */
+tr.rating-correct-buy td { border-left: 3px solid rgba(34, 197, 94, 0); }
+tr.rating-failed-buy { background: rgba(220, 38, 38, 0.04); }
+tr.rating-correct-skip { /* default */ }
+tr.rating-missed-gem { background: rgba(234, 179, 8, 0.06); }
+
+.rating-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 0.75rem;
+}
+
+.rating-correct-buy.rating-badge {
+    background: rgba(34, 197, 94, 0.25);
+    color: #d4f5dd;
+}
+
+.rating-failed-buy.rating-badge {
+    background: rgba(220, 38, 38, 0.28);
+    color: #ffd9d9;
+}
+
+.rating-correct-skip.rating-badge {
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.rating-missed-gem.rating-badge {
+    background: rgba(234, 179, 8, 0.32);
+    color: #fff2c2;
+    font-weight: 700;
+}
+
+.rating-pending.rating-badge {
+    background: rgba(77, 171, 247, 0.18);
+    color: #c5e0fa;
+}
+
+/* ===== Score bucket calibration grid ===== */
+.bucket-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.bucket-head,
+.bucket-row {
+    display: grid;
+    grid-template-columns: 1fr 60px 60px 70px;
+    gap: 10px;
+    padding: 6px 12px;
+    align-items: center;
+    font-size: 0.85rem;
+}
+
+.bucket-head {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 8px;
+    padding-bottom: 8px;
+    position: sticky;
+    top: 0;
+    background: var(--tblr-body-bg);
+    z-index: 5;
+}
+
+.bucket-row {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.bucket-range {
+    font-weight: 600;
+    color: #e0e3eb;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ===== Miss list (false positives + missed gems) ===== */
+.miss-list {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    gap: 6px;
+}
+
+.miss-item {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border-left: 3px solid;
+    background: rgba(255, 255, 255, 0.02);
+    transition: background 0.15s;
+}
+
+.miss-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.miss-fail {
+    border-left-color: #f06b6b;
+    background: rgba(220, 38, 38, 0.05);
+}
+
+.miss-gem {
+    border-left-color: #eab308;
+    background: rgba(234, 179, 8, 0.06);
+}
+
 /* ===== Detail page heights ===== */
 .h-detail-chart {
     height: 360px;
+}
+
+.h-stage-md {
+    height: 380px;
+}
+
+/* ===== Bankroll grid (Rozpočet) ===== */
+.bankroll-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.bankroll-row {
+    display: grid;
+    grid-template-columns: 200px 1fr 200px;
+    gap: 12px;
+    padding: 8px 14px;
+    align-items: center;
+    font-size: 0.9rem;
+}
+
+.bankroll-label {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.bankroll-value {
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.bankroll-note {
+    text-align: right;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 0.75rem;
+}
+
+.bankroll-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.06);
+    margin: 4px 14px;
+}
+
+.bankroll-row-total {
+    background: rgba(77, 171, 247, 0.06);
+    padding-top: 10px;
+    padding-bottom: 10px;
+    border-top: 1px solid rgba(77, 171, 247, 0.18);
+    border-bottom: 1px solid rgba(77, 171, 247, 0.18);
+}
+
+/* ===== Limits grid ===== */
+.limits-grid {
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 10px;
+}
+
+.limit-item {
+    padding: 10px 12px;
+    border-radius: 6px;
+    border-left: 3px solid;
+    background: rgba(255, 255, 255, 0.02);
+    transition: background-color 0.15s;
+}
+
+.limit-ok {
+    border-left-color: rgba(34, 197, 94, 0.5);
+}
+
+.limit-hit {
+    border-left-color: #f06b6b;
+    background: rgba(220, 38, 38, 0.08);
+    animation: pulse-urgent 2s ease-in-out infinite;
+}
+
+/* ===== Modal popup (custom, simplified) ===== */
+.modal-backdrop-custom {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 9990;
+}
+
+.modal-popup {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #1a1d23;
+    padding: 20px 24px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+    z-index: 9991;
+    min-width: 320px;
+}
+
+.modal-popup h4 {
+    margin-top: 0;
+    margin-bottom: 16px;
 }
 
 /* ===== Layer breakdown grid (Token detail) ===== */

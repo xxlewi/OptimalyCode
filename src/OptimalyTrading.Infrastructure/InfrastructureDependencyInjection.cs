@@ -12,6 +12,9 @@ public static class InfrastructureDependencyInjection
         services.AddSingleton<MockPipelineDataService>();
         services.AddSingleton<IPipelineDataService>(sp => sp.GetRequiredService<MockPipelineDataService>());
         services.AddHostedService(sp => sp.GetRequiredService<MockPipelineDataService>());
+
+        services.AddSingleton<IBankrollService, MockBankrollService>();
+
         return services;
     }
 }

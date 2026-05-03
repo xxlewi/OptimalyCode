@@ -13,6 +13,7 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
     private readonly ConcurrentDictionary<Guid, MockPositionState> _positions = new();
     private readonly ConcurrentDictionary<Guid, List<ScoreSnapshotDto>> _scoreHistory = new();
     private readonly ConcurrentDictionary<Guid, List<PipelineEventDto>> _events = new();
+    private readonly List<DecisionRecordDto> _decisions = new();
     private readonly Random _rand = new(42);
     private readonly ILogger<MockPipelineDataService> _logger;
 
@@ -28,6 +29,15 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
     {
         _logger = logger;
         SeedInitialState();
+        SeedDecisionHistory();
+    }
+
+    public IReadOnlyList<DecisionRecordDto> GetDecisionHistory()
+    {
+        lock (_decisions)
+        {
+            return _decisions.OrderByDescending(d => d.DecisionAtUtc).ToList();
+        }
     }
 
     public IReadOnlyList<TokenDto> GetTokensInStage(PipelineStage stage)
@@ -561,6 +571,130 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
                 Narrative = (Narrative)_rand.Next(1, 8)
             };
             _tokens[token.Id] = new MockTokenState(token, quality);
+        }
+    }
+
+    /// <summary>Generuje ~80 fake historických rozhodnutí za dnes — mix BUY/SKIP/WATCH s různými outcomes.</summary>
+    private void SeedDecisionHistory()
+    {
+        // Distribuce výsledků (realistická):
+        // 60% SKIP správně (token umřel)
+        // 10% MISSED GEM (skipnuli ale udělalo 10×+) — false negative
+        // 15% Correct BUY (koupili a vydělali)
+        // 8% Failed BUY (koupili a prohráli) — false positive
+        // 7% WATCH/Pending
+
+        for (int i = 0; i < 80; i++)
+        {
+            var category = _rand.NextDouble();
+            DecisionAction decision;
+            DecisionRating rating;
+            decimal peakMulti;
+            decimal? ourPnL = null;
+            decimal? ourExit = null;
+            int devW, holderW, velW, smartW, socialW;
+            double seedQuality;
+
+            if (category < 0.60)
+            {
+                // CorrectSkip — nízké skóre, token umřel
+                decision = DecisionAction.Skip;
+                rating = DecisionRating.CorrectSkip;
+                peakMulti = (decimal)(0.3 + _rand.NextDouble() * 1.5); // 0.3× - 1.8×
+                seedQuality = 0.2 + _rand.NextDouble() * 0.3; // low quality
+            }
+            else if (category < 0.70)
+            {
+                // MISSED GEM — skipnuli ale udělalo 10-100×
+                decision = _rand.NextDouble() < 0.6 ? DecisionAction.Skip : DecisionAction.Watch;
+                rating = DecisionRating.MissedGem;
+                peakMulti = (decimal)(10 + _rand.NextDouble() * 90); // 10× - 100×
+                seedQuality = 0.4 + _rand.NextDouble() * 0.2; // mid quality (proto skipnuli, ale realita ukázala že byl OK)
+            }
+            else if (category < 0.85)
+            {
+                // CorrectBuy — koupili a vydělali (TP1+)
+                decision = _rand.NextDouble() < 0.7 ? DecisionAction.Buy : DecisionAction.StrongBuy;
+                rating = DecisionRating.CorrectBuy;
+                peakMulti = (decimal)(2 + _rand.NextDouble() * 50); // 2× - 50×
+                ourExit = peakMulti * (decimal)(0.5 + _rand.NextDouble() * 0.4); // sold at 50-90% of peak
+                ourPnL = (ourExit.Value - 1m) * 7.50m; // invested $7.50
+                seedQuality = 0.7 + _rand.NextDouble() * 0.3;
+            }
+            else if (category < 0.93)
+            {
+                // FailedBuy — koupili ale ztráta (SL nebo malý zisk)
+                decision = DecisionAction.Buy;
+                rating = DecisionRating.FailedBuy;
+                peakMulti = (decimal)(0.4 + _rand.NextDouble() * 1.4); // 0.4× - 1.8×
+                ourExit = peakMulti;
+                ourPnL = (ourExit.Value - 1m) * 7.50m;
+                seedQuality = 0.55 + _rand.NextDouble() * 0.2;
+            }
+            else
+            {
+                // Watch / Disqualified
+                decision = _rand.NextDouble() < 0.5 ? DecisionAction.Watch : DecisionAction.Disqualified;
+                rating = DecisionRating.Pending;
+                peakMulti = (decimal)(0.5 + _rand.NextDouble() * 5);
+                seedQuality = 0.3 + _rand.NextDouble() * 0.4;
+            }
+
+            // Generuj score values 0-10 podle quality (v moment rozhodnutí)
+            devW = (int)Math.Round(seedQuality * 10);
+            holderW = (int)Math.Round((seedQuality + (_rand.NextDouble() - 0.5) * 0.3) * 10);
+            velW = (int)Math.Round((seedQuality + (_rand.NextDouble() - 0.5) * 0.4) * 10);
+            smartW = rating == DecisionRating.MissedGem
+                ? (int)Math.Round((seedQuality + (_rand.NextDouble() * 0.2)) * 10) // missed had decent smart but we didn't catch
+                : (int)Math.Round(seedQuality * 10);
+            socialW = (int)Math.Round((seedQuality + (_rand.NextDouble() - 0.5) * 0.5) * 10);
+
+            devW = Math.Clamp(devW, 0, 10);
+            holderW = Math.Clamp(holderW, 0, 10);
+            velW = Math.Clamp(velW, 0, 10);
+            smartW = Math.Clamp(smartW, 0, 10);
+            socialW = Math.Clamp(socialW, 0, 10);
+
+            var narrative = (Narrative)_rand.Next(1, Enum.GetValues<Narrative>().Length);
+            var multi = ResolveNarrativeMultiplier(narrative, seedQuality);
+            var subtotal = 0.25 * devW + 0.25 * holderW + 0.20 * velW + 0.20 * smartW + 0.10 * socialW;
+            var finalScore = Math.Round(subtotal * multi, 2);
+
+            var minutesAgo = i * 8 + _rand.Next(1, 7); // spread 0-12h zpět
+            var detectedAt = DateTimeOffset.UtcNow.AddMinutes(-minutesAgo - 3);
+            var decisionAt = DateTimeOffset.UtcNow.AddMinutes(-minutesAgo);
+            var peakAt = decisionAt.AddMinutes(_rand.Next(5, 240));
+
+            var rejectReason = decision == DecisionAction.Disqualified
+                ? (RejectReason)_rand.Next(1, 9)
+                : RejectReason.None;
+
+            var record = new DecisionRecordDto
+            {
+                Id = Guid.NewGuid(),
+                Ticker = MockData.PickTicker(_rand),
+                Address = RandomBase58(44),
+                CreatorWallet = $"{RandomBase58(7)}...{RandomBase58(4)}",
+                Narrative = narrative,
+                DetectedAtUtc = detectedAt,
+                DecisionAtUtc = decisionAt,
+                DevWalletScore = devW,
+                HolderScore = holderW,
+                VelocityScore = velW,
+                SmartMoneyScore = smartW,
+                SocialScore = socialW,
+                NarrativeMultiplier = multi,
+                FinalScore = finalScore,
+                OurDecision = decision,
+                RejectReason = rejectReason,
+                OurInvestedUsd = ourPnL.HasValue ? 7.50m : null,
+                OurPnlUsd = ourPnL,
+                OurExitMultiplier = ourExit,
+                PeakMultiplier = peakMulti,
+                PeakAtUtc = peakAt,
+                Rating = rating
+            };
+            _decisions.Add(record);
         }
     }
 

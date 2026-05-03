@@ -172,4 +172,45 @@ public static class UiFormatters
             _ => "text-green"
         };
     }
+
+    /// <summary>Label rating rozhodnutí.</summary>
+    public static string RatingLabel(DecisionRating r) =>
+        r switch
+        {
+            DecisionRating.CorrectBuy => "✅ Správný BUY",
+            DecisionRating.FailedBuy => "❌ FAIL BUY",
+            DecisionRating.CorrectSkip => "✅ Správný SKIP",
+            DecisionRating.MissedGem => "💎 MISS",
+            _ => "⏳ Pending"
+        };
+
+    public static string RatingShortLabel(DecisionRating r) =>
+        r switch
+        {
+            DecisionRating.CorrectBuy => "Správně koupili",
+            DecisionRating.FailedBuy => "FAIL — koupili a prohráli",
+            DecisionRating.CorrectSkip => "Správně skipnuli",
+            DecisionRating.MissedGem => "MISS — skipnuli ale udělalo gem",
+            _ => "Pending"
+        };
+
+    public static string RatingClass(DecisionRating r) =>
+        r switch
+        {
+            DecisionRating.CorrectBuy => "rating-correct-buy",
+            DecisionRating.FailedBuy => "rating-failed-buy",
+            DecisionRating.CorrectSkip => "rating-correct-skip",
+            DecisionRating.MissedGem => "rating-missed-gem",
+            _ => "rating-pending"
+        };
+
+    public static string PeakMultiplierClass(decimal multi) =>
+        (double)multi switch
+        {
+            >= 50 => "score-cell score-9-10",
+            >= 10 => "score-cell score-7-8",
+            >= 2 => "score-cell score-5-6",
+            >= 1 => "score-cell score-empty",
+            _ => "score-cell score-1-2"
+        };
 }

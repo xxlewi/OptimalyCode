@@ -5,7 +5,7 @@
 @implements IDisposable
 @using OptimalyTrading.Web.Helpers
 
-<PageTitle>Pipeline Live — OptimalyTrading</PageTitle>
+<PageTitle>Nákup — OptimalyTrading</PageTitle>
 
 <!-- ===== STATS BAR (fixed height) ===== -->
 <div class="card stats-bar mt-3 mb-3">
@@ -42,9 +42,9 @@
 </div>
 
 <div class="row g-3">
-    <!-- ===== LEFT (col-lg-8): Detection pipeline ===== -->
-    <div class="col-lg-8 d-flex flex-column gap-3">
-        <h3 class="m-0"><i class="ti ti-arrows-down text-orange me-2"></i>Detection Pipeline</h3>
+    <!-- ===== FULL WIDTH: Detection pipeline ===== -->
+    <div class="col-12 d-flex flex-column gap-3">
+        <h3 class="m-0"><i class="ti ti-shopping-cart text-orange me-2"></i>Detection Pipeline</h3>
 
         <!-- ROW 1: Firehose + Quick Filter side-by-side -->
         <div class="row g-3">
@@ -298,60 +298,6 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
         </div>
     </div>
 
-    <!-- ===== RIGHT (col-lg-4): Active Positions ===== -->
-    <div class="col-lg-4 d-flex flex-column gap-3">
-        <h3 class="m-0">
-            <i class="ti ti-briefcase text-cyan me-2"></i>Active Positions
-            <HelpIcon Text="Nakoupené pozice — paralelní pipeline po Execution. Každá pozice má TP1/TP2/TP3 ladder a stop-loss. Smart Money Exit Watch sleduje, jestli původní smart money wallety neprodávají; když 2+ z nich prodá > 50%, vyhlašuje URGENT_EXIT. Klik na pozici → detail." />
-        </h3>
-        <div class="card pipe-card h-positions">
-            <div class="card-header py-2">
-                <strong>@_positions.Count</strong> aktivních
-                <a href="/positions" class="ms-auto text-decoration-none small">vše →</a>
-            </div>
-            <div class="list-group list-group-flush pipe-scroll">
-                @foreach (var p in _positions.Take(20))
-                {
-                    var profit = p.TotalProfit;
-                    var profitClass = profit > 0 ? "text-green" : profit < 0 ? "text-red" : "text-muted";
-                    <div class="list-group-item list-group-item-action position-row" @onclick="() => NavigatePosition(p.Id)">
-                        <div class="d-flex align-items-center mb-1">
-                            <strong>$@p.Ticker</strong>
-                            <span class="badge ms-2 @(p.Multiplier >= 5 ? "bg-green" : p.Multiplier >= 2 ? "bg-green-lt" : p.Multiplier < 1 ? "bg-red-lt" : "bg-secondary")">
-                                @UiFormatters.FormatMultiplier(p.Multiplier)
-                            </span>
-                            <span class="ms-auto fw-bold @profitClass">
-                                @(profit >= 0 ? "+" : "")$@profit.ToString("0.00")
-                            </span>
-                        </div>
-                        <div class="d-flex small text-muted">
-                            <span>@UiFormatters.FormatPrice(p.EntryPriceUsd) → @UiFormatters.FormatPrice(p.CurrentPriceUsd)</span>
-                            <span class="ms-auto">@p.HoldDurationDisplay</span>
-                        </div>
-                        @if (p.TakeProfit1Hit || p.TakeProfit2Hit || p.TakeProfit3Hit || p.StopLossHit || p.SmartMoneyExitedCount > 0)
-                        {
-                            <div class="mt-1 d-flex flex-wrap gap-1 align-items-center">
-                                @if (p.TakeProfit1Hit) { <span class="badge bg-green-lt">TP1 ✓</span> }
-                                @if (p.TakeProfit2Hit) { <span class="badge bg-green">TP2 ✓</span> }
-                                @if (p.TakeProfit3Hit) { <span class="badge bg-green-lt">TP3 ✓</span> }
-                                @if (p.StopLossHit) { <span class="badge bg-red">SL ✗</span> }
-                                @if (p.SmartMoneyExitedCount > 0)
-                                {
-                                    <span class="small @(p.SmartMoneyExitedCount >= 2 ? "text-red" : "text-yellow") ms-auto">
-                                        ⚠️ @p.SmartMoneyExitedCount/@p.SmartMoneyOriginalCount SM exit
-                                    </span>
-                                }
-                            </div>
-                        }
-                    </div>
-                }
-                @if (_positions.Count == 0)
-                {
-                    <div class="text-muted text-center py-4">Žádné aktivní pozice</div>
-                }
-            </div>
-        </div>
-    </div>
 </div>
 
 @code {
@@ -364,7 +310,6 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
     private List<TokenDto> _bought = new();
     private List<TokenDto> _droppedRecent = new();
     private List<TokenDto> _analysisRecent = new();
-    private List<PositionDto> _positions = new();
 
     protected override void OnInitialized()
     {
@@ -396,11 +341,9 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
         _bought = PipelineService.GetTokensInStage(PipelineStage.ActivePosition).Take(8).ToList();
         _droppedRecent = PipelineService.GetTokensInStage(PipelineStage.Dropped).Take(15).ToList();
         _analysisRecent = _analysis.Take(6).ToList();
-        _positions = PipelineService.GetActivePositions().ToList();
     }
 
     private void NavigateToken(Guid id) => Nav.NavigateTo($"/token/{id}");
-    private void NavigatePosition(Guid id) => Nav.NavigateTo($"/position/{id}");
 
     public void Dispose()
     {
