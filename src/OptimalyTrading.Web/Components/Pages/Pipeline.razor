@@ -7,272 +7,314 @@
 
 <PageTitle>Pipeline Live — OptimalyTrading</PageTitle>
 
-<div class="row row-cards mt-3">
-    <!-- Top stats bar -->
-    <div class="col-12">
-        <div class="card bg-dark-lt mb-3">
-            <div class="card-body py-2">
-                <div class="row text-center">
-                    <div class="col">
-                        <div class="text-muted small">Detekováno dnes</div>
-                        <div class="h3 mb-0">@_stats.TotalDetectedToday</div>
-                    </div>
-                    <div class="col">
-                        <div class="text-muted small">Vyřazeno</div>
-                        <div class="h3 mb-0 text-red">@_stats.RejectedTotal</div>
-                    </div>
-                    <div class="col">
-                        <div class="text-muted small">Prošlo filtrem</div>
-                        <div class="h3 mb-0 text-green">@_stats.PassedTotal</div>
-                    </div>
-                    <div class="col">
-                        <div class="text-muted small">Nakoupeno</div>
-                        <div class="h3 mb-0 text-cyan">@_stats.BoughtToday</div>
-                    </div>
-                    <div class="col">
-                        <div class="text-muted small">Aktivní pozice</div>
-                        <div class="h3 mb-0 text-azure">@_stats.ActivePositions</div>
-                    </div>
-                    <div class="col">
-                        <div class="text-muted small">P&amp;L dnes</div>
-                        <div class="h3 mb-0 @(_stats.TodayPnLUsd >= 0 ? "text-green" : "text-red")">
-                            @(_stats.TodayPnLUsd >= 0 ? "+" : "")$@_stats.TodayPnLUsd.ToString("0.00")
-                        </div>
-                    </div>
+<!-- ===== STATS BAR (fixed height) ===== -->
+<div class="card stats-bar mt-3 mb-3">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">Detekováno dnes</div>
+                <div class="h3 mb-0">@_stats.TotalDetectedToday</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Vyřazeno</div>
+                <div class="h3 mb-0 text-red">@_stats.RejectedTotal</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Prošlo filtrem</div>
+                <div class="h3 mb-0 text-green">@_stats.PassedTotal</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Nakoupeno</div>
+                <div class="h3 mb-0 text-cyan">@_stats.BoughtToday</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Aktivní pozice</div>
+                <div class="h3 mb-0 text-azure">@_stats.ActivePositions</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">P&amp;L dnes</div>
+                <div class="h3 mb-0 @(_stats.TodayPnLUsd >= 0 ? "text-green" : "text-red")">
+                    @(_stats.TodayPnLUsd >= 0 ? "+" : "")$@_stats.TodayPnLUsd.ToString("0.00")
                 </div>
             </div>
         </div>
     </div>
+</div>
 
-    <!-- LEFT: detection waterfall -->
-    <div class="col-lg-8">
-        <h3 class="mb-2"><i class="ti ti-arrows-down text-orange me-2"></i>Detection Pipeline</h3>
+<div class="row g-3">
+    <!-- ===== LEFT (col-lg-8): Detection pipeline ===== -->
+    <div class="col-lg-8 d-flex flex-column gap-3">
+        <h3 class="m-0"><i class="ti ti-arrows-down text-orange me-2"></i>Detection Pipeline</h3>
 
-        <!-- Stage 0: Firehose -->
-        <div class="card mb-3 stage-firehose">
-            <div class="card-header bg-orange-lt py-2">
-                <div class="d-flex align-items-center w-100">
-                    <span class="fs-3 me-2">🔥</span>
-                    <div class="flex-fill">
+        <!-- ROW 1: Firehose + Quick Filter side-by-side -->
+        <div class="row g-3">
+            <!-- Stage 0: Firehose -->
+            <div class="col-md-6">
+                <div class="card pipe-card h-stage-sm">
+                    <div class="card-header bg-orange-lt py-2 px-2">
+                        <span class="fs-3 me-2">🔥</span>
                         <strong>Stage 0: Firehose</strong>
-                        <span class="text-muted small ms-2">PumpPortal WebSocket</span>
+                        <HelpIcon Text="Vstupní bod — PumpPortal WebSocket detekuje každý nově vytvořený token na Pump.fun. ~20 tokenů/minutu, žádná filtrace, jen zachycení adresy + creator wallety. Zde token zůstává <1 sekundu." />
+                        <span class="badge bg-orange ms-auto" title="Tokenů za posledních 60 sekund">@_stats.FirehoseLast60s/min</span>
                     </div>
-                    <span class="badge bg-orange">last 60s: @_stats.FirehoseLast60s</span>
-                </div>
-            </div>
-            <div class="card-body p-2 pipeline-stream">
-                @foreach (var t in _firehose.Take(8))
-                {
-                    <div class="firehose-row d-flex align-items-center" @onclick="() => NavigateToken(t.Id)">
-                        <span class="text-muted small me-2">@t.CreatedAtUtc.LocalDateTime.ToString("HH:mm:ss")</span>
-                        <span class="badge bg-secondary me-2">$@t.Ticker</span>
-                        <span class="text-muted small me-auto">creator: @t.ShortCreator</span>
-                        <span class="text-muted small">⏬ analyzing</span>
-                    </div>
-                }
-                @if (_firehose.Count == 0)
-                {
-                    <div class="text-muted text-center py-3">Čeká se na nové tokeny...</div>
-                }
-            </div>
-        </div>
-
-        <!-- Stage 1: Quick Filter -->
-        <div class="card mb-3">
-            <div class="card-header bg-yellow-lt py-2">
-                <div class="d-flex align-items-center w-100">
-                    <span class="fs-3 me-2">🛡️</span>
-                    <div class="flex-fill">
-                        <strong>Stage 1: Quick Filter</strong>
-                        <span class="text-muted small ms-2">mint / freeze / honeypot</span>
-                    </div>
-                    <span class="badge bg-yellow">~80% drop</span>
-                </div>
-            </div>
-            <div class="card-body p-2">
-                <div class="row g-2">
-                    <div class="col-md-6">
-                        <div class="text-muted small mb-1"><i class="ti ti-loader-2 me-1"></i>In progress</div>
-                        @foreach (var t in _quickFilter.Take(4))
-                        {
-                            <div class="filter-row d-flex align-items-center small mb-1" @onclick="() => NavigateToken(t.Id)">
-                                <span class="badge bg-yellow-lt me-2">🟡</span>
-                                <span class="me-2">$@t.Ticker</span>
-                                <span class="text-muted">checking...</span>
+                    <div class="card-body p-0 pipe-scroll">
+                        <div class="firehose-grid">
+                            <div class="firehose-head">
+                                <span>Čas</span>
+                                <span>Ticker</span>
+                                <span>Creator</span>
                             </div>
-                        }
-                        @if (_quickFilter.Count == 0)
-                        {
-                            <div class="text-muted small">Žádné</div>
-                        }
+                            @foreach (var t in _recentFirehose.Take(20))
+                            {
+                                <div class="firehose-row" @onclick="() => NavigateToken(t.Id)">
+                                    <span class="firehose-time">@t.CreatedAtUtc.LocalDateTime.ToString("HH:mm:ss")</span>
+                                    <span class="firehose-ticker">$@t.Ticker</span>
+                                    <span class="firehose-creator">@t.ShortCreator</span>
+                                </div>
+                            }
+                            @if (_recentFirehose.Count == 0)
+                            {
+                                <div class="text-muted text-center py-3 small">Čeká se na nové tokeny...</div>
+                            }
+                        </div>
                     </div>
-                    <div class="col-md-3 border-start">
-                        <div class="text-muted small mb-1"><i class="ti ti-x text-red me-1"></i>Rejected</div>
-                        @foreach (var t in _droppedRecent.Take(4))
-                        {
-                            <div class="small mb-1 text-red">
-                                ❌ $@t.Ticker
-                                <span class="text-muted d-block ms-3" style="font-size:0.7rem">
-                                    @UiFormatters.ReasonLabel(t.RejectReason)
+                </div>
+            </div>
+
+            <!-- Stage 1: Quick Filter -->
+            <div class="col-md-6">
+                <div class="card pipe-card h-stage-sm">
+                    <div class="card-header bg-yellow-lt py-2 px-2">
+                        <span class="fs-3 me-2">🛡️</span>
+                        <strong>Stage 1: Quick Filter</strong>
+                        <HelpIcon Text="Bezpečnostní filtr. 4 binární kontroly (~500ms): mint authority zrušená, freeze authority zrušená, LP burned/locked, honeypot simulace prodeje. Když cokoliv selže = AUTO-FAIL. Eliminuje ~80% tokenů včetně všech známých scam patternů." />
+                        <span class="badge bg-yellow ms-auto" title="Mint / freeze / honeypot kontrola">~80% drop</span>
+                    </div>
+                    <div class="card-body p-0 pipe-scroll">
+                        <div class="filter-grid">
+                            <div class="filter-head">
+                                <span class="filter-head-cell border-end">
+                                    <i class="ti ti-x text-red me-1"></i>
+                                    <span>Rejected</span>
+                                    <span class="badge bg-red ms-auto">@_stats.RejectedTotal</span>
+                                </span>
+                                <span class="filter-head-cell">
+                                    <i class="ti ti-check text-green me-1"></i>
+                                    <span>Passed</span>
+                                    <span class="badge bg-green ms-auto">@_stats.PassedTotal</span>
                                 </span>
                             </div>
-                        }
-                    </div>
-                    <div class="col-md-3 border-start">
-                        <div class="text-muted small mb-1"><i class="ti ti-check text-green me-1"></i>Passed</div>
-                        @foreach (var t in _analysisRecent.Take(4))
-                        {
-                            <div class="small mb-1 text-green">✅ $@t.Ticker → analýza</div>
-                        }
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Stage 2-6: Analysis Pipeline -->
-        <div class="card mb-3">
-            <div class="card-header bg-azure-lt py-2">
-                <div class="d-flex align-items-center w-100">
-                    <span class="fs-3 me-2">🔬</span>
-                    <div class="flex-fill">
-                        <strong>Stage 2-6: Analysis Pipeline</strong>
-                        <span class="text-muted small ms-2">re-eval každých 30s</span>
-                    </div>
-                    <div>
-                        <span class="badge bg-azure">@_stats.InAnalysisNow / @_stats.AnalysisCapacity</span>
-                        <div class="progress progress-sm mt-1" style="width:100px">
-                            <div class="progress-bar bg-azure" style="width:@(((double)_stats.InAnalysisNow / _stats.AnalysisCapacity * 100).ToString("0"))%"></div>
+                            <div class="filter-body">
+                                <div class="filter-col filter-col-left">
+                                    @foreach (var t in _droppedRecent.Take(10))
+                                    {
+                                        <div class="filter-item filter-item-rejected">
+                                            <span class="filter-ticker">❌ $@t.Ticker</span>
+                                            <span class="filter-reason">@UiFormatters.ReasonLabel(t.RejectReason)</span>
+                                        </div>
+                                    }
+                                    @if (_droppedRecent.Count == 0)
+                                    {
+                                        <div class="text-muted text-center small py-2">—</div>
+                                    }
+                                </div>
+                                <div class="filter-col">
+                                    @foreach (var t in _quickFilter.Take(3))
+                                    {
+                                        <div class="filter-item filter-item-pending">
+                                            <span class="filter-ticker">🟡 $@t.Ticker</span>
+                                        </div>
+                                    }
+                                    @foreach (var t in _analysisRecent.Take(10))
+                                    {
+                                        <div class="filter-item filter-item-passed">
+                                            <span class="filter-ticker">✅ $@t.Ticker</span>
+                                        </div>
+                                    }
+                                    @if (_quickFilter.Count == 0 && _analysisRecent.Count == 0)
+                                    {
+                                        <div class="text-muted text-center small py-2">—</div>
+                                    }
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-vcenter table-hover mb-0 small">
-                        <thead>
-                            <tr class="text-muted">
-                                <th>Token</th>
-                                <th>Age</th>
-                                <th class="text-center" title="Bezpečnost">V1</th>
-                                <th class="text-center" title="Dev wallet">V2</th>
-                                <th class="text-center" title="Holders">V3</th>
-                                <th class="text-center" title="Velocity">V4</th>
-                                <th class="text-center" title="Smart money">V5</th>
-                                <th class="text-center" title="Social">V6</th>
-                                <th class="text-center" title="Narrative multiplier">×</th>
-                                <th class="text-end">SCORE</th>
-                                <th class="text-center">Trend</th>
-                                <th>Status</th>
+        </div>
+
+        <!-- ROW 2: Analysis Pipeline (full width) -->
+        <div class="card pipe-card h-stage-lg">
+            <div class="card-header bg-azure-lt py-2">
+                <span class="fs-3 me-2">🔬</span>
+                <strong>Stage 2-6: Analysis Pipeline</strong>
+                <HelpIcon Text="Kontinuální vyhodnocování během prvních 5 minut tokenu. Každých 30s se přepočítají všechny vrstvy:
+V2 Dev wallet (T+15s)
+V3 Holders (T+30s)
+V4 Velocity (T+60s)
+V5 Smart money cluster (T+90s) 🔥
+V6 Social (T+150s)
+Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre >75 nebo timeout T+5min." />
+                <span class="text-muted small ms-2">re-eval každých 30s</span>
+                <span class="ms-auto d-flex align-items-center">
+                    <span class="badge bg-azure me-2">@_stats.InAnalysisNow / @_stats.AnalysisCapacity</span>
+                    <div class="progress progress-sm" style="width:100px">
+                        <div class="progress-bar bg-azure" style="width:@(((double)_stats.InAnalysisNow / _stats.AnalysisCapacity * 100).ToString("0"))%"></div>
+                    </div>
+                </span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <table class="table table-vcenter table-hover mb-0 small analysis-table">
+                    <thead>
+                        <tr>
+                            <th>Token</th>
+                            <th>Age</th>
+                            <th class="text-center" title="Dev wallet">V2</th>
+                            <th class="text-center" title="Holders">V3</th>
+                            <th class="text-center" title="Velocity">V4</th>
+                            <th class="text-center" title="Smart money">V5</th>
+                            <th class="text-center" title="Social">V6</th>
+                            <th class="text-center" title="Multiplier">×</th>
+                            <th class="text-end">Score</th>
+                            <th class="text-center">↕</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in _analysis.Take(30))
+                        {
+                            <tr style="cursor:pointer" @onclick="() => NavigateToken(t.Id)">
+                                <td><strong>$@t.Ticker</strong></td>
+                                <td class="text-muted">@t.AgeDisplay</td>
+                                <td class="text-center"><span class="@UiFormatters.LayerScoreColor(t.DevWalletScore)">@(t.DevWalletScore > 0 ? t.DevWalletScore.ToString() : "—")</span></td>
+                                <td class="text-center"><span class="@UiFormatters.LayerScoreColor(t.HolderScore)">@(t.HolderScore > 0 ? t.HolderScore.ToString() : "—")</span></td>
+                                <td class="text-center"><span class="@UiFormatters.LayerScoreColor(t.VelocityScore)">@(t.VelocityScore > 0 ? t.VelocityScore.ToString() : "—")</span></td>
+                                <td class="text-center">
+                                    @if (t.SmartMoneyScore >= 9)
+                                    {
+                                        <span class="@UiFormatters.LayerScoreColor(t.SmartMoneyScore)" title="🔥 Cluster signal">@t.SmartMoneyScore 🔥</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="@UiFormatters.LayerScoreColor(t.SmartMoneyScore)">@(t.SmartMoneyScore > 0 ? t.SmartMoneyScore.ToString() : "—")</span>
+                                    }
+                                </td>
+                                <td class="text-center"><span class="@UiFormatters.LayerScoreColor(t.SocialScore)">@(t.SocialScore > 0 ? t.SocialScore.ToString() : "—")</span></td>
+                                <td class="text-center text-muted small">@t.NarrativeMultiplier.ToString("0.0")</td>
+                                <td class="text-end">
+                                    <span class="@UiFormatters.FinalScoreClass(t.CurrentScore)">
+                                        @UiFormatters.FormatFinalScore(t.CurrentScore)
+                                    </span>
+                                </td>
+                                <td class="text-center @UiFormatters.TrendCss(t.Trend) fs-3">
+                                    @UiFormatters.TrendIcon(t.Trend)
+                                </td>
+                                <td>
+                                    <span class="badge @UiFormatters.ActionBadgeClass(t.Action)">
+                                        @UiFormatters.ActionLabel(t.Action)
+                                    </span>
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var t in _analysis.Take(15))
-                            {
-                                <tr style="cursor:pointer" @onclick="() => NavigateToken(t.Id)">
-                                    <td><strong>$@t.Ticker</strong></td>
-                                    <td class="text-muted">@t.AgeDisplay</td>
-                                    <td class="text-center">@(t.SafetyScore > 0 ? "✅" : "—")</td>
-                                    <td class="text-center">@(t.DevWalletScore > 0 ? t.DevWalletScore.ToString() : "—")</td>
-                                    <td class="text-center">@(t.HolderScore > 0 ? t.HolderScore.ToString() : "—")</td>
-                                    <td class="text-center">@(t.VelocityScore > 0 ? t.VelocityScore.ToString() : "—")</td>
-                                    <td class="text-center">
-                                        @if (t.SmartMoneyScore >= 20)
-                                        {
-                                            <span class="text-orange fw-bold" title="Cluster signal!">🔥 @t.SmartMoneyScore</span>
-                                        }
-                                        else
-                                        {
-                                            <span>@(t.SmartMoneyScore > 0 ? t.SmartMoneyScore.ToString() : "—")</span>
-                                        }
-                                    </td>
-                                    <td class="text-center">@(t.SocialScore > 0 ? t.SocialScore.ToString() : "—")</td>
-                                    <td class="text-center text-muted">@t.NarrativeMultiplier.ToString("0.0")×</td>
-                                    <td class="text-end fw-bold @UiFormatters.ScoreColor(t.CurrentScore)">
-                                        @(t.CurrentScore?.ToString() ?? "—")
-                                    </td>
-                                    <td class="text-center @UiFormatters.TrendCss(t.Trend) fs-3">
-                                        @UiFormatters.TrendIcon(t.Trend)
-                                    </td>
-                                    <td>
-                                        <span class="badge @UiFormatters.ActionBadgeClass(t.Action)">
-                                            @UiFormatters.ActionLabel(t.Action)
-                                        </span>
-                                    </td>
-                                </tr>
-                            }
-                            @if (_analysis.Count == 0)
-                            {
-                                <tr><td colspan="12" class="text-center text-muted py-3">Žádné tokeny v analýze</td></tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                        }
+                        @if (_analysis.Count == 0)
+                        {
+                            <tr><td colspan="11" class="text-center text-muted py-3">Žádné tokeny v analýze</td></tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         </div>
 
-        <!-- Stage 7: Execution + Dropped -->
-        <div class="row g-2 mb-3">
+        <!-- ROW 3: Execution + Dropped side-by-side -->
+        <div class="row g-3">
             <div class="col-md-6">
-                <div class="card h-100">
+                <div class="card pipe-card h-stage-sm">
                     <div class="card-header bg-cyan-lt py-2">
-                        <strong>💰 Stage 7: Execution</strong>
+                        <span class="fs-3 me-2">💰</span>
+                        <strong>Stage 7: Execution</strong>
+                        <HelpIcon Text="Provádění nákupu přes GMGN/Photon/Trojan API. 0.05 SOL ($7.50) na trade, set take-profit ladder (5×: 50%, 10×: 25%, 50×: zbytek), stop-loss −50%. Po nákupu token přechází do Active Positions (paralelní pipeline, neblokuje detection)." />
+                        <span class="badge bg-cyan ms-auto">@_stats.BoughtToday dnes</span>
                     </div>
-                    <div class="card-body p-2">
-                        @foreach (var t in _executing.Take(4))
-                        {
-                            <div class="d-flex align-items-center small mb-1">
-                                <span class="badge bg-cyan me-2">⚡</span>
-                                <span class="me-auto">Buying $@t.Ticker (0.05 SOL)</span>
-                                <span class="text-muted">via Photon</span>
+                    <div class="card-body p-0 pipe-scroll">
+                        <div class="exec-grid">
+                            <div class="exec-head">
+                                <span>Stav</span>
+                                <span>Ticker</span>
+                                <span>Detail</span>
                             </div>
-                        }
-                        @foreach (var t in _bought.Take(4))
-                        {
-                            <div class="d-flex align-items-center small mb-1 text-cyan">
-                                ✅ $@t.Ticker bought
-                            </div>
-                        }
-                        @if (_executing.Count == 0 && _bought.Count == 0)
-                        {
-                            <div class="text-muted small">Žádná aktivní execution</div>
-                        }
+                            @foreach (var t in _executing.Take(4))
+                            {
+                                <div class="exec-row">
+                                    <span class="exec-state exec-running">⚡ Buying</span>
+                                    <span class="exec-ticker">$@t.Ticker</span>
+                                    <span class="exec-detail">0.05 SOL · Photon</span>
+                                </div>
+                            }
+                            @foreach (var t in _bought.Take(10))
+                            {
+                                <div class="exec-row">
+                                    <span class="exec-state exec-done">✅ Bought</span>
+                                    <span class="exec-ticker">$@t.Ticker</span>
+                                    <span class="exec-detail">@t.AgeDisplay ago</span>
+                                </div>
+                            }
+                            @if (_executing.Count == 0 && _bought.Count == 0)
+                            {
+                                <div class="text-muted small text-center py-3">Žádná aktivní execution</div>
+                            }
+                        </div>
                     </div>
                 </div>
             </div>
             <div class="col-md-6">
-                <div class="card h-100">
+                <div class="card pipe-card h-stage-sm">
                     <div class="card-header bg-red-lt py-2">
-                        <strong>🗑️ Dropped (poslední)</strong>
-                        <span class="badge bg-red ms-2">@_stats.RejectedTotal dnes</span>
+                        <span class="fs-3 me-2">🗑️</span>
+                        <strong>Dropped (poslední)</strong>
+                        <HelpIcon Text="Vyřazené tokeny — buď selhaly v Quick Filteru (Stage 1) nebo dosáhly nízkého skóre v Analýze. Důvod vyřazení vidíš za tickerem. Po 5 minutách se z UI odstraňují (zůstávají v DB pro analýzu rejection patterns)." />
+                        <span class="badge bg-red ms-auto">@_stats.RejectedTotal</span>
                     </div>
-                    <div class="card-body p-2 small">
-                        @foreach (var t in _droppedRecent.Take(6))
-                        {
-                            <div class="d-flex align-items-center mb-1">
-                                <span class="me-2">$@t.Ticker</span>
-                                <span class="text-muted ms-auto">@UiFormatters.ReasonLabel(t.RejectReason)</span>
+                    <div class="card-body p-0 pipe-scroll">
+                        <div class="dropped-grid">
+                            <div class="dropped-head">
+                                <span>Ticker</span>
+                                <span>Důvod vyřazení</span>
                             </div>
-                        }
+                            @foreach (var t in _droppedRecent.Take(20))
+                            {
+                                <div class="dropped-row">
+                                    <span class="dropped-ticker">❌ $@t.Ticker</span>
+                                    <span class="dropped-reason">@UiFormatters.ReasonLabel(t.RejectReason)</span>
+                                </div>
+                            }
+                            @if (_droppedRecent.Count == 0)
+                            {
+                                <div class="text-muted small text-center py-3">Žádné</div>
+                            }
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- RIGHT: Active positions -->
-    <div class="col-lg-4">
-        <h3 class="mb-2"><i class="ti ti-briefcase text-cyan me-2"></i>Active Positions</h3>
-        <div class="card">
+    <!-- ===== RIGHT (col-lg-4): Active Positions ===== -->
+    <div class="col-lg-4 d-flex flex-column gap-3">
+        <h3 class="m-0">
+            <i class="ti ti-briefcase text-cyan me-2"></i>Active Positions
+            <HelpIcon Text="Nakoupené pozice — paralelní pipeline po Execution. Každá pozice má TP1/TP2/TP3 ladder a stop-loss. Smart Money Exit Watch sleduje, jestli původní smart money wallety neprodávají; když 2+ z nich prodá > 50%, vyhlašuje URGENT_EXIT. Klik na pozici → detail." />
+        </h3>
+        <div class="card pipe-card h-positions">
             <div class="card-header py-2">
-                <strong>@_positions.Count</strong> aktivních pozic
-                <a href="/positions" class="ms-auto text-decoration-none small">Zobrazit vše →</a>
+                <strong>@_positions.Count</strong> aktivních
+                <a href="/positions" class="ms-auto text-decoration-none small">vše →</a>
             </div>
-            <div class="list-group list-group-flush">
-                @foreach (var p in _positions.Take(10))
+            <div class="list-group list-group-flush pipe-scroll">
+                @foreach (var p in _positions.Take(20))
                 {
                     var profit = p.TotalProfit;
                     var profitClass = profit > 0 ? "text-green" : profit < 0 ? "text-red" : "text-muted";
-                    <div class="list-group-item list-group-item-action" style="cursor:pointer" @onclick="() => NavigatePosition(p.Id)">
+                    <div class="list-group-item list-group-item-action position-row" @onclick="() => NavigatePosition(p.Id)">
                         <div class="d-flex align-items-center mb-1">
                             <strong>$@p.Ticker</strong>
                             <span class="badge ms-2 @(p.Multiplier >= 5 ? "bg-green" : p.Multiplier >= 2 ? "bg-green-lt" : p.Multiplier < 1 ? "bg-red-lt" : "bg-secondary")">
@@ -283,31 +325,29 @@
                             </span>
                         </div>
                         <div class="d-flex small text-muted">
-                            <span>Entry: @UiFormatters.FormatPrice(p.EntryPriceUsd)</span>
-                            <span class="ms-2">Now: @UiFormatters.FormatPrice(p.CurrentPriceUsd)</span>
+                            <span>@UiFormatters.FormatPrice(p.EntryPriceUsd) → @UiFormatters.FormatPrice(p.CurrentPriceUsd)</span>
                             <span class="ms-auto">@p.HoldDurationDisplay</span>
                         </div>
-                        @if (p.TakeProfit1Hit || p.TakeProfit2Hit || p.TakeProfit3Hit || p.StopLossHit)
+                        @if (p.TakeProfit1Hit || p.TakeProfit2Hit || p.TakeProfit3Hit || p.StopLossHit || p.SmartMoneyExitedCount > 0)
                         {
-                            <div class="mt-1">
-                                @if (p.TakeProfit1Hit) { <span class="badge bg-green-lt me-1">TP1 ✓</span> }
-                                @if (p.TakeProfit2Hit) { <span class="badge bg-green me-1">TP2 ✓</span> }
-                                @if (p.TakeProfit3Hit) { <span class="badge bg-green-lt me-1">TP3 ✓</span> }
+                            <div class="mt-1 d-flex flex-wrap gap-1 align-items-center">
+                                @if (p.TakeProfit1Hit) { <span class="badge bg-green-lt">TP1 ✓</span> }
+                                @if (p.TakeProfit2Hit) { <span class="badge bg-green">TP2 ✓</span> }
+                                @if (p.TakeProfit3Hit) { <span class="badge bg-green-lt">TP3 ✓</span> }
                                 @if (p.StopLossHit) { <span class="badge bg-red">SL ✗</span> }
-                            </div>
-                        }
-                        @if (p.SmartMoneyExitedCount > 0)
-                        {
-                            <div class="mt-1 small @(p.SmartMoneyExitedCount >= 2 ? "text-red" : "text-yellow")">
-                                <i class="ti ti-alert-triangle me-1"></i>
-                                @p.SmartMoneyExitedCount/@p.SmartMoneyOriginalCount smart money exited
+                                @if (p.SmartMoneyExitedCount > 0)
+                                {
+                                    <span class="small @(p.SmartMoneyExitedCount >= 2 ? "text-red" : "text-yellow") ms-auto">
+                                        ⚠️ @p.SmartMoneyExitedCount/@p.SmartMoneyOriginalCount SM exit
+                                    </span>
+                                }
                             </div>
                         }
                     </div>
                 }
                 @if (_positions.Count == 0)
                 {
-                    <div class="list-group-item text-muted text-center py-4">Žádné aktivní pozice</div>
+                    <div class="text-muted text-center py-4">Žádné aktivní pozice</div>
                 }
             </div>
         </div>
@@ -317,6 +357,7 @@
 @code {
     private PipelineStatsDto _stats = new();
     private List<TokenDto> _firehose = new();
+    private List<TokenDto> _recentFirehose = new();
     private List<TokenDto> _quickFilter = new();
     private List<TokenDto> _analysis = new();
     private List<TokenDto> _executing = new();
@@ -341,14 +382,20 @@
     {
         _stats = PipelineService.GetStats();
         _firehose = PipelineService.GetTokensInStage(PipelineStage.Firehose).ToList();
+        // "Recent firehose" = vše co bylo vytvořeno v posledních 30s, bez ohledu na current stage
+        var cutoff = DateTimeOffset.UtcNow.AddSeconds(-30);
+        _recentFirehose = PipelineService.GetAllPipelineTokens()
+            .Where(t => t.CreatedAtUtc >= cutoff)
+            .OrderByDescending(t => t.CreatedAtUtc)
+            .ToList();
         _quickFilter = PipelineService.GetTokensInStage(PipelineStage.QuickFilter).ToList();
         _analysis = PipelineService.GetTokensInStage(PipelineStage.Analysis)
             .OrderByDescending(t => t.CurrentScore ?? 0)
             .ToList();
         _executing = PipelineService.GetTokensInStage(PipelineStage.Execution).ToList();
-        _bought = PipelineService.GetTokensInStage(PipelineStage.ActivePosition).Take(4).ToList();
-        _droppedRecent = PipelineService.GetTokensInStage(PipelineStage.Dropped).Take(8).ToList();
-        _analysisRecent = _analysis.Take(4).ToList();
+        _bought = PipelineService.GetTokensInStage(PipelineStage.ActivePosition).Take(8).ToList();
+        _droppedRecent = PipelineService.GetTokensInStage(PipelineStage.Dropped).Take(15).ToList();
+        _analysisRecent = _analysis.Take(6).ToList();
         _positions = PipelineService.GetActivePositions().ToList();
     }
 

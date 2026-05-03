@@ -17,14 +17,25 @@ public sealed class TokenEntity
     public RejectReason RejectReason { get; set; } = RejectReason.None;
     public Narrative Narrative { get; set; } = Narrative.Unknown;
 
-    public int? CurrentScore { get; set; }
+    /// <summary>Final weighted score 0-15 (subtotal × narrative multiplier).</summary>
+    public double? CurrentScore { get; set; }
     public ScoreTrend Trend { get; set; } = ScoreTrend.Unknown;
 
-    public int SafetyScore { get; set; }
+    /// <summary>V2 Dev wallet — 0-10, váha 25%.</summary>
     public int DevWalletScore { get; set; }
+
+    /// <summary>V3 Holders — 0-10, váha 25%.</summary>
     public int HolderScore { get; set; }
+
+    /// <summary>V4 Velocity — 0-10, váha 20%.</summary>
     public int VelocityScore { get; set; }
+
+    /// <summary>V5 Smart money — 0-10, váha 20%.</summary>
     public int SmartMoneyScore { get; set; }
+
+    /// <summary>V6 Social — 0-10, váha 10%.</summary>
     public int SocialScore { get; set; }
+
+    /// <summary>Narrative multiplier 0.7-1.5.</summary>
     public double NarrativeMultiplier { get; set; } = 1.0;
 }

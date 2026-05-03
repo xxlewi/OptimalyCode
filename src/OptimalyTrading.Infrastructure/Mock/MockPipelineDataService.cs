@@ -173,7 +173,7 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
                 break;
             case PipelineStage.Analysis:
                 EvolveAnalysis(state);
-                if (ageSec >= 180 || (state.Token.CurrentScore ?? 0) >= 100) MoveToDecision(state);
+                if (ageSec >= 180 || (state.Token.CurrentScore ?? 0) >= 12) MoveToDecision(state);
                 break;
             case PipelineStage.Decision:
                 ApplyDecision(state);
@@ -202,7 +202,7 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
         }
         else
         {
-            Update(s, t => t with { Stage = PipelineStage.Analysis, SafetyScore = 100 });
+            Update(s, t => t with { Stage = PipelineStage.Analysis });
             AddEvent(s.Token.Id, "pass", "Prošel bezpečnostním filtrem");
             _passedTotal++;
         }
@@ -213,19 +213,22 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
         var token = s.Token;
         var ageSec = (int)(DateTimeOffset.UtcNow - token.CreatedAtUtc).TotalSeconds;
 
-        var newDev = ScaleScore(token.DevWalletScore, 25, ageSec, 30, s.SeedQuality);
-        var newHolder = ScaleScore(token.HolderScore, 25, ageSec, 45, s.SeedQuality);
-        var newVel = ScaleScore(token.VelocityScore, 20, ageSec, 60, s.SeedQuality);
-        var newSmart = ScaleScore(token.SmartMoneyScore, 20, ageSec, 90, s.SeedQuality);
-        var newSocial = ScaleScore(token.SocialScore, 10, ageSec, 150, s.SeedQuality);
+        // Each layer 0-10 (peaks at certain age, scaled by token quality seed)
+        var newDev = ScaleScore10(token.DevWalletScore, ageSec, 30, s.SeedQuality);
+        var newHolder = ScaleScore10(token.HolderScore, ageSec, 45, s.SeedQuality);
+        var newVel = ScaleScore10(token.VelocityScore, ageSec, 60, s.SeedQuality);
+        var newSmart = ScaleScore10(token.SmartMoneyScore, ageSec, 90, s.SeedQuality);
+        var newSocial = ScaleScore10(token.SocialScore, ageSec, 150, s.SeedQuality);
 
         var multiplier = ResolveNarrativeMultiplier(token.Narrative, s.SeedQuality);
-        var subtotal = newDev + newHolder + newVel + newSmart + newSocial;
-        var score = (int)Math.Round(subtotal * multiplier);
+        // Weighted subtotal 0-10
+        var subtotal = 0.25 * newDev + 0.25 * newHolder + 0.20 * newVel + 0.20 * newSmart + 0.10 * newSocial;
+        // Final score 0-15 (subtotal × multiplier)
+        var score = Math.Round(subtotal * multiplier, 2);
 
         var prev = token.CurrentScore ?? 0;
-        var trend = score > prev + 2 ? ScoreTrend.Rising
-            : score < prev - 2 ? ScoreTrend.Falling
+        var trend = score > prev + 0.3 ? ScoreTrend.Rising
+            : score < prev - 0.3 ? ScoreTrend.Falling
             : ScoreTrend.Stable;
 
         Update(s, t => t with
@@ -246,7 +249,6 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
             CapturedAtUtc = DateTimeOffset.UtcNow,
             AgeSeconds = ageSec,
             Score = score,
-            SafetyScore = token.SafetyScore,
             DevWalletScore = newDev,
             HolderScore = newHolder,
             VelocityScore = newVel,
@@ -260,9 +262,9 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
 
         if (ageSec is 30 or 60 or 90 or 120 && _rand.NextDouble() < 0.5)
         {
-            AddEvent(token.Id, "analysis", $"Skóre {score}/150 (T+{ageSec}s)");
+            AddEvent(token.Id, "analysis", $"Skóre {score:0.0}/15 (T+{ageSec}s)");
         }
-        if (newSmart >= 20 && token.SmartMoneyScore < 20)
+        if (newSmart >= 9 && token.SmartMoneyScore < 9)
         {
             AddEvent(token.Id, "smart", "🔥 Cluster signal: 3+ smart money kupují");
         }
@@ -271,18 +273,18 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
     private void MoveToDecision(MockTokenState s)
     {
         var score = s.Token.CurrentScore ?? 0;
-        var stage = score >= 75 ? PipelineStage.Decision : PipelineStage.Dropped;
+        var stage = score >= 7.5 ? PipelineStage.Decision : PipelineStage.Dropped;
         var action = DecideAction(score);
         Update(s, t => t with { Stage = stage, Action = action });
 
         if (stage == PipelineStage.Dropped)
         {
-            AddEvent(s.Token.Id, "reject", $"Vyřazen: skóre {score} pod prahem");
+            AddEvent(s.Token.Id, "reject", $"Vyřazen: skóre {score:0.0}/15 pod prahem");
             _rejectedTotal++;
         }
         else
         {
-            AddEvent(s.Token.Id, "decide", $"Rozhodnutí: {ActionLabel(action)} (skóre {score})");
+            AddEvent(s.Token.Id, "decide", $"Rozhodnutí: {ActionLabel(action)} (skóre {score:0.0}/15)");
         }
     }
 
@@ -407,12 +409,13 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
         _tokens[s.Token.Id] = s with { Token = newToken };
     }
 
-    private static int ScaleScore(int current, int max, int ageSec, int peakAge, double quality)
+    /// <summary>Vrátí 0-10 podle věku tokenu a kvality seedu.</summary>
+    private static int ScaleScore10(int current, int ageSec, int peakAge, double quality)
     {
         if (ageSec < peakAge / 4) return 0;
         var progress = Math.Min(1.0, (double)ageSec / peakAge);
-        var target = (int)Math.Round(max * progress * quality);
-        return Math.Max(current, Math.Min(max, target));
+        var target = (int)Math.Round(10 * progress * quality);
+        return Math.Max(current, Math.Min(10, target));
     }
 
     private static double ResolveNarrativeMultiplier(Narrative n, double quality) =>
@@ -427,12 +430,13 @@ public sealed class MockPipelineDataService : BackgroundService, IPipelineDataSe
             _ => quality > 0.6 ? 1.0 : 0.85
         };
 
-    private static DecisionAction DecideAction(int score) =>
+    /// <summary>Rozhoduje akci podle finálního score 0-15.</summary>
+    private static DecisionAction DecideAction(double score) =>
         score switch
         {
-            >= 100 => DecisionAction.StrongBuy,
-            >= 75 => DecisionAction.Buy,
-            >= 60 => DecisionAction.Watch,
+            >= 10 => DecisionAction.StrongBuy,
+            >= 7.5 => DecisionAction.Buy,
+            >= 5 => DecisionAction.Watch,
             _ => DecisionAction.Skip
         };
 

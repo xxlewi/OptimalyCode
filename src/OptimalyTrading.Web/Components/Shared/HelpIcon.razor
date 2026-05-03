@@ -1,0 +1,12 @@
+@* Stable help icon with hover tooltip — survives Blazor re-renders *@
+<span class="help-wrapper">
+    <i class="ti ti-help-circle help-icon"></i>
+    <span class="help-tooltip">@Text</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    // Static content — netřeba re-renderovat při parent updatu (DOM stable, hover state přežije)
+    protected override bool ShouldRender() => false;
+}

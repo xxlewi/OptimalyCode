@@ -7,8 +7,8 @@ public sealed class ScoreSnapshotEntity
     public DateTimeOffset CapturedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 
     public int AgeSeconds { get; set; }
-    public int Score { get; set; }
-    public int SafetyScore { get; set; }
+    /// <summary>Final weighted score 0-15.</summary>
+    public double Score { get; set; }
     public int DevWalletScore { get; set; }
     public int HolderScore { get; set; }
     public int VelocityScore { get; set; }

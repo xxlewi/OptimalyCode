@@ -4,8 +4,8 @@ public sealed record ScoreSnapshotDto
 {
     public required DateTimeOffset CapturedAtUtc { get; init; }
     public required int AgeSeconds { get; init; }
-    public required int Score { get; init; }
-    public int SafetyScore { get; init; }
+    /// <summary>Final weighted score 0-15.</summary>
+    public required double Score { get; init; }
     public int DevWalletScore { get; init; }
     public int HolderScore { get; init; }
     public int VelocityScore { get; init; }

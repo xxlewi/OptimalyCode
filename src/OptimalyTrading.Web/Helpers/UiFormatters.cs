@@ -50,15 +50,43 @@ public static class UiFormatters
             _ => "text-muted"
         };
 
-    public static string ScoreColor(int? score) =>
+    /// <summary>Color pro finální score 0-15.</summary>
+    public static string ScoreColor(double? score) =>
         score switch
         {
             null => "text-muted",
-            >= 100 => "text-green fw-bold",
-            >= 75 => "text-green",
-            >= 60 => "text-yellow",
+            >= 10 => "text-green fw-bold",
+            >= 7.5 => "text-green",
+            >= 5 => "text-yellow",
             _ => "text-red"
         };
+
+    /// <summary>CSS class pro final score badge.</summary>
+    public static string FinalScoreClass(double? score) =>
+        score switch
+        {
+            null => "final-score final-score-empty",
+            >= 10 => "final-score final-score-strong",
+            >= 7.5 => "final-score final-score-buy",
+            >= 5 => "final-score final-score-watch",
+            _ => "final-score final-score-skip"
+        };
+
+    /// <summary>Color pro vrstvu 0-10 (V2-V6) — gradient zelená→červená.</summary>
+    public static string LayerScoreColor(int score) =>
+        score switch
+        {
+            >= 9 => "score-cell score-9-10",
+            >= 7 => "score-cell score-7-8",
+            >= 5 => "score-cell score-5-6",
+            >= 3 => "score-cell score-3-4",
+            > 0 => "score-cell score-1-2",
+            _ => "score-cell score-empty"
+        };
+
+    /// <summary>Format finálního score 0-15 jako "12.4".</summary>
+    public static string FormatFinalScore(double? score) =>
+        score is null ? "—" : score.Value.ToString("0.0");
 
     public static string NarrativeLabel(Narrative n) =>
         n switch

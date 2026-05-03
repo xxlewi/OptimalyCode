@@ -18,18 +18,29 @@ public sealed record TokenDto
     public RejectReason RejectReason { get; init; }
     public Narrative Narrative { get; init; }
 
-    public int? CurrentScore { get; init; }
+    /// <summary>Final weighted score 0-15.</summary>
+    public double? CurrentScore { get; init; }
     public ScoreTrend Trend { get; init; }
 
-    public int SafetyScore { get; init; }
+    /// <summary>0-10, váha 25%.</summary>
     public int DevWalletScore { get; init; }
+    /// <summary>0-10, váha 25%.</summary>
     public int HolderScore { get; init; }
+    /// <summary>0-10, váha 20%.</summary>
     public int VelocityScore { get; init; }
+    /// <summary>0-10, váha 20%.</summary>
     public int SmartMoneyScore { get; init; }
+    /// <summary>0-10, váha 10%.</summary>
     public int SocialScore { get; init; }
     public double NarrativeMultiplier { get; init; } = 1.0;
 
-    public int Subtotal => DevWalletScore + HolderScore + VelocityScore + SmartMoneyScore + SocialScore;
+    /// <summary>Vážený součet vrstev 0-10 (bez narrative multiplier).</summary>
+    public double Subtotal =>
+        0.25 * DevWalletScore +
+        0.25 * HolderScore +
+        0.20 * VelocityScore +
+        0.20 * SmartMoneyScore +
+        0.10 * SocialScore;
 
     public string ShortAddress => Address.Length > 14
         ? $"{Address[..6]}...{Address[^4..]}"
