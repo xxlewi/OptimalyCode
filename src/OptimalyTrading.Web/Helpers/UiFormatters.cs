@@ -123,4 +123,53 @@ public static class UiFormatters
         price < 0.0001m ? $"${price:0.00000000}" : $"${price:0.000000}";
 
     public static string FormatMultiplier(decimal mult) => $"{mult:0.##}×";
+
+    /// <summary>CSS class pro multiplier badge (stejný gradient jako final score).</summary>
+    public static string MultiplierClass(decimal multi) =>
+        (double)multi switch
+        {
+            >= 5 => "final-score final-score-strong",
+            >= 2 => "final-score final-score-buy",
+            >= 1 => "final-score final-score-watch",
+            _ => "final-score final-score-skip"
+        };
+
+    /// <summary>CSS class pro P&L cell — barevné dle profitability.</summary>
+    public static string PnLClass(decimal pnl) =>
+        pnl switch
+        {
+            >= 50m => "score-cell score-9-10",
+            >= 10m => "score-cell score-7-8",
+            >= 1m => "score-cell score-5-6",
+            > -5m => "score-cell score-empty",
+            > -20m => "score-cell score-3-4",
+            _ => "score-cell score-1-2"
+        };
+
+    /// <summary>Smart money exit severity: ✅ / ⚠️ / 🚨.</summary>
+    public static string SmartMoneyExitIcon(int exited, int original)
+    {
+        if (original == 0) return "—";
+        var ratio = (double)exited / original;
+        return ratio switch
+        {
+            >= 0.66 => "🚨",
+            >= 0.33 => "⚠️",
+            > 0 => "ℹ️",
+            _ => "✅"
+        };
+    }
+
+    public static string SmartMoneyExitClass(int exited, int original)
+    {
+        if (original == 0) return "text-muted";
+        var ratio = (double)exited / original;
+        return ratio switch
+        {
+            >= 0.66 => "text-red fw-bold",
+            >= 0.33 => "text-yellow",
+            > 0 => "text-azure",
+            _ => "text-green"
+        };
+    }
 }

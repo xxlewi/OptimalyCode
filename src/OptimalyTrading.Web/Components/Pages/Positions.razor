@@ -7,98 +7,251 @@
 
 <PageTitle>Pozice — OptimalyTrading</PageTitle>
 
-<div class="page-header mt-3">
-    <h2 class="page-title"><i class="ti ti-briefcase me-2"></i>Pozice</h2>
-</div>
-
-<div class="row row-cards mt-3">
-    <div class="col-12">
-        <div class="card">
-            <ul class="nav nav-tabs" data-bs-toggle="tabs">
-                <li class="nav-item">
-                    <a class="nav-link @(_showActive ? "active" : "")" @onclick="() => _showActive = true" style="cursor:pointer">
-                        Aktivní <span class="badge bg-cyan-lt ms-2">@_active.Count</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link @(!_showActive ? "active" : "")" @onclick="() => _showActive = false" style="cursor:pointer">
-                        Uzavřené <span class="badge bg-secondary ms-2">@_closed.Count</span>
-                    </a>
-                </li>
-            </ul>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-vcenter table-hover mb-0">
-                        <thead>
-                            <tr class="text-muted">
-                                <th>Token</th>
-                                <th class="text-end">Entry</th>
-                                <th class="text-end">Current</th>
-                                <th class="text-end">Multi</th>
-                                <th class="text-end">P&amp;L</th>
-                                <th>TP/SL Ladder</th>
-                                <th>Smart Money Exit</th>
-                                <th class="text-end">Held</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @{
-                                var rows = _showActive ? _active : _closed;
-                            }
-                            @foreach (var p in rows)
-                            {
-                                var profitClass = p.TotalProfit > 0 ? "text-green" : p.TotalProfit < 0 ? "text-red" : "text-muted";
-                                var posUrl = $"/position/{p.Id}";
-                                <tr style="cursor:pointer" @onclick="() => Nav.NavigateTo(posUrl)">
-                                    <td><strong>$@p.Ticker</strong></td>
-                                    <td class="text-end">@UiFormatters.FormatPrice(p.EntryPriceUsd)</td>
-                                    <td class="text-end">@UiFormatters.FormatPrice(p.CurrentPriceUsd)</td>
-                                    <td class="text-end fw-bold @(p.Multiplier >= 2 ? "text-green" : p.Multiplier < 1 ? "text-red" : "")">
-                                        @UiFormatters.FormatMultiplier(p.Multiplier)
-                                    </td>
-                                    <td class="text-end fw-bold @profitClass">
-                                        @(p.TotalProfit >= 0 ? "+" : "")$@p.TotalProfit.ToString("0.00")
-                                        <div class="text-muted small">@(p.ProfitPercent >= 0 ? "+" : "")@p.ProfitPercent.ToString("0")%</div>
-                                    </td>
-                                    <td>
-                                        @if (p.TakeProfit1Hit) { <span class="badge bg-green-lt me-1">TP1 ✓</span> } else { <span class="badge bg-secondary me-1">TP1</span> }
-                                        @if (p.TakeProfit2Hit) { <span class="badge bg-green me-1">TP2 ✓</span> } else { <span class="badge bg-secondary me-1">TP2</span> }
-                                        @if (p.TakeProfit3Hit) { <span class="badge bg-green-lt me-1">TP3 ✓</span> } else { <span class="badge bg-secondary me-1">TP3</span> }
-                                        @if (p.StopLossHit) { <span class="badge bg-red">SL ✗</span> } else { <span class="badge bg-secondary">SL</span> }
-                                    </td>
-                                    <td>
-                                        @if (p.SmartMoneyOriginalCount == 0)
-                                        {
-                                            <span class="text-muted small">—</span>
-                                        }
-                                        else
-                                        {
-                                            var ratio = (double)p.SmartMoneyExitedCount / p.SmartMoneyOriginalCount;
-                                            var icon = ratio >= 0.66 ? "🚨" : ratio >= 0.33 ? "⚠️" : "✅";
-                                            <span class="@(ratio >= 0.5 ? "text-red" : ratio > 0 ? "text-yellow" : "text-green")">
-                                                @icon @p.SmartMoneyExitedCount / @p.SmartMoneyOriginalCount
-                                            </span>
-                                        }
-                                    </td>
-                                    <td class="text-end text-muted">@p.HoldDurationDisplay</td>
-                                </tr>
-                            }
-                            @if (rows.Count == 0)
-                            {
-                                <tr><td colspan="8" class="text-center text-muted py-4">Žádné pozice</td></tr>
-                            }
-                        </tbody>
-                    </table>
+<!-- ===== STATS BAR (stejný jako Pipeline) ===== -->
+<div class="card stats-bar mt-3 mb-3">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">Aktivní</div>
+                <div class="h3 mb-0 text-azure">@_active.Count</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">P&amp;L dnes</div>
+                <div class="h3 mb-0 @(_todayPnL >= 0 ? "text-green" : "text-red")">
+                    @(_todayPnL >= 0 ? "+" : "")$@_todayPnL.ToString("0.00")
+                </div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Realizovaný</div>
+                <div class="h3 mb-0 @(_realizedTotal >= 0 ? "text-green" : "text-red")">
+                    @(_realizedTotal >= 0 ? "+" : "")$@_realizedTotal.ToString("0.00")
+                </div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Win rate</div>
+                <div class="h3 mb-0">@_winRate.ToString("0")%</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Avg multi</div>
+                <div class="h3 mb-0 text-cyan">@_avgMulti.ToString("0.00")×</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Best</div>
+                <div class="h3 mb-0 text-green">
+                    @if (_bestPos is not null)
+                    {
+                        <span>@_bestPos.Multiplier.ToString("0.0")× <small class="text-muted">$@_bestPos.Ticker</small></span>
+                    }
+                    else { <span>—</span> }
                 </div>
             </div>
         </div>
     </div>
 </div>
 
+<div class="row g-3">
+    <!-- ===== LEFT (col-lg-8): Active positions ===== -->
+    <div class="col-lg-8 d-flex flex-column gap-3">
+        <h3 class="m-0">
+            <i class="ti ti-briefcase text-cyan me-2"></i>Aktivní pozice
+            <HelpIcon Text="Otevřené pozice po nákupu z Pipeline. Každá má TP1/TP2/TP3 ladder a stop-loss. P&L (zisk/ztráta) se přepočítává každé 2s podle aktuální ceny. Klik na řádek → detail pozice." />
+        </h3>
+
+        <div class="card pipe-card h-positions-active">
+            <div class="card-header py-2 px-2">
+                <strong class="me-auto"><i class="ti ti-currency-dollar"></i> Aktivní (@_active.Count)</strong>
+                <span class="badge bg-azure">@_active.Count / @(_active.Count + _closed.Count)</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <table class="table table-vcenter table-hover mb-0 small analysis-table">
+                    <thead>
+                        <tr>
+                            <th>Token</th>
+                            <th class="text-end">Entry</th>
+                            <th class="text-end">Now</th>
+                            <th class="text-center">Multi</th>
+                            <th class="text-end">P&amp;L</th>
+                            <th class="text-end">Realized</th>
+                            <th>Ladder</th>
+                            <th class="text-center">SM</th>
+                            <th class="text-end">Held</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in _active)
+                        {
+                            var posUrl = $"/position/{p.Id}";
+                            <tr style="cursor:pointer" @onclick="() => Nav.NavigateTo(posUrl)">
+                                <td><strong>$@p.Ticker</strong></td>
+                                <td class="text-end font-monospace">@UiFormatters.FormatPrice(p.EntryPriceUsd)</td>
+                                <td class="text-end font-monospace">@UiFormatters.FormatPrice(p.CurrentPriceUsd)</td>
+                                <td class="text-center">
+                                    <span class="@UiFormatters.MultiplierClass(p.Multiplier)">
+                                        @UiFormatters.FormatMultiplier(p.Multiplier)
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <span class="@UiFormatters.PnLClass(p.TotalProfit)">
+                                        @(p.TotalProfit >= 0 ? "+" : "")$@p.TotalProfit.ToString("0.00")
+                                    </span>
+                                </td>
+                                <td class="text-end small @(p.RealizedProfitUsd > 0 ? "text-green" : "text-muted")">
+                                    @(p.RealizedProfitUsd > 0 ? $"+${p.RealizedProfitUsd:0.00}" : "—")
+                                </td>
+                                <td>
+                                    <div class="ladder-mini">
+                                        <span class="ladder-step @(p.TakeProfit1Hit ? "hit-tp1" : "")" title="TP1 (5×, sell 50%)">1</span>
+                                        <span class="ladder-step @(p.TakeProfit2Hit ? "hit-tp2" : "")" title="TP2 (10×, sell 25%)">2</span>
+                                        <span class="ladder-step @(p.TakeProfit3Hit ? "hit-tp3" : "")" title="TP3 (50×, sell zbytek)">3</span>
+                                        <span class="ladder-step @(p.StopLossHit ? "hit-sl" : "")" title="Stop Loss (-50%)">S</span>
+                                    </div>
+                                </td>
+                                <td class="text-center @UiFormatters.SmartMoneyExitClass(p.SmartMoneyExitedCount, p.SmartMoneyOriginalCount)">
+                                    @UiFormatters.SmartMoneyExitIcon(p.SmartMoneyExitedCount, p.SmartMoneyOriginalCount)
+                                    @if (p.SmartMoneyOriginalCount > 0)
+                                    {
+                                        <small class="ms-1">@p.SmartMoneyExitedCount/@p.SmartMoneyOriginalCount</small>
+                                    }
+                                </td>
+                                <td class="text-end text-muted">@p.HoldDurationDisplay</td>
+                            </tr>
+                        }
+                        @if (_active.Count == 0)
+                        {
+                            <tr><td colspan="9" class="text-center text-muted py-4">Žádné aktivní pozice</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== RIGHT (col-lg-4): SM Exit alerts ===== -->
+    <div class="col-lg-4 d-flex flex-column gap-3">
+        <h3 class="m-0">
+            <i class="ti ti-alert-triangle text-yellow me-2"></i>SM Exit Watch
+            <HelpIcon Text="Smart Money Exit Watch — sleduje smart wallety co původně koupily token. Když začnou prodávat = signál k exit. 🚨 = 66%+ prodalo (URGENT), ⚠️ = 33%+ (sleduj), ✅ = drží." />
+        </h3>
+
+        <div class="card pipe-card h-positions-active">
+            <div class="card-header py-2 px-2">
+                <strong>Alerty</strong>
+                <span class="badge bg-yellow ms-auto">@_alertsCount</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="sm-exit-list">
+                    @foreach (var p in _smAlerts)
+                    {
+                        var ratio = (double)p.SmartMoneyExitedCount / Math.Max(1, p.SmartMoneyOriginalCount);
+                        var severity = ratio >= 0.66 ? "urgent" : ratio >= 0.33 ? "warning" : "info";
+                        var posUrl = $"/position/{p.Id}";
+                        <div class="sm-exit-item sm-exit-@severity" @onclick="() => Nav.NavigateTo(posUrl)">
+                            <div class="d-flex align-items-center mb-1">
+                                <span class="me-2 fs-3">@UiFormatters.SmartMoneyExitIcon(p.SmartMoneyExitedCount, p.SmartMoneyOriginalCount)</span>
+                                <strong class="me-auto">$@p.Ticker</strong>
+                                <span class="badge @UiFormatters.MultiplierClass(p.Multiplier)">
+                                    @UiFormatters.FormatMultiplier(p.Multiplier)
+                                </span>
+                            </div>
+                            <div class="small">
+                                <span class="@UiFormatters.SmartMoneyExitClass(p.SmartMoneyExitedCount, p.SmartMoneyOriginalCount)">
+                                    @p.SmartMoneyExitedCount/@p.SmartMoneyOriginalCount smart money prodalo
+                                </span>
+                            </div>
+                            <div class="small text-muted">
+                                P&amp;L: <span class="@(p.TotalProfit >= 0 ? "text-green" : "text-red")">
+                                    @(p.TotalProfit >= 0 ? "+" : "")$@p.TotalProfit.ToString("0.00")
+                                </span>
+                                · drží @p.HoldDurationDisplay
+                            </div>
+                        </div>
+                    }
+                    @if (_smAlerts.Count == 0)
+                    {
+                        <div class="text-center text-muted py-4 small">
+                            <i class="ti ti-shield-check fs-1 d-block mb-2 text-green"></i>
+                            Žádné alerty<br />
+                            Smart money drží své pozice
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== BOTTOM: Closed today ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mt-2">
+            <i class="ti ti-history text-muted me-2"></i>Uzavřené (@_closed.Count)
+            <HelpIcon Text="Pozice uzavřené během dneška — buď úspěšným exitem (TP3, TP1+manual close) nebo stop-lossem (-50%). P&L pro každou je finální realized zisk/ztráta." />
+        </h3>
+
+        <div class="card pipe-card h-positions-closed">
+            <div class="card-body p-0 pipe-scroll">
+                <table class="table table-vcenter table-hover mb-0 small analysis-table">
+                    <thead>
+                        <tr>
+                            <th>Token</th>
+                            <th>Outcome</th>
+                            <th class="text-end">Entry</th>
+                            <th class="text-end">Exit</th>
+                            <th class="text-center">Multi</th>
+                            <th class="text-end">P&amp;L</th>
+                            <th class="text-end">Held</th>
+                            <th class="text-end">Zavřeno</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in _closed)
+                        {
+                            var outcome = p.StopLossHit ? "🛑 Stop loss"
+                                : p.TakeProfit3Hit ? "🚀 Full exit (TP3)"
+                                : p.TakeProfit2Hit ? "✅ TP2"
+                                : p.TakeProfit1Hit ? "✅ TP1"
+                                : "📋 Closed";
+                            var posUrl = $"/position/{p.Id}";
+                            <tr style="cursor:pointer" @onclick="() => Nav.NavigateTo(posUrl)">
+                                <td><strong>$@p.Ticker</strong></td>
+                                <td>@outcome</td>
+                                <td class="text-end font-monospace">@UiFormatters.FormatPrice(p.EntryPriceUsd)</td>
+                                <td class="text-end font-monospace">@UiFormatters.FormatPrice(p.CurrentPriceUsd)</td>
+                                <td class="text-center">
+                                    <span class="@UiFormatters.MultiplierClass(p.Multiplier)">
+                                        @UiFormatters.FormatMultiplier(p.Multiplier)
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <span class="@UiFormatters.PnLClass(p.TotalProfit)">
+                                        @(p.TotalProfit >= 0 ? "+" : "")$@p.TotalProfit.ToString("0.00")
+                                    </span>
+                                </td>
+                                <td class="text-end text-muted">@p.HoldDurationDisplay</td>
+                                <td class="text-end text-muted small">
+                                    @(p.ClosedAtUtc?.LocalDateTime.ToString("HH:mm") ?? "—")
+                                </td>
+                            </tr>
+                        }
+                        @if (_closed.Count == 0)
+                        {
+                            <tr><td colspan="8" class="text-center text-muted py-4">Žádné uzavřené pozice</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
 @code {
-    private bool _showActive = true;
     private List<PositionDto> _active = new();
     private List<PositionDto> _closed = new();
+    private List<PositionDto> _smAlerts = new();
+    private PositionDto? _bestPos;
+    private decimal _todayPnL;
+    private decimal _realizedTotal;
+    private decimal _avgMulti;
+    private double _winRate;
+    private int _alertsCount;
 
     protected override void OnInitialized()
     {
@@ -116,6 +269,23 @@
     {
         _active = PipelineService.GetActivePositions().ToList();
         _closed = PipelineService.GetClosedPositions().ToList();
+
+        _todayPnL = _active.Sum(p => p.TotalProfit) + _closed.Sum(p => p.TotalProfit);
+        _realizedTotal = _active.Sum(p => p.RealizedProfitUsd) + _closed.Sum(p => p.RealizedProfitUsd);
+        _avgMulti = _active.Count > 0 ? _active.Average(p => p.Multiplier) : 0m;
+
+        var totalDecided = _closed.Count + _active.Count(p => p.TotalProfit != 0);
+        var winners = _closed.Count(p => p.TotalProfit > 0) + _active.Count(p => p.TotalProfit > 0);
+        _winRate = totalDecided > 0 ? (double)winners / totalDecided * 100 : 0;
+
+        _bestPos = _active.OrderByDescending(p => p.Multiplier).FirstOrDefault();
+
+        // SM Exit alerts: any active position where smart money has started exiting
+        _smAlerts = _active
+            .Where(p => p.SmartMoneyOriginalCount > 0 && p.SmartMoneyExitedCount > 0)
+            .OrderByDescending(p => (double)p.SmartMoneyExitedCount / p.SmartMoneyOriginalCount)
+            .ToList();
+        _alertsCount = _smAlerts.Count;
     }
 
     public void Dispose()

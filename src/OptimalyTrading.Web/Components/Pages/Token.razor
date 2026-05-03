@@ -19,46 +19,74 @@
 }
 else
 {
-    <div class="page-header mt-3">
-        <div class="row align-items-center">
-            <div class="col">
-                <a href="/" class="text-muted text-decoration-none small">← Pipeline</a>
-                <h2 class="page-title">
-                    🔍 $@_token.Ticker
-                    <span class="badge ms-2 @UiFormatters.ActionBadgeClass(_token.Action)">
-                        @UiFormatters.ActionLabel(_token.Action)
-                    </span>
-                </h2>
-                <div class="text-muted small">
-                    <code>@_token.ShortAddress</code>
-                    <span class="ms-3">Created: @_token.CreatedAtUtc.LocalDateTime.ToString("HH:mm:ss")</span>
-                    <span class="ms-3">Age: @_token.AgeDisplay</span>
-                    <span class="ms-3">@UiFormatters.NarrativeLabel(_token.Narrative)</span>
+    <!-- ===== STATS BAR ===== -->
+    <div class="card stats-bar mt-3 mb-3">
+        <div class="card-body py-2">
+            <div class="row text-center">
+                <div class="col">
+                    <div class="text-muted small">Ticker</div>
+                    <div class="h3 mb-0">$@_token.Ticker</div>
                 </div>
-            </div>
-            <div class="col-auto">
-                <div class="text-end">
-                    <div class="h1 mb-0 @UiFormatters.ScoreColor(_token.CurrentScore)">
-                        @UiFormatters.FormatFinalScore(_token.CurrentScore)<small class="text-muted fs-5">/15</small>
+                <div class="col">
+                    <div class="text-muted small">Age</div>
+                    <div class="h3 mb-0 text-cyan">@_token.AgeDisplay</div>
+                </div>
+                <div class="col">
+                    <div class="text-muted small">Stage</div>
+                    <div class="h3 mb-0">@_token.Stage</div>
+                </div>
+                <div class="col">
+                    <div class="text-muted small">Action</div>
+                    <div class="h3 mb-0">
+                        <span class="badge @UiFormatters.ActionBadgeClass(_token.Action) fs-5">
+                            @UiFormatters.ActionLabel(_token.Action)
+                        </span>
                     </div>
-                    <div class="text-muted small">
-                        Score @UiFormatters.TrendIcon(_token.Trend)
+                </div>
+                <div class="col">
+                    <div class="text-muted small">Trend</div>
+                    <div class="h3 mb-0 @UiFormatters.TrendCss(_token.Trend)">
+                        @UiFormatters.TrendIcon(_token.Trend)
+                    </div>
+                </div>
+                <div class="col">
+                    <div class="text-muted small">Score</div>
+                    <div class="h3 mb-0">
+                        <span class="@UiFormatters.FinalScoreClass(_token.CurrentScore)">
+                            @UiFormatters.FormatFinalScore(_token.CurrentScore)<small style="opacity:0.6">/15</small>
+                        </span>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row row-cards mt-3">
-        <!-- Score Evolution -->
-        <div class="col-lg-6">
-            <div class="card">
-                <div class="card-header"><strong>📈 Score Evolution</strong></div>
-                <div class="card-body" style="height:240px;">
+    <div class="page-header mb-2">
+        <a href="/" class="text-muted text-decoration-none small">← Pipeline</a>
+        <div class="d-flex align-items-center mt-1">
+            <h2 class="page-title m-0">🔍 $@_token.Ticker</h2>
+            <span class="ms-3 badge bg-secondary">@UiFormatters.NarrativeLabel(_token.Narrative)</span>
+            <code class="ms-3 small text-muted">@_token.ShortAddress</code>
+            <span class="ms-3 small text-muted">creator: @_token.ShortCreator</span>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- ===== Score Evolution chart ===== -->
+        <div class="col-lg-7">
+            <h3 class="m-0 mb-2">
+                <i class="ti ti-chart-line text-azure me-2"></i>Score Evolution
+                <HelpIcon Text="Vývoj finálního score 0-15 v čase. Threshold čáry: STRONG (>10), BUY (>7.5), WATCH (>5). Body značí jednotlivé re-evaluations (každých 30s)." />
+            </h3>
+            <div class="card pipe-card h-detail-chart">
+                <div class="card-header py-2 px-2">
+                    <strong>Score history</strong>
+                    <span class="badge bg-azure ms-auto">@_history.Count snapshotů</span>
+                </div>
+                <div class="card-body p-3">
                     @if (_history.Count > 1)
                     {
-                        <svg viewBox="0 0 600 200" class="w-100 h-100" preserveAspectRatio="none">
-                            <!-- Threshold lines: 10 (strong), 7.5 (buy), 5 (watch) on 0-15 scale -->
+                        <svg viewBox="0 0 600 200" class="w-100 h-100" preserveAspectRatio="none" style="min-height:240px">
                             <line x1="0" y1="@(200 - 10/15.0*200)" x2="600" y2="@(200 - 10/15.0*200)" stroke="#22c55e" stroke-dasharray="2,4" stroke-width="0.5" opacity="0.5" />
                             <line x1="0" y1="@(200 - 7.5/15.0*200)" x2="600" y2="@(200 - 7.5/15.0*200)" stroke="#84cc16" stroke-dasharray="2,4" stroke-width="0.5" opacity="0.5" />
                             <line x1="0" y1="@(200 - 5/15.0*200)" x2="600" y2="@(200 - 5/15.0*200)" stroke="#eab308" stroke-dasharray="2,4" stroke-width="0.5" opacity="0.5" />
@@ -77,95 +105,128 @@ else
                     }
                     else
                     {
-                        <div class="text-center text-muted pt-5">Sbírám data... počkej pár sekund.</div>
+                        <div class="text-center text-muted py-5">Sbírám data... počkej pár sekund.</div>
                     }
                 </div>
             </div>
         </div>
 
-        <!-- Layer Breakdown -->
-        <div class="col-lg-6">
-            <div class="card">
-                <div class="card-header"><strong>🔬 Layer Breakdown</strong></div>
-                <div class="card-body">
-                    <table class="table table-vcenter mb-0">
-                        <tr>
-                            <td><strong>V2 Dev Wallet</strong></td>
-                            <td><span class="@UiFormatters.LayerScoreColor(_token.DevWalletScore)">@_token.DevWalletScore</span> <span class="text-muted">/ 10</span></td>
-                            <td class="text-end text-muted small">váha 25%</td>
-                        </tr>
-                        <tr>
-                            <td><strong>V3 Holders</strong></td>
-                            <td><span class="@UiFormatters.LayerScoreColor(_token.HolderScore)">@_token.HolderScore</span> <span class="text-muted">/ 10</span></td>
-                            <td class="text-end text-muted small">váha 25%</td>
-                        </tr>
-                        <tr>
-                            <td><strong>V4 Velocity</strong></td>
-                            <td><span class="@UiFormatters.LayerScoreColor(_token.VelocityScore)">@_token.VelocityScore</span> <span class="text-muted">/ 10</span></td>
-                            <td class="text-end text-muted small">váha 20%</td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <strong>V5 Smart Money</strong>
-                                @if (_token.SmartMoneyScore >= 9) { <span class="badge bg-orange ms-2">🔥 CLUSTER</span> }
-                            </td>
-                            <td><span class="@UiFormatters.LayerScoreColor(_token.SmartMoneyScore)">@_token.SmartMoneyScore</span> <span class="text-muted">/ 10</span></td>
-                            <td class="text-end text-muted small">váha 20%</td>
-                        </tr>
-                        <tr>
-                            <td><strong>V6 Social</strong></td>
-                            <td><span class="@UiFormatters.LayerScoreColor(_token.SocialScore)">@_token.SocialScore</span> <span class="text-muted">/ 10</span></td>
-                            <td class="text-end text-muted small">váha 10%</td>
-                        </tr>
-                        <tr class="border-top">
-                            <td colspan="3">
-                                <div class="d-flex align-items-center">
-                                    <span>Subtotal: <strong>@_token.Subtotal.ToString("0.00")</strong></span>
-                                    <span class="ms-3">× Narrative: <strong>@_token.NarrativeMultiplier.ToString("0.0")</strong></span>
-                                    <span class="ms-auto">
-                                        <span class="@UiFormatters.FinalScoreClass(_token.CurrentScore)" style="font-size:1.2rem">
-                                            = @UiFormatters.FormatFinalScore(_token.CurrentScore)<small style="opacity:0.6">/15</small>
-                                        </span>
-                                    </span>
-                                </div>
-                            </td>
-                        </tr>
-                    </table>
+        <!-- ===== Layer Breakdown ===== -->
+        <div class="col-lg-5">
+            <h3 class="m-0 mb-2">
+                <i class="ti ti-microscope text-purple me-2"></i>Layer Breakdown
+                <HelpIcon Text="Aktuální skóre 0-10 každé vrstvy + váha. Subtotal je vážený průměr (0.25×V2 + 0.25×V3 + 0.20×V4 + 0.20×V5 + 0.10×V6). Final = Subtotal × Narrative multiplier (0.7-1.5)." />
+            </h3>
+            <div class="card pipe-card h-detail-chart">
+                <div class="card-header py-2 px-2">
+                    <strong>Vrstvy V2-V6</strong>
+                    <span class="badge bg-purple ms-auto">@_token.Subtotal.ToString("0.00") subtotal</span>
+                </div>
+                <div class="card-body p-0 pipe-scroll">
+                    <div class="layer-grid">
+                        <div class="layer-head">
+                            <span>Vrstva</span>
+                            <span class="text-center">Score</span>
+                            <span class="text-end">Váha</span>
+                        </div>
+                        <div class="layer-row">
+                            <span class="layer-name">V2 Dev Wallet</span>
+                            <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.DevWalletScore)">@_token.DevWalletScore</span> <span class="text-muted small">/10</span></span>
+                            <span class="text-end text-muted small">25%</span>
+                        </div>
+                        <div class="layer-row">
+                            <span class="layer-name">V3 Holders</span>
+                            <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.HolderScore)">@_token.HolderScore</span> <span class="text-muted small">/10</span></span>
+                            <span class="text-end text-muted small">25%</span>
+                        </div>
+                        <div class="layer-row">
+                            <span class="layer-name">V4 Velocity</span>
+                            <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.VelocityScore)">@_token.VelocityScore</span> <span class="text-muted small">/10</span></span>
+                            <span class="text-end text-muted small">20%</span>
+                        </div>
+                        <div class="layer-row">
+                            <span class="layer-name">
+                                V5 Smart Money
+                                @if (_token.SmartMoneyScore >= 9) { <span class="badge bg-orange ms-1">🔥</span> }
+                            </span>
+                            <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.SmartMoneyScore)">@_token.SmartMoneyScore</span> <span class="text-muted small">/10</span></span>
+                            <span class="text-end text-muted small">20%</span>
+                        </div>
+                        <div class="layer-row">
+                            <span class="layer-name">V6 Social</span>
+                            <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.SocialScore)">@_token.SocialScore</span> <span class="text-muted small">/10</span></span>
+                            <span class="text-end text-muted small">10%</span>
+                        </div>
+                        <div class="layer-divider"></div>
+                        <div class="layer-row layer-summary">
+                            <span class="layer-name">Subtotal</span>
+                            <span class="text-center"><strong>@_token.Subtotal.ToString("0.00")</strong></span>
+                            <span class="text-end text-muted small">/10</span>
+                        </div>
+                        <div class="layer-row layer-summary">
+                            <span class="layer-name">× Narrative</span>
+                            <span class="text-center"><strong>@_token.NarrativeMultiplier.ToString("0.0")</strong></span>
+                            <span class="text-end text-muted small">multi</span>
+                        </div>
+                        <div class="layer-row layer-final">
+                            <span class="layer-name"><strong>= Final</strong></span>
+                            <span class="text-center">
+                                <span class="@UiFormatters.FinalScoreClass(_token.CurrentScore)" style="font-size:1rem">
+                                    @UiFormatters.FormatFinalScore(_token.CurrentScore)
+                                </span>
+                            </span>
+                            <span class="text-end text-muted small">/15</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Live Activity -->
+        <!-- ===== Live Activity ===== -->
         <div class="col-lg-12">
-            <div class="card">
-                <div class="card-header"><strong>📡 Live Activity</strong></div>
-                <div class="card-body p-0">
-                    <ul class="list-group list-group-flush">
-                        @foreach (var ev in _events.Take(20))
+            <h3 class="m-0 mb-2">
+                <i class="ti ti-activity text-cyan me-2"></i>Live Activity
+                <HelpIcon Text="Chronologický log eventů pro tento token: vytvoření, bezpečnostní kontrola, score updates, cluster signal, decision, execution. Newest první." />
+            </h3>
+            <div class="card pipe-card h-stage-sm">
+                <div class="card-header py-2 px-2">
+                    <strong>Activity feed</strong>
+                    <span class="badge bg-cyan ms-auto">@_events.Count událostí</span>
+                </div>
+                <div class="card-body p-0 pipe-scroll">
+                    <div class="activity-grid">
+                        <div class="activity-head">
+                            <span>Čas</span>
+                            <span>Kategorie</span>
+                            <span>Událost</span>
+                        </div>
+                        @foreach (var ev in _events.Take(40))
                         {
-                            <li class="list-group-item py-2">
-                                <span class="text-muted small me-2">@ev.OccurredAtUtc.LocalDateTime.ToString("HH:mm:ss")</span>
-                                <span class="badge bg-secondary me-2">@ev.Category</span>
-                                @ev.Description
-                            </li>
+                            <div class="activity-row">
+                                <span class="activity-time">@ev.OccurredAtUtc.LocalDateTime.ToString("HH:mm:ss")</span>
+                                <span class="activity-cat">
+                                    <span class="badge @CategoryBadge(ev.Category)">@ev.Category</span>
+                                </span>
+                                <span class="activity-desc">@ev.Description</span>
+                            </div>
                         }
                         @if (_events.Count == 0)
                         {
-                            <li class="list-group-item text-muted text-center">Zatím žádné události</li>
+                            <div class="text-center text-muted py-3 small">Zatím žádné události</div>
                         }
-                    </ul>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Actions -->
+        <!-- ===== Actions ===== -->
         <div class="col-12">
             <div class="card">
                 <div class="card-body">
                     <div class="btn-list">
-                        <button class="btn btn-success" disabled><i class="ti ti-bolt me-1"></i>EXECUTE BUY (mock)</button>
-                        <button class="btn btn-warning" disabled><i class="ti ti-eye me-1"></i>WATCH MANUALLY</button>
-                        <button class="btn btn-danger" disabled><i class="ti ti-ban me-1"></i>BLACKLIST CREATOR</button>
+                        <button class="btn btn-success" disabled><i class="ti ti-bolt me-1"></i>Execute Buy (mock)</button>
+                        <button class="btn btn-warning" disabled><i class="ti ti-eye me-1"></i>Watch manually</button>
+                        <button class="btn btn-danger" disabled><i class="ti ti-ban me-1"></i>Blacklist creator</button>
                         <a href="https://dexscreener.com/solana/@_token.Address" target="_blank" class="btn btn-outline-primary">
                             <i class="ti ti-external-link me-1"></i>DexScreener
                         </a>
@@ -205,6 +266,20 @@ else
         _history = PipelineService.GetScoreHistory(Id).ToList();
         _events = PipelineService.GetEvents(Id).ToList();
     }
+
+    private static string CategoryBadge(string cat) => cat switch
+    {
+        "create" => "bg-blue",
+        "filter" => "bg-yellow",
+        "pass" => "bg-green",
+        "reject" => "bg-red",
+        "analysis" => "bg-azure",
+        "smart" => "bg-orange",
+        "decide" => "bg-cyan",
+        "exec" => "bg-cyan",
+        "buy" => "bg-green",
+        _ => "bg-secondary"
+    };
 
     public void Dispose()
     {
