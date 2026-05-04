@@ -14,7 +14,8 @@ public sealed class TradingDbContext : DbContext
         modelBuilder.Entity<PumpPortalCreateEventEntity>(b =>
         {
             b.ToTable("pump_portal_create_events");
-            b.HasKey(x => x.Id);
+            // Composite PK: TimescaleDB hypertable vyžaduje partition column v PK + všech unique constraintech.
+            b.HasKey(x => new { x.Id, x.ReceivedAtUtc });
             b.Property(x => x.Id).UseIdentityAlwaysColumn();
 
             b.Property(x => x.ReceivedAtUtc).HasColumnType("timestamptz").IsRequired();
@@ -38,7 +39,8 @@ public sealed class TradingDbContext : DbContext
             b.HasIndex(x => x.ReceivedAtUtc);
             b.HasIndex(x => x.Mint);
             b.HasIndex(x => x.TraderPublicKey);
-            b.HasIndex(x => x.Signature).IsUnique();
+            // Composite unique kvůli hypertable — Signature je v praxi unique, partition column je formalita.
+            b.HasIndex(x => new { x.Signature, x.ReceivedAtUtc }).IsUnique();
         });
 
         base.OnModelCreating(modelBuilder);

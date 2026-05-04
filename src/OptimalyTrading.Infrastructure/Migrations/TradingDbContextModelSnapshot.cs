@@ -30,6 +30,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("timestamptz");
+
                     b.Property<string>("BondingCurveKey")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -62,9 +65,6 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<string>("RawJson")
                         .IsRequired()
                         .HasColumnType("jsonb");
-
-                    b.Property<DateTime>("ReceivedAtUtc")
-                        .HasColumnType("timestamptz");
 
                     b.Property<string>("Signature")
                         .IsRequired()
@@ -100,16 +100,16 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<decimal>("VTokensInBondingCurve")
                         .HasColumnType("numeric(38,9)");
 
-                    b.HasKey("Id");
+                    b.HasKey("Id", "ReceivedAtUtc");
 
                     b.HasIndex("Mint");
 
                     b.HasIndex("ReceivedAtUtc");
 
-                    b.HasIndex("Signature")
-                        .IsUnique();
-
                     b.HasIndex("TraderPublicKey");
+
+                    b.HasIndex("Signature", "ReceivedAtUtc")
+                        .IsUnique();
 
                     b.ToTable("pump_portal_create_events", (string)null);
                 });
