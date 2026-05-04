@@ -110,7 +110,8 @@ public sealed class V6SocialWorker : BackgroundService
     }
 
     /// <summary>
-    /// Score 0-10 podle social presence + DexScreener attention.
+    /// Score 0-10 — kombinace validated social presence + reálné DexScreener metrics.
+    /// V2 logic: priorita volume/liquidity (real attention) + validated socials (real handles).
     /// </summary>
     internal static (int score, V6Signal signal) ComputeScore(DexScreenerTokenInfo? info)
     {
@@ -123,15 +124,46 @@ public sealed class V6SocialWorker : BackgroundService
 
         int score = 0;
         int channels = 0;
+
+        // === Validated social presence (parser už filtruje fake) ===
         if (!string.IsNullOrEmpty(info.TwitterUrl)) { score += 2; signal |= V6Signal.HasTwitter; channels++; }
         if (!string.IsNullOrEmpty(info.TelegramUrl)) { score += 2; signal |= V6Signal.HasTelegram; channels++; }
         if (!string.IsNullOrEmpty(info.WebsiteUrl)) { score += 2; signal |= V6Signal.HasWebsite; channels++; }
+        if (channels >= 3) { score += 1; signal |= V6Signal.MultiChannel; }
 
-        if (channels >= 3) { score += 2; signal |= V6Signal.MultiChannel; }
-        if (info.Volume24hUsd is decimal v && v > 100_000m) { score += 2; signal |= V6Signal.Trending; }
+        // === Volume tiers (real attention signal — primary V6 driver) ===
+        if (info.Volume24hUsd is decimal v && v > 0)
+        {
+            if (v >= 100_000m) { score += 4; signal |= V6Signal.VolumeMainstream; }
+            else if (v >= 50_000m) { score += 3; signal |= V6Signal.VolumeStrong; }
+            else if (v >= 10_000m) { score += 2; signal |= V6Signal.VolumeNotable; }
+            else if (v >= 1_000m) { score += 1; signal |= V6Signal.VolumeEarly; }
+        }
+
+        // === Liquidity floor (tradable signal) ===
+        if (info.LiquidityUsd is decimal liq && liq >= 5_000m) { score += 1; signal |= V6Signal.Liquid; }
+
+        // === Buy pressure (24h ratio) ===
+        if (info.Buys24h > 0 && info.Sells24h > 0
+            && (decimal)info.Buys24h / info.Sells24h >= 1.5m
+            && info.Buys24h + info.Sells24h >= 20)  // statistical significance
+        {
+            score += 1;
+            signal |= V6Signal.BuyPressure;
+        }
+
+        // === Price change 24h ===
+        if (info.PriceChange24hPct is decimal pc)
+        {
+            if (pc >= 50m) { score += 1; signal |= V6Signal.Pumping; }
+            else if (pc <= -50m) { score -= 2; signal |= V6Signal.Dumping; }
+        }
+
+        // === Verified labels ===
         if (!string.IsNullOrEmpty(info.Labels)) { score += 1; signal |= V6Signal.Verified; }
 
-        if (channels == 0 && score == 0) signal |= V6Signal.NoSocial;
+        // No-data marker pokud žádný signál.
+        if (channels == 0 && (info.Volume24hUsd ?? 0m) < 1_000m) signal |= V6Signal.NoSocial;
 
         return (Math.Clamp(score, 0, 10), signal);
     }
