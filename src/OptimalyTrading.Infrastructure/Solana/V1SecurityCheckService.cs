@@ -24,7 +24,13 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
     private const string TokenProgramId = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
     private const string Token2022ProgramId = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+    // Exponential backoff: 2s → 5s → 12s. Pokud po 3 pokusech stále null, vzdáme to.
+    private static readonly TimeSpan[] RetryDelays =
+    [
+        TimeSpan.FromSeconds(2),
+        TimeSpan.FromSeconds(5),
+        TimeSpan.FromSeconds(12)
+    ];
 
     private readonly IRpcClient _rpc;
     private readonly ILogger<V1SecurityCheckService> _logger;
@@ -47,7 +53,14 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
 
         try
         {
-            var mintAccount = await GetAccountWithRetryAsync(mint, ct);
+            // Paralelni 2 RPC calls: mint + bonding curve. Cele cekani RPC + retry plyne soubezne.
+            var mintTask = GetAccountWithRetryAsync(mint, ct);
+            var bcTask = GetAccountWithRetryAsync(bondingCurveKey, ct);
+            await Task.WhenAll(mintTask, bcTask);
+
+            var mintAccount = await mintTask;
+            var bcAccountResult = await bcTask;
+
             if (mintAccount == null)
             {
                 fail |= V1FailReason.MintRpcUnavailable;
@@ -77,19 +90,16 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
                         if (!mintAuthorityDisabled) fail |= V1FailReason.MintAuthorityActive;
                         if (!freezeAuthorityDisabled) fail |= V1FailReason.FreezeAuthorityActive;
 
-                        if (isToken2022 && raw.Length > 165)
+                        if (isToken2022 && raw.Length > 166)
                         {
                             var ext = ScanToken2022Extensions(raw);
-                            if (ext.HasTransferHook)
-                            {
-                                fail |= V1FailReason.TransferHookActive;
-                                notes.Add("transfer hook extension (honeypot risk)");
-                            }
-                            if (ext.HasPermanentDelegate)
-                            {
-                                fail |= V1FailReason.PermanentDelegateActive;
-                                notes.Add("permanent delegate extension");
-                            }
+                            if (ext.HasTransferHook) { fail |= V1FailReason.TransferHookActive; notes.Add("transfer-hook"); }
+                            if (ext.HasPermanentDelegate) { fail |= V1FailReason.PermanentDelegateActive; notes.Add("permanent-delegate"); }
+                            if (ext.HasTransferFeeConfig) { fail |= V1FailReason.TransferFeeActive; notes.Add("transfer-fee (sell tax)"); }
+                            if (ext.HasMintCloseAuthority) { fail |= V1FailReason.MintCloseAuthorityActive; notes.Add("mint-close-authority"); }
+                            if (ext.HasDefaultAccountStateFrozen) { fail |= V1FailReason.DefaultFrozenStateActive; notes.Add("default-frozen-state"); }
+                            if (ext.HasNonTransferable) { fail |= V1FailReason.NonTransferableActive; notes.Add("non-transferable"); }
+                            if (ext.HasConfidentialTransferMint) { fail |= V1FailReason.ConfidentialTransferActive; notes.Add("confidential-transfer"); }
                         }
                     }
                     else
@@ -100,7 +110,7 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
                 }
             }
 
-            var bcAccount = await GetAccountWithRetryAsync(bondingCurveKey, ct);
+            var bcAccount = bcAccountResult;
             if (bcAccount == null)
             {
                 fail |= V1FailReason.BondingCurveRpcUnavailable;
@@ -168,15 +178,22 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
 
     private async Task<AccountInfo?> GetAccountWithRetryAsync(string address, CancellationToken ct)
     {
-        var first = await _rpc.GetAccountInfoAsync(address, Commitment.Processed);
-        if (first.WasSuccessful && first.Result?.Value != null) return first.Result.Value;
+        // Pokus 1: hned. Po nem 3 retries s exponentialnim backoffem.
+        var attempt = await _rpc.GetAccountInfoAsync(address, Commitment.Processed);
+        // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result), nelze awaitovat
+if (attempt.WasSuccessful && attempt.Result?.Value != null) return attempt.Result.Value;
 
-        // Retry — Solana RPC mohl mít node lag.
-        try { await Task.Delay(RetryDelay, ct); }
-        catch (OperationCanceledException) { return null; }
+        foreach (var delay in RetryDelays)
+        {
+            try { await Task.Delay(delay, ct); }
+            catch (OperationCanceledException) { return null; }
 
-        var second = await _rpc.GetAccountInfoAsync(address, Commitment.Processed);
-        return (second.WasSuccessful && second.Result?.Value != null) ? second.Result.Value : null;
+            attempt = await _rpc.GetAccountInfoAsync(address, Commitment.Processed);
+            // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result), nelze awaitovat
+if (attempt.WasSuccessful && attempt.Result?.Value != null) return attempt.Result.Value;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -197,36 +214,68 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
     }
 
     /// <summary>
-    /// Token-2022 mint má za 82-byte legacy header + 1 byte account_type tag + TLV extensions.
-    /// TLV format: [type:u16 LE][length:u16 LE][data:length B]
-    /// Detekované extension typy:
-    ///   12 = PermanentDelegate
-    ///   14 = TransferHook
+    /// Token-2022 Mint layout:
+    ///   0..82:   base mint data (kompatibilni se SPL Token)
+    ///   82..165: padding pro size symmetry s Account
+    ///   165:     account_type byte (1 = Mint, 2 = Account)
+    ///   166..:   TLV extensions [type:u16 LE][length:u16 LE][data:length B]
+    /// Disambiguation kvuli Multisig (taky 355B).
     /// </summary>
-    private static (bool HasTransferHook, bool HasPermanentDelegate) ScanToken2022Extensions(byte[] data)
+    internal static Token2022Extensions ScanToken2022Extensions(byte[] data)
     {
-        var hasTransferHook = false;
-        var hasPermanentDelegate = false;
+        var ext = new Token2022Extensions();
+        const int accountTypeIndex = 165;
+        const int tlvStart = 166;
 
-        // Header (82) + account_type (1) = 83. Extensions zaciaji od indexu 165 (pad pro Account size symmetry).
-        const int extStart = 165;
-        if (data.Length <= extStart) return (false, false);
+        if (data.Length <= tlvStart) return ext;
+        if (data[accountTypeIndex] != 1) return ext; // ne-mint, sanity skip
 
-        var i = extStart;
+        var i = tlvStart;
         while (i + 4 <= data.Length)
         {
             var type = BitConverter.ToUInt16(data, i);
             var length = BitConverter.ToUInt16(data, i + 2);
-            if (type == 0 && length == 0) break; // konec / padding
 
-            if (type == 12) hasPermanentDelegate = true;
-            if (type == 14) hasTransferHook = true;
+            // Type=Uninitialized (0) = end of TLV stream / padding.
+            if (type == 0) break;
+
+            switch (type)
+            {
+                case 1: ext.HasTransferFeeConfig = true; break;
+                case 3: ext.HasMintCloseAuthority = true; break;
+                case 4: ext.HasConfidentialTransferMint = true; break;
+                case 6: ext.HasDefaultAccountStateFrozen = TryReadDefaultAccountStateFrozen(data, i + 4, length); break;
+                case 9: ext.HasNonTransferable = true; break;
+                case 12: ext.HasPermanentDelegate = true; break;
+                case 14: ext.HasTransferHook = true; break;
+            }
 
             i += 4 + length;
-            if (length == 0) break;
+            if (length == 0 && type != 0) i += 1; // safety proti zacykleni na zero-length
         }
 
-        return (hasTransferHook, hasPermanentDelegate);
+        return ext;
+    }
+
+    /// <summary>
+    /// DefaultAccountState extension data: 1 byte enum (0=Uninitialized, 1=Initialized, 2=Frozen).
+    /// Frozen znamena ze nove accounty startuji v zmrazeném stavu = honeypot.
+    /// </summary>
+    private static bool TryReadDefaultAccountStateFrozen(byte[] data, int valueStart, int length)
+    {
+        if (length < 1 || valueStart + 1 > data.Length) return false;
+        return data[valueStart] == 2; // 2 = Frozen
+    }
+
+    internal struct Token2022Extensions
+    {
+        public bool HasTransferHook;
+        public bool HasPermanentDelegate;
+        public bool HasTransferFeeConfig;
+        public bool HasMintCloseAuthority;
+        public bool HasDefaultAccountStateFrozen;
+        public bool HasNonTransferable;
+        public bool HasConfidentialTransferMint;
     }
 
     /// <summary>

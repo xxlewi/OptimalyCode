@@ -166,6 +166,37 @@
 
     <div class="col-12">
         <h3 class="m-0 mb-2">
+            <i class="ti ti-chart-bar text-cyan me-2"></i>V1 Fail Reasons distribuce (24h)
+            <HelpIcon Text="Histogram jak často konkrétní fail důvod nastává. Pomáhá ladit thresholdy a identifikovat časté důvody pro reject. Token-2022 = informativní (Pump.fun default), HOOK/PERM-DEL/TFEE = honeypot risk." />
+        </h3>
+        <div class="card pipe-card mb-3">
+            <div class="card-body py-2">
+                @if (_v1ReasonStats.Count == 0)
+                {
+                    <div class="text-muted small text-center py-2">Čekám na první V1 výsledky...</div>
+                }
+                else
+                {
+                    <div class="reason-bars">
+                        @foreach (var (label, count, pct, css) in _v1ReasonStats)
+                        {
+                            <div class="reason-row">
+                                <span class="reason-label">@label</span>
+                                <div class="reason-bar-track">
+                                    <div class="reason-bar-fill @css" style="width:@pct.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                </div>
+                                <span class="reason-count">@count</span>
+                                <span class="reason-pct text-muted">@pct.ToString("0.0")%</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
             <i class="ti ti-shield-check text-azure me-2"></i>Phase 1: V1 Security checks
             <HelpIcon Text="Pro každý nově detekovaný token zavoláme Solana RPC a ověříme: (1) mint authority disabled — nikdo nedonatiskne supply, (2) freeze authority disabled — nikdo nezmrazí prodeje (anti-honeypot), (3) bonding curve PDA validní. Pokud všechno OK = pass V1." />
         </h3>
@@ -243,6 +274,7 @@
     private int _v1Passed;
     private int _v1Last1h;
     private List<V1SecurityCheckEntity> _v1Recent = new();
+    private List<(string Label, int Count, double Pct, string Css)> _v1ReasonStats = new();
     private DateTime _lastDbRefreshUtc = DateTime.MinValue;
 
     protected override async Task OnInitializedAsync()
@@ -289,6 +321,7 @@
             _v1Passed = await v1Repo.CountPassedAsync();
             _v1Last1h = await v1Repo.CountSinceAsync(now.AddHours(-1));
             _v1Recent = (await v1Repo.GetRecentAsync(50)).ToList();
+            _v1ReasonStats = await ComputeReasonStatsAsync(v1Repo);
             _lastDbRefreshUtc = now;
         }
         catch
@@ -301,6 +334,68 @@
         ok
             ? new MarkupString("<i class=\"ti ti-check text-green\"></i>")
             : new MarkupString("<i class=\"ti ti-x text-red\"></i>");
+
+    private static async Task<List<(string Label, int Count, double Pct, string Css)>> ComputeReasonStatsAsync(IV1SecurityCheckRepository repo)
+    {
+        var dist = await repo.GetFailReasonDistributionAsync(24);
+        if (dist.Count == 0) return new();
+
+        var total = dist.Values.Sum();
+        if (total == 0) return new();
+
+        // PASS = pomer kdy V1 prosel (pres DB sloupec PassedV1, ne FailReasons==None,
+        // protoze i PASS muze mit info-only Token2022Detected flag).
+        var since24h = DateTime.UtcNow.AddHours(-24);
+        var passedCount = await repo.CountPassedSinceAsync(since24h);
+
+        // Rozlozit Flags masku do jednotlivych typu (jeden mint muze mit vic flagu).
+        var counters = new Dictionary<V1FailReason, int>();
+        foreach (var (mask, count) in dist)
+        {
+            var reasons = (V1FailReason)mask;
+            foreach (V1FailReason flag in Enum.GetValues<V1FailReason>())
+            {
+                if (flag == V1FailReason.None) continue;
+                if (reasons.HasFlag(flag))
+                {
+                    counters[flag] = counters.GetValueOrDefault(flag) + count;
+                }
+            }
+        }
+
+        var rows = new List<(string Label, int Count, double Pct, string Css)>
+        {
+            ("PASS (clean)", passedCount, 100.0 * passedCount / total, "bar-pass")
+        };
+
+        // Hard fail reasons (skutecne rizikove)
+        AddRow(counters, V1FailReason.MintAuthorityActive, "mint authority active", "bar-fail", total, rows);
+        AddRow(counters, V1FailReason.FreezeAuthorityActive, "freeze authority active", "bar-fail", total, rows);
+        AddRow(counters, V1FailReason.TransferHookActive, "transfer-hook (HONEYPOT)", "bar-honeypot", total, rows);
+        AddRow(counters, V1FailReason.TransferFeeActive, "transfer-fee (sell tax)", "bar-honeypot", total, rows);
+        AddRow(counters, V1FailReason.NonTransferableActive, "non-transferable", "bar-honeypot", total, rows);
+        AddRow(counters, V1FailReason.PermanentDelegateActive, "permanent-delegate", "bar-honeypot", total, rows);
+        AddRow(counters, V1FailReason.MintCloseAuthorityActive, "mint-close-authority", "bar-honeypot", total, rows);
+        AddRow(counters, V1FailReason.DefaultFrozenStateActive, "default-frozen-state", "bar-honeypot", total, rows);
+        AddRow(counters, V1FailReason.ConfidentialTransferActive, "confidential-transfer", "bar-warn", total, rows);
+        // Operational/info
+        AddRow(counters, V1FailReason.BondingCurveComplete, "bc-complete (migrated)", "bar-warn", total, rows);
+        AddRow(counters, V1FailReason.MintRpcUnavailable, "mint RPC unavailable", "bar-rpc", total, rows);
+        AddRow(counters, V1FailReason.BondingCurveRpcUnavailable, "bc RPC unavailable", "bar-rpc", total, rows);
+        AddRow(counters, V1FailReason.BondingCurveInvalid, "bc invalid", "bar-rpc", total, rows);
+        AddRow(counters, V1FailReason.MintLayoutInvalid, "mint layout invalid", "bar-rpc", total, rows);
+        AddRow(counters, V1FailReason.Token2022Detected, "token-2022 (info)", "bar-info", total, rows);
+        AddRow(counters, V1FailReason.Exception, "exception", "bar-rpc", total, rows);
+
+        return rows;
+    }
+
+    private static void AddRow(Dictionary<V1FailReason, int> counters, V1FailReason flag, string label, string css, int total, List<(string Label, int Count, double Pct, string Css)> rows)
+    {
+        var c = counters.GetValueOrDefault(flag);
+        if (c == 0) return;
+        rows.Add((label, c, 100.0 * c / total, css));
+    }
 
     private static string FormatReasons(V1FailReason reasons)
     {

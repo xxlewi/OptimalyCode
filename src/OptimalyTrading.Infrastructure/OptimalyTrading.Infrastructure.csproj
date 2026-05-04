@@ -24,4 +24,8 @@
     <ProjectReference Include="..\OptimalyTrading.Domain\OptimalyTrading.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="OptimalyTrading.Tests" />
+  </ItemGroup>
+
 </Project>

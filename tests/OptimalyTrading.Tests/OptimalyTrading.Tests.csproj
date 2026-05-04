@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\OptimalyTrading.Domain\OptimalyTrading.Domain.csproj" />
     <ProjectReference Include="..\..\src\OptimalyTrading.Application\OptimalyTrading.Application.csproj" />
+    <ProjectReference Include="..\..\src\OptimalyTrading.Infrastructure\OptimalyTrading.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

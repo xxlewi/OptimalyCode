@@ -28,9 +28,24 @@ public sealed class V1SecurityCheckRepository : IV1SecurityCheckRepository
     public Task<int> CountSinceAsync(DateTime sinceUtc, CancellationToken ct = default) =>
         _db.V1SecurityChecks.CountAsync(x => x.CheckedAtUtc >= sinceUtc, ct);
 
+    public Task<int> CountPassedSinceAsync(DateTime sinceUtc, CancellationToken ct = default) =>
+        _db.V1SecurityChecks.CountAsync(x => x.CheckedAtUtc >= sinceUtc && x.PassedV1, ct);
+
     public async Task<IReadOnlyList<V1SecurityCheckEntity>> GetRecentAsync(int max, CancellationToken ct = default) =>
         await _db.V1SecurityChecks
             .OrderByDescending(x => x.CheckedAtUtc)
             .Take(max)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyDictionary<int, int>> GetFailReasonDistributionAsync(int sinceHours, CancellationToken ct = default)
+    {
+        var since = DateTime.UtcNow.AddHours(-sinceHours);
+        var groups = await _db.V1SecurityChecks
+            .Where(x => x.CheckedAtUtc >= since)
+            .GroupBy(x => x.FailReasons)
+            .Select(g => new { Reasons = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        return groups.ToDictionary(g => g.Reasons, g => g.Count);
+    }
 }

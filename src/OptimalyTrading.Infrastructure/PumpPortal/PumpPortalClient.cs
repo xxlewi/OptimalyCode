@@ -17,9 +17,13 @@ public sealed class PumpPortalClient : BackgroundService, IPumpPortalClient
     private const string SubscribePayload = "{\"method\":\"subscribeNewToken\"}";
     private const int MaxRecentMessages = 200;
 
+    private const int MaxSeenSignatures = 10_000;
+
     private readonly ILogger<PumpPortalClient> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IV1SecurityCheckQueue _v1Queue;
+    private readonly ConcurrentDictionary<string, byte> _seenSignatures = new();
+    private readonly ConcurrentQueue<string> _seenSigOrder = new();
     private readonly ConcurrentQueue<RawMessageDto> _recent = new();
     private WebsocketClient? _client;
     private string _state = "Disconnected";
@@ -122,6 +126,14 @@ public sealed class PumpPortalClient : BackgroundService, IPumpPortalClient
         if (!TryParseCreate(json, out var entity))
         {
             return;
+        }
+
+        // LRU dedup: signature jsme uz videli v session → skip (po reconnectu by jinak zkusil insert).
+        if (!_seenSignatures.TryAdd(entity.Signature, 0)) return;
+        _seenSigOrder.Enqueue(entity.Signature);
+        while (_seenSignatures.Count > MaxSeenSignatures && _seenSigOrder.TryDequeue(out var oldSig))
+        {
+            _seenSignatures.TryRemove(oldSig, out _);
         }
 
         entity.ReceivedAtUtc = receivedAtUtc.UtcDateTime;

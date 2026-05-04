@@ -40,5 +40,23 @@ public enum V1FailReason
     TransferHookActive = 1 << 9,
 
     /// <summary>Token-2022 má PermanentDelegate — owner může převést cizí tokeny.</summary>
-    PermanentDelegateActive = 1 << 10
+    PermanentDelegateActive = 1 << 10,
+
+    /// <summary>Token-2022 má TransferFeeConfig — skrytý sell tax (dev vybírá z každého převodu).</summary>
+    TransferFeeActive = 1 << 11,
+
+    /// <summary>Token-2022 má MintCloseAuthority — owner může zavřít mint účet (rugpull).</summary>
+    MintCloseAuthorityActive = 1 << 12,
+
+    /// <summary>Token-2022 má DefaultAccountState=Frozen — nové accounty startují frozen.</summary>
+    DefaultFrozenStateActive = 1 << 13,
+
+    /// <summary>Token-2022 má NonTransferable — token vůbec nelze převést (extreme honeypot).</summary>
+    NonTransferableActive = 1 << 14,
+
+    /// <summary>Token-2022 má ConfidentialTransferMint — komplikuje sells, neobvyklé pro Pump.fun.</summary>
+    ConfidentialTransferActive = 1 << 15,
+
+    /// <summary>V1 fronta channel přetékala (DropOldest fallback) — chyběla data.</summary>
+    QueueOverflow = 1 << 16
 }
