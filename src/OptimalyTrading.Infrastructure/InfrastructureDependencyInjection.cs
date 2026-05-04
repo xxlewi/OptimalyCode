@@ -123,8 +123,9 @@ public static class InfrastructureDependencyInjection
         if (solanaOpts.V5Enabled)
         {
             services.AddHostedService<V5SmartMoneyWorker>();
-            // Self-seeder: naplní smart_wallets z V2 winners + V4 buyers, idempotent.
-            services.AddHostedService<SmartWalletSeeder>();
+            // Network builder: self-derive 4 wallet categories z reálných on-chain dat.
+            // Replaces naive SmartWalletSeeder (lookup-based, neúčinné).
+            services.AddHostedService<WalletNetworkBuilder>();
         }
 
         services.AddSingleton<MockPipelineDataService>();

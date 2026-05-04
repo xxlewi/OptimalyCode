@@ -135,6 +135,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int>("BuyCount")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Category")
                         .HasColumnType("integer");
 
@@ -157,7 +160,16 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<int>("TokensCreatedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TotalBuySolVolume")
+                        .HasColumnType("numeric(38,9)");
+
                     b.Property<int?>("WeightOverride")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WinCount")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");

@@ -229,6 +229,10 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.IsActive).IsRequired();
             b.Property(x => x.AddedAtUtc).HasColumnType("timestamptz").IsRequired();
             b.Property(x => x.LastSeenAtUtc).HasColumnType("timestamptz");
+            b.Property(x => x.BuyCount).IsRequired();
+            b.Property(x => x.WinCount).IsRequired();
+            b.Property(x => x.TokensCreatedCount).IsRequired();
+            b.Property(x => x.TotalBuySolVolume).HasColumnType("numeric(38,9)").IsRequired();
 
             b.HasIndex(x => x.Address).IsUnique();
             b.HasIndex(x => new { x.IsActive, x.Category });

@@ -35,4 +35,18 @@ public sealed class SmartWalletEntity
 
     /// <summary>Manual override váha pro V5 score (default 0 = použít defaults per category).</summary>
     public int? WeightOverride { get; set; }
+
+    // === Network metrics — recomputed by WalletNetworkBuilder ===
+
+    /// <summary>Total kupů (buy txs) tohoto walletu napříč všemi tokens v naší DB.</summary>
+    public int BuyCount { get; set; }
+
+    /// <summary>Win count = kolik kupů skončilo Pump (z V4 outcome). Win rate = WinCount / BuyCount.</summary>
+    public int WinCount { get; set; }
+
+    /// <summary>Total tokens vytvořené (jen Developer category z pump_portal_create_events).</summary>
+    public int TokensCreatedCount { get; set; }
+
+    /// <summary>Total SOL spent na buys (proxy "size" walletu).</summary>
+    public decimal TotalBuySolVolume { get; set; }
 }
