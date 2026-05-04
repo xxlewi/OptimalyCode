@@ -25,6 +25,7 @@ public static class InfrastructureDependencyInjection
 
         services.AddScoped<IPumpPortalEventRepository, PumpPortalEventRepository>();
         services.AddScoped<IV1SecurityCheckRepository, V1SecurityCheckRepository>();
+        services.AddScoped<IV2DevWalletRepository, V2DevWalletRepository>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
         // Pokud null/empty → public mainnet.
@@ -37,11 +38,18 @@ public static class InfrastructureDependencyInjection
                 : ClientFactory.GetClient(opts.RpcUrl);
         });
         services.AddScoped<IV1SecurityCheckService, V1SecurityCheckService>();
+        services.AddScoped<IV2DevWalletService, V2DevWalletService>();
 
         // V1 pipeline: queue (singleton) + worker (samostatny background service).
         services.AddSingleton<V1SecurityCheckQueue>();
         services.AddSingleton<IV1SecurityCheckQueue>(sp => sp.GetRequiredService<V1SecurityCheckQueue>());
         services.AddHostedService<V1SecurityCheckWorker>();
+
+        // V2 pipeline: queue + worker + dev wallet cache.
+        services.AddSingleton<DevWalletCache>();
+        services.AddSingleton<V2DevWalletQueue>();
+        services.AddSingleton<IV2DevWalletQueue>(sp => sp.GetRequiredService<V2DevWalletQueue>());
+        services.AddHostedService<V2DevWalletWorker>();
 
         services.AddSingleton<MockPipelineDataService>();
         services.AddSingleton<IPipelineDataService>(sp => sp.GetRequiredService<MockPipelineDataService>());

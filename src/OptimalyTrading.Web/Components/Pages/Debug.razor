@@ -3,6 +3,7 @@
 @inject IPumpPortalClient PumpPortal
 @inject IServiceScopeFactory ScopeFactory
 @inject IV1SecurityCheckQueue V1Queue
+@inject IV2DevWalletQueue V2Queue
 @implements IDisposable
 @using OptimalyTrading.Application.Interfaces
 @using OptimalyTrading.Domain.Entities
@@ -62,6 +63,38 @@
             <div class="col">
                 <div class="text-muted small">RPC</div>
                 <div class="h6 mb-0 mt-2 font-monospace small">api.mainnet-beta.solana.com</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== V2 DEV WALLET STATS ===== -->
+<div class="card stats-bar mb-2">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">V2 checks total</div>
+                <div class="h3 mb-0 text-purple">@_v2Total</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V2 good (≥7)</div>
+                <div class="h3 mb-0 text-green">@_v2Good</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V2 risky (&lt;5)</div>
+                <div class="h3 mb-0 text-red">@_v2Risky</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V2 ve frontě</div>
+                <div class="h3 mb-0 text-yellow">@V2Queue.PendingCount</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V2 overflow</div>
+                <div class="h3 mb-0 text-orange">@V2Queue.OverflowCount</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V2 za 1h</div>
+                <div class="h3 mb-0 text-cyan">@_v2Last1h</div>
             </div>
         </div>
     </div>
@@ -262,6 +295,104 @@
             </div>
         </div>
     </div>
+
+    <!-- ===== PHASE 2: V2 DEV WALLET DISTRIBUTION ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-chart-pie text-purple me-2"></i>V2 Score buckets (24h)
+            <HelpIcon Text="Distribuce score 0-10 pro dev wallety. Score 7-10 = experienced safe dev, 4-6 = neutral, 0-3 = serial rugger / fresh wallet / drained. Threshold 7 pro buy decision." />
+        </h3>
+        <div class="card pipe-card mb-3">
+            <div class="card-body py-2">
+                @if (_v2Buckets.High + _v2Buckets.Mid + _v2Buckets.Low == 0)
+                {
+                    <div class="text-muted small text-center py-2">Čekám na V2 výsledky (jen pro V1 PASS tokeny)...</div>
+                }
+                else
+                {
+                    var v2Total = _v2Buckets.High + _v2Buckets.Mid + _v2Buckets.Low;
+                    <div class="reason-bars">
+                        <div class="reason-row">
+                            <span class="reason-label">7-10 (good dev)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-pass" style="width:@((100.0*_v2Buckets.High/v2Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v2Buckets.High</span>
+                            <span class="reason-pct text-muted">@((100.0*_v2Buckets.High/v2Total).ToString("0.0"))%</span>
+                        </div>
+                        <div class="reason-row">
+                            <span class="reason-label">4-6 (neutral)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-warn" style="width:@((100.0*_v2Buckets.Mid/v2Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v2Buckets.Mid</span>
+                            <span class="reason-pct text-muted">@((100.0*_v2Buckets.Mid/v2Total).ToString("0.0"))%</span>
+                        </div>
+                        <div class="reason-row">
+                            <span class="reason-label">0-3 (rugger/risky)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-fail" style="width:@((100.0*_v2Buckets.Low/v2Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v2Buckets.Low</span>
+                            <span class="reason-pct text-muted">@((100.0*_v2Buckets.Low/v2Total).ToString("0.0"))%</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== PHASE 2: V2 DEV WALLET RECENT CHECKS ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-user-search text-purple me-2"></i>Phase 2: V2 Dev Wallet checks
+            <HelpIcon Text="Pro každý token co prošel V1 spočítáme score 0-10 dev walletu. Faktory: lifetime token count (RPC), 24h burst (DB), wallet age, SOL balance. Cílíme na devy >7." />
+        </h3>
+        <div class="card pipe-card h-debug-stream">
+            <div class="card-header py-2 px-2">
+                <strong>Posledních @_v2Recent.Count checků</strong>
+                <span class="badge bg-purple ms-2">getSignaturesForAddress + getBalance</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="v2-grid">
+                    <div class="v2-head">
+                        <span>Čas</span>
+                        <span>Mint</span>
+                        <span>Dev wallet</span>
+                        <span>Total tx</span>
+                        <span>24h</span>
+                        <span>Age (d)</span>
+                        <span>SOL</span>
+                        <span>Score</span>
+                        <span>Reasons</span>
+                        <span>Doba</span>
+                    </div>
+                    @if (_v2Recent.Count == 0)
+                    {
+                        <div class="text-center text-muted py-4 small">
+                            <i class="ti ti-loader-2 fs-1 d-block mb-2"></i>
+                            Čekám na první V2 check (jen pro tokeny co prošly V1 — ~70% z firehose)
+                        </div>
+                    }
+                    @foreach (var c in _v2Recent)
+                    {
+                        <div class="v2-row">
+                            <span class="raw-time">@c.CheckedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span>
+                            <span class="raw-source font-monospace small" title="@c.Mint">@(c.Mint.Length > 8 ? c.Mint[..4] + "…" + c.Mint[^4..] : c.Mint)</span>
+                            <span class="raw-source font-monospace small" title="@c.DevWallet">@(c.DevWallet.Length > 8 ? c.DevWallet[..4] + "…" + c.DevWallet[^4..] : c.DevWallet)</span>
+                            <span>@c.TotalTokensCount</span>
+                            <span>@c.RecentTokensCount</span>
+                            <span>@c.WalletAgeDays</span>
+                            <span class="font-monospace small">@c.SolBalance.ToString("0.000")</span>
+                            <span><span class="badge @ScoreBadgeClass(c.Score)">@c.Score</span></span>
+                            <span class="text-muted small" title="@c.Notes">@FormatV2Reasons((V2FailReason)c.FailReasons)</span>
+                            <span class="text-muted small">@c.DurationMs ms</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @code {
@@ -275,6 +406,12 @@
     private int _v1Last1h;
     private List<V1SecurityCheckEntity> _v1Recent = new();
     private List<(string Label, int Count, double Pct, string Css)> _v1ReasonStats = new();
+    private int _v2Total;
+    private int _v2Good;
+    private int _v2Risky;
+    private int _v2Last1h;
+    private (int Low, int Mid, int High) _v2Buckets;
+    private List<V2DevWalletCheckEntity> _v2Recent = new();
     private DateTime _lastDbRefreshUtc = DateTime.MinValue;
 
     protected override async Task OnInitializedAsync()
@@ -322,6 +459,16 @@
             _v1Last1h = await v1Repo.CountSinceAsync(now.AddHours(-1));
             _v1Recent = (await v1Repo.GetRecentAsync(50)).ToList();
             _v1ReasonStats = await ComputeReasonStatsAsync(v1Repo);
+
+            var v2Repo = scope.ServiceProvider.GetRequiredService<IV2DevWalletRepository>();
+            _v2Total = await v2Repo.CountAsync();
+            _v2Good = await v2Repo.CountByScoreSinceAsync(now.AddHours(-24), 7);
+            _v2Risky = (await v2Repo.CountSinceAsync(now.AddHours(-24)))
+                       - await v2Repo.CountByScoreSinceAsync(now.AddHours(-24), 5);
+            _v2Last1h = await v2Repo.CountSinceAsync(now.AddHours(-1));
+            _v2Buckets = await v2Repo.GetScoreBucketsAsync(24);
+            _v2Recent = (await v2Repo.GetRecentAsync(50)).ToList();
+
             _lastDbRefreshUtc = now;
         }
         catch
@@ -395,6 +542,31 @@
         var c = counters.GetValueOrDefault(flag);
         if (c == 0) return;
         rows.Add((label, c, 100.0 * c / total, css));
+    }
+
+    private static string ScoreBadgeClass(int score) => score switch
+    {
+        >= 7 => "bg-green",
+        >= 5 => "bg-yellow",
+        >= 3 => "bg-orange",
+        _ => "bg-red"
+    };
+
+    private static string FormatV2Reasons(V2FailReason reasons)
+    {
+        if (reasons == V2FailReason.None) return "—";
+        var parts = new List<string>();
+        if (reasons.HasFlag(V2FailReason.SerialCreatorExtreme)) parts.Add("serial>50");
+        if (reasons.HasFlag(V2FailReason.SerialCreatorHigh)) parts.Add("serial>20");
+        if (reasons.HasFlag(V2FailReason.BurstCreatorExtreme)) parts.Add("burst>5");
+        if (reasons.HasFlag(V2FailReason.BurstCreatorMild)) parts.Add("burst>2");
+        if (reasons.HasFlag(V2FailReason.BrandNewWallet)) parts.Add("brand-new");
+        if (reasons.HasFlag(V2FailReason.YoungWallet)) parts.Add("young");
+        if (reasons.HasFlag(V2FailReason.DrainedWallet)) parts.Add("drained");
+        if (reasons.HasFlag(V2FailReason.SignaturesRpcUnavailable)) parts.Add("rpc-sigs");
+        if (reasons.HasFlag(V2FailReason.BalanceRpcUnavailable)) parts.Add("rpc-bal");
+        if (reasons.HasFlag(V2FailReason.Exception)) parts.Add("ex");
+        return string.Join(" ", parts);
     }
 
     private static string FormatReasons(V1FailReason reasons)

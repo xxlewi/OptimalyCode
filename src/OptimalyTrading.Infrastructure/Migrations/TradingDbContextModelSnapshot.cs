@@ -175,6 +175,67 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
                     b.ToTable("v1_security_checks", (string)null);
                 });
+
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.V2DevWalletCheckEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CheckedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("DevWallet")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FailReasons")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("RecentTokensCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("SolBalance")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<int>("TotalTokensCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WalletAgeDays")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id", "CheckedAtUtc");
+
+                    b.HasIndex("CheckedAtUtc");
+
+                    b.HasIndex("DevWallet");
+
+                    b.HasIndex("Mint");
+
+                    b.HasIndex("FailReasons", "CheckedAtUtc");
+
+                    b.HasIndex("Score", "CheckedAtUtc");
+
+                    b.ToTable("v2_dev_wallet_checks", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }

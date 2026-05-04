@@ -23,15 +23,18 @@ public sealed class V1SecurityCheckWorker : BackgroundService
     private static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(8);
 
     private readonly V1SecurityCheckQueue _queue;
+    private readonly IV2DevWalletQueue _v2Queue;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<V1SecurityCheckWorker> _logger;
 
     public V1SecurityCheckWorker(
         V1SecurityCheckQueue queue,
+        IV2DevWalletQueue v2Queue,
         IServiceScopeFactory scopeFactory,
         ILogger<V1SecurityCheckWorker> logger)
     {
         _queue = queue;
+        _v2Queue = v2Queue;
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
@@ -96,5 +99,12 @@ public sealed class V1SecurityCheckWorker : BackgroundService
         };
 
         await repo.AddAsync(entity, ct);
+
+        // Phase 2 chain: pokud V1 PASS → enqueue V2 dev wallet check.
+        // FAIL preskocime — usetrime RPC volani pro tokeny ktere uz odmitneme.
+        if (result.PassedV1 && !string.IsNullOrEmpty(req.DevWallet))
+        {
+            _v2Queue.Enqueue(new V2CheckRequest(req.Mint, req.DevWallet));
+        }
     }
 }

@@ -7,6 +7,7 @@ public sealed class TradingDbContext : DbContext
 {
     public DbSet<PumpPortalCreateEventEntity> PumpPortalCreateEvents => Set<PumpPortalCreateEventEntity>();
     public DbSet<V1SecurityCheckEntity> V1SecurityChecks => Set<V1SecurityCheckEntity>();
+    public DbSet<V2DevWalletCheckEntity> V2DevWalletChecks => Set<V2DevWalletCheckEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -14,6 +15,7 @@ public sealed class TradingDbContext : DbContext
     {
         ConfigurePumpPortalEvents(modelBuilder);
         ConfigureV1SecurityChecks(modelBuilder);
+        ConfigureV2DevWalletChecks(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -72,6 +74,31 @@ public sealed class TradingDbContext : DbContext
             b.HasIndex(x => x.CheckedAtUtc);
             b.HasIndex(x => x.Mint);
             b.HasIndex(x => new { x.PassedV1, x.CheckedAtUtc });
+            b.HasIndex(x => new { x.FailReasons, x.CheckedAtUtc });
+        });
+    }
+
+    private static void ConfigureV2DevWalletChecks(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<V2DevWalletCheckEntity>(b =>
+        {
+            b.ToTable("v2_dev_wallet_checks");
+            // Composite PK pripraveny na hypertable.
+            b.HasKey(x => new { x.Id, x.CheckedAtUtc });
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.CheckedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.DevWallet).HasMaxLength(64).IsRequired();
+            b.Property(x => x.SolBalance).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(512);
+            b.Property(x => x.Score).IsRequired();
+            b.Property(x => x.FailReasons).IsRequired();
+
+            b.HasIndex(x => x.CheckedAtUtc);
+            b.HasIndex(x => x.Mint);
+            b.HasIndex(x => x.DevWallet);
+            b.HasIndex(x => new { x.Score, x.CheckedAtUtc });
             b.HasIndex(x => new { x.FailReasons, x.CheckedAtUtc });
         });
     }

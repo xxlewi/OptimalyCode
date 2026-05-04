@@ -146,8 +146,8 @@ public sealed class PumpPortalClient : BackgroundService, IPumpPortalClient
             await repo.AddAsync(entity, ct);
             Interlocked.Increment(ref _totalPersisted);
 
-            // Phase 1: enqueue V1 bezpecnostni check
-            _v1Queue.Enqueue(new V1CheckRequest(entity.Mint, entity.BondingCurveKey));
+            // Phase 1: enqueue V1 bezpecnostni check (s dev walletem pro pripadny V2 chain)
+            _v1Queue.Enqueue(new V1CheckRequest(entity.Mint, entity.BondingCurveKey, entity.TraderPublicKey));
         }
         catch (Exception ex)
         {

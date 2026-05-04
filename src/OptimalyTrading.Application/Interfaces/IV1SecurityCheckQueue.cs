@@ -14,4 +14,4 @@ public interface IV1SecurityCheckQueue
     int DroppedDuplicates { get; }
 }
 
-public sealed record V1CheckRequest(string Mint, string BondingCurveKey);
+public sealed record V1CheckRequest(string Mint, string BondingCurveKey, string DevWallet);

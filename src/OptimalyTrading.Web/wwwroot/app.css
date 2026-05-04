@@ -667,6 +667,45 @@ tr.rating-missed-gem { background: rgba(234, 179, 8, 0.06); }
     background: rgba(77, 171, 247, 0.06);
 }
 
+/* ===== V2 DEV WALLET GRID ===== */
+.v2-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.v2-head,
+.v2-row {
+    display: grid;
+    grid-template-columns: 80px 110px 110px 70px 50px 60px 80px 60px 1fr 70px;
+    gap: 8px;
+    padding: 5px 12px;
+    align-items: center;
+    font-size: 0.78rem;
+}
+
+.v2-head {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 7px;
+    padding-bottom: 7px;
+    position: sticky;
+    top: 0;
+    background: var(--tblr-body-bg);
+    z-index: 5;
+}
+
+.v2-row {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.v2-row:hover {
+    background: rgba(174, 0, 255, 0.06);
+}
+
 /* ===== V1 REASONS DISTRIBUTION ===== */
 .reason-bars {
     display: flex;

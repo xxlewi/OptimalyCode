@@ -47,4 +47,7 @@ public sealed class PumpPortalEventRepository : IPumpPortalEventRepository
 
     public Task<int> CountSinceAsync(DateTime sinceUtc, CancellationToken ct = default) =>
         _db.PumpPortalCreateEvents.CountAsync(e => e.ReceivedAtUtc >= sinceUtc, ct);
+
+    public Task<int> CountByDevWalletSinceAsync(string devWallet, DateTime sinceUtc, CancellationToken ct = default) =>
+        _db.PumpPortalCreateEvents.CountAsync(e => e.TraderPublicKey == devWallet && e.ReceivedAtUtc >= sinceUtc, ct);
 }
