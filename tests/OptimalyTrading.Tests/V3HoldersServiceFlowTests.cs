@@ -100,5 +100,22 @@ public class V3HoldersServiceFlowTests
 
         public Task<TokenSupplyInfo?> GetSupplyAsync(string mint, CancellationToken ct = default) =>
             Task.FromResult(_supply);
+
+        public Task<IReadOnlyDictionary<string, string>?> GetTokenAccountOwnersAsync(IReadOnlyList<string> tokenAccountAddresses, CancellationToken ct = default)
+        {
+            // Pro testy: vratime OwnerAddress z _holders pokud TokenHolder uz mel owner naplneny.
+            var map = new Dictionary<string, string>();
+            if (_holders != null)
+            {
+                foreach (var h in _holders)
+                {
+                    if (!string.IsNullOrEmpty(h.OwnerAddress) && tokenAccountAddresses.Contains(h.TokenAccountAddress))
+                    {
+                        map[h.TokenAccountAddress] = h.OwnerAddress;
+                    }
+                }
+            }
+            return Task.FromResult<IReadOnlyDictionary<string, string>?>(map);
+        }
     }
 }

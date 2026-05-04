@@ -16,6 +16,13 @@ public interface ISolanaHoldersQuery
     /// Vrátí celkový supply tokenu (raw u64 amount) nebo null pokud RPC selhal.
     /// </summary>
     Task<TokenSupplyInfo?> GetSupplyAsync(string mint, CancellationToken ct = default);
+
+    /// <summary>
+    /// Batch lookup ownerů pro N token accounts (přes getMultipleAccounts).
+    /// Vrací mapu tokenAccountAddress → ownerAddress. Token accounts co nejsou v mapě
+    /// = unknown owner (RPC failed nebo neznámý layout).
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>?> GetTokenAccountOwnersAsync(IReadOnlyList<string> tokenAccountAddresses, CancellationToken ct = default);
 }
 
 /// <summary>Reprezentace token holder accountu (ne owner wallet — token account).</summary>

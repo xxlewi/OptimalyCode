@@ -63,14 +63,75 @@ public sealed class SolnetHoldersQuery : ISolanaHoldersQuery
         return null;
     }
 
+    public async Task<IReadOnlyDictionary<string, string>?> GetTokenAccountOwnersAsync(IReadOnlyList<string> tokenAccountAddresses, CancellationToken ct = default)
+    {
+        if (tokenAccountAddresses.Count == 0) return new Dictionary<string, string>();
+
+        var attempt = await _rpc.GetMultipleAccountsAsync(
+            tokenAccountAddresses.ToList(),
+            commitment: Commitment.Confirmed);
+        // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
+        if (attempt.WasSuccessful && attempt.Result?.Value != null)
+        {
+            return MapOwners(tokenAccountAddresses, attempt.Result.Value);
+        }
+
+        foreach (var delay in RetryDelays)
+        {
+            try { await Task.Delay(delay, ct); }
+            catch (OperationCanceledException) { return null; }
+
+            attempt = await _rpc.GetMultipleAccountsAsync(
+                tokenAccountAddresses.ToList(),
+                commitment: Commitment.Confirmed);
+            // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
+            if (attempt.WasSuccessful && attempt.Result?.Value != null)
+            {
+                return MapOwners(tokenAccountAddresses, attempt.Result.Value);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Map token account addresses → owner addresses.
+    /// SPL Token Account layout (165 bytes): bytes 0-31 = mint, 32-63 = owner.
+    /// Vraci jen accounts kde umime spravne parsovat owner (zbytek se vyradi).
+    /// </summary>
+    private static IReadOnlyDictionary<string, string> MapOwners(
+        IReadOnlyList<string> addresses,
+        IReadOnlyList<Solnet.Rpc.Models.AccountInfo> accounts)
+    {
+        var map = new Dictionary<string, string>();
+        for (var i = 0; i < addresses.Count && i < accounts.Count; i++)
+        {
+            var account = accounts[i];
+            if (account?.Data == null || account.Data.Count == 0) continue;
+
+            try
+            {
+                var rawData = Convert.FromBase64String(account.Data[0]);
+                if (rawData.Length < 64) continue;
+
+                // Owner = bytes 32-63 (Pubkey 32 bytes), encoded jako base58.
+                var ownerBytes = new byte[32];
+                Array.Copy(rawData, 32, ownerBytes, 0, 32);
+                var ownerBase58 = Solnet.Wallet.Utilities.Encoders.Base58.EncodeData(ownerBytes);
+                map[addresses[i]] = ownerBase58;
+            }
+            catch
+            {
+                // skip — invalid layout
+            }
+        }
+        return map;
+    }
+
     private static List<TokenHolder> Map(IReadOnlyList<Solnet.Rpc.Models.LargeTokenAccount> accounts) =>
         accounts.Select(a => new TokenHolder(
             TokenAccountAddress: a.Address ?? "",
-            // getTokenLargestAccounts vraci jen token account address, NE owner.
-            // Owner zjistime az pri parsovani v V3HoldersService (potrebuje extra getAccountInfo per token account).
-            // Optimalizace: kvuli rychlosti pouzijeme TokenAccountAddress jako identifikator pozice
-            // a checkujeme pouze zname accounty (bondingCurveKey + ATA(devWallet, mint)).
-            OwnerAddress: a.Address ?? "",
+            // OwnerAddress zustava prazdny — zjistime az batch via GetTokenAccountOwnersAsync.
+            OwnerAddress: "",
             UiAmount: a.AmountDecimal
         )).ToList();
 

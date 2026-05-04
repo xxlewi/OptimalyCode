@@ -64,7 +64,22 @@ public sealed class V3HoldersService : IV3HoldersService
             if (holders != null && supply != null && supply.UiAmount > 0m)
             {
                 holdersTopN = holders.Count;
-                ComputePercentages(holders, supply.UiAmount, devWallet, bondingCurveKey,
+
+                // 2-step lookup: getTokenLargestAccounts vraci TOKEN ACCOUNT addresses.
+                // Pro identifikaci dev wallet/bonding curve PDA potrebujeme owner addresses.
+                // Batch via getMultipleAccounts.
+                var addresses = holders.Select(h => h.TokenAccountAddress).Where(a => !string.IsNullOrEmpty(a)).ToList();
+                var owners = await _holdersQuery.GetTokenAccountOwnersAsync(addresses, ct);
+                var ownersWithFallback = owners ?? new Dictionary<string, string>();
+
+                // Resolve owner pro každý holder.
+                var resolvedHolders = holders.Select(h => new TokenHolder(
+                    TokenAccountAddress: h.TokenAccountAddress,
+                    OwnerAddress: ownersWithFallback.TryGetValue(h.TokenAccountAddress, out var o) ? o : "",
+                    UiAmount: h.UiAmount
+                )).ToList();
+
+                ComputePercentages(resolvedHolders, supply.UiAmount, devWallet, bondingCurveKey,
                     out top10Pct, out devPct, out bcPct, out topNonDevBcPct);
             }
 
