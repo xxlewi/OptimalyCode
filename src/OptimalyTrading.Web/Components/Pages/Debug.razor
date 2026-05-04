@@ -647,103 +647,6 @@
         </div>
     </div>
 
-    <!-- ===== PHASE 5: V5 SMART MONEY ===== -->
-    <div class="col-12">
-        <h3 class="m-0 mb-2">
-            <i class="ti ti-coin text-blue me-2"></i>V5 Score buckets (24h)
-            <HelpIcon Text="V5 Smart Money score 0-10. Vyšší = víc známých KOL/whale/smart wallets koupilo token. Cluster bonus za 2+/3+ smart wallets současně. Negative pokud known developer (rugger)." />
-        </h3>
-        <div class="card pipe-card mb-3">
-            <div class="card-body py-2">
-                @if (_v5Buckets.High + _v5Buckets.Mid + _v5Buckets.Low == 0)
-                {
-                    <div class="text-muted small text-center py-2">Čekám na V5 výsledky... (V3 score ≥ 5 → V5 check po smart wallet seedu)</div>
-                }
-                else
-                {
-                    var v5Total = _v5Buckets.High + _v5Buckets.Mid + _v5Buckets.Low;
-                    <div class="reason-bars">
-                        <div class="reason-row">
-                            <span class="reason-label">7-10 (smart cluster)</span>
-                            <div class="reason-bar-track">
-                                <div class="reason-bar-fill bar-pass" style="width:@((100.0*_v5Buckets.High/v5Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
-                            </div>
-                            <span class="reason-count">@_v5Buckets.High</span>
-                            <span class="reason-pct text-muted">@((100.0*_v5Buckets.High/v5Total).ToString("0.0"))%</span>
-                        </div>
-                        <div class="reason-row">
-                            <span class="reason-label">4-6 (some smart)</span>
-                            <div class="reason-bar-track">
-                                <div class="reason-bar-fill bar-warn" style="width:@((100.0*_v5Buckets.Mid/v5Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
-                            </div>
-                            <span class="reason-count">@_v5Buckets.Mid</span>
-                            <span class="reason-pct text-muted">@((100.0*_v5Buckets.Mid/v5Total).ToString("0.0"))%</span>
-                        </div>
-                        <div class="reason-row">
-                            <span class="reason-label">0-3 (no smart / dev)</span>
-                            <div class="reason-bar-track">
-                                <div class="reason-bar-fill bar-fail" style="width:@((100.0*_v5Buckets.Low/v5Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
-                            </div>
-                            <span class="reason-count">@_v5Buckets.Low</span>
-                            <span class="reason-pct text-muted">@((100.0*_v5Buckets.Low/v5Total).ToString("0.0"))%</span>
-                        </div>
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-
-    <div class="col-12">
-        <h3 class="m-0 mb-2">
-            <i class="ti ti-coin text-blue me-2"></i>Phase 5: V5 Smart Money checks
-            <HelpIcon Text="Pro každý token zkontroluje, kolik známých smart wallets ho koupilo. KOL +2, Whale +3, SmartMoney +3, Sniper +1. 2+ wallets cluster bonus, 3+ strong. Developer (rugger) -3." />
-        </h3>
-        <div class="card pipe-card h-debug-stream">
-            <div class="card-header py-2 px-2">
-                <strong>Posledních @_v5Recent.Count checků</strong>
-                <span class="badge bg-blue ms-2">smart wallet match</span>
-            </div>
-            <div class="card-body p-0 pipe-scroll">
-                <div class="v5-grid">
-                    <div class="v5-head">
-                        <span>Čas</span>
-                        <span>Mint</span>
-                        <span>KOL</span>
-                        <span>Whale</span>
-                        <span>Smart</span>
-                        <span>Sniper</span>
-                        <span>Dev</span>
-                        <span>Total</span>
-                        <span>Score</span>
-                        <span>Doba</span>
-                    </div>
-                    @if (_v5Recent.Count == 0)
-                    {
-                        <div class="text-center text-muted py-4 small">
-                            <i class="ti ti-loader-2 fs-1 d-block mb-2"></i>
-                            Čekám na první V5 check (V3 PASS ≥5 + smart wallets seedované)
-                        </div>
-                    }
-                    @foreach (var c in _v5Recent)
-                    {
-                        <div class="v5-row">
-                            <span class="raw-time">@c.CheckedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span>
-                            <span class="raw-source font-monospace small" title="@c.Mint">@(c.Mint.Length > 8 ? c.Mint[..4] + "…" + c.Mint[^4..] : c.Mint)</span>
-                            <span class="@(c.KolBuysCount > 0 ? "text-cyan" : "text-muted")">@c.KolBuysCount</span>
-                            <span class="@(c.WhaleBuysCount > 0 ? "text-blue" : "text-muted")">@c.WhaleBuysCount</span>
-                            <span class="@(c.SmartMoneyBuysCount > 0 ? "text-green" : "text-muted")">@c.SmartMoneyBuysCount</span>
-                            <span class="@(c.SniperBuysCount > 0 ? "text-yellow" : "text-muted")">@c.SniperBuysCount</span>
-                            <span class="@(c.DeveloperFlagsCount > 0 ? "text-red" : "text-muted")">@c.DeveloperFlagsCount</span>
-                            <span><strong>@c.TotalSmartBuyers</strong></span>
-                            <span><span class="badge @ScoreBadgeClass(c.Score)">@c.Score</span></span>
-                            <span class="text-muted small">@c.DurationMs ms</span>
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- ===== PHASE 4: V4 ACCURACY REPORT (self-backtest po 1h) ===== -->
     <div class="col-12">
         <h3 class="m-0 mb-2">
@@ -848,6 +751,104 @@
                                 }
                             </span>
                             <span class="text-muted small" title="@c.Notes">@FormatV4Signal((V4Signal)c.Signal)</span>
+                            <span class="text-muted small">@c.DurationMs ms</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== PHASE 5: V5 SMART MONEY DISTRIBUTION ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-coin text-blue me-2"></i>V5 Score buckets (24h)
+            <HelpIcon Text="V5 Smart Money score 0-10. Vyšší = víc známých KOL/whale/smart wallets koupilo token. Cluster bonus za 2+/3+ smart wallets současně. Negative pokud known developer (rugger)." />
+        </h3>
+        <div class="card pipe-card mb-3">
+            <div class="card-body py-2">
+                @if (_v5Buckets.High + _v5Buckets.Mid + _v5Buckets.Low == 0)
+                {
+                    <div class="text-muted small text-center py-2">Čekám na V5 výsledky... (V3 score ≥ 5 → V5 check po 10min settle delay)</div>
+                }
+                else
+                {
+                    var v5Total = _v5Buckets.High + _v5Buckets.Mid + _v5Buckets.Low;
+                    <div class="reason-bars">
+                        <div class="reason-row">
+                            <span class="reason-label">7-10 (smart cluster)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-pass" style="width:@((100.0*_v5Buckets.High/v5Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v5Buckets.High</span>
+                            <span class="reason-pct text-muted">@((100.0*_v5Buckets.High/v5Total).ToString("0.0"))%</span>
+                        </div>
+                        <div class="reason-row">
+                            <span class="reason-label">4-6 (some smart)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-warn" style="width:@((100.0*_v5Buckets.Mid/v5Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v5Buckets.Mid</span>
+                            <span class="reason-pct text-muted">@((100.0*_v5Buckets.Mid/v5Total).ToString("0.0"))%</span>
+                        </div>
+                        <div class="reason-row">
+                            <span class="reason-label">0-3 (no smart / dev)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-fail" style="width:@((100.0*_v5Buckets.Low/v5Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v5Buckets.Low</span>
+                            <span class="reason-pct text-muted">@((100.0*_v5Buckets.Low/v5Total).ToString("0.0"))%</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== PHASE 5: V5 SMART MONEY RECENT CHECKS ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-coin text-blue me-2"></i>Phase 5: V5 Smart Money checks
+            <HelpIcon Text="Pro každý token zkontroluje, kolik známých smart wallets ho koupilo. KOL +2, Whale +3, SmartMoney +3, Sniper +1. 2+ wallets cluster bonus, 3+ strong. Developer (rugger) -3." />
+        </h3>
+        <div class="card pipe-card h-debug-stream">
+            <div class="card-header py-2 px-2">
+                <strong>Posledních @_v5Recent.Count checků</strong>
+                <span class="badge bg-blue ms-2">smart wallet match</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="v5-grid">
+                    <div class="v5-head">
+                        <span>Čas</span>
+                        <span>Mint</span>
+                        <span>KOL</span>
+                        <span>Whale</span>
+                        <span>Smart</span>
+                        <span>Sniper</span>
+                        <span>Dev</span>
+                        <span>Total</span>
+                        <span>Score</span>
+                        <span>Doba</span>
+                    </div>
+                    @if (_v5Recent.Count == 0)
+                    {
+                        <div class="text-center text-muted py-4 small">
+                            <i class="ti ti-loader-2 fs-1 d-block mb-2"></i>
+                            Čekám na první V5 check (V3 PASS ≥5 + 10min settle, smart wallets seedované)
+                        </div>
+                    }
+                    @foreach (var c in _v5Recent)
+                    {
+                        <div class="v5-row">
+                            <span class="raw-time">@c.CheckedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span>
+                            <span class="raw-source font-monospace small" title="@c.Mint">@(c.Mint.Length > 8 ? c.Mint[..4] + "…" + c.Mint[^4..] : c.Mint)</span>
+                            <span class="@(c.KolBuysCount > 0 ? "text-cyan" : "text-muted")">@c.KolBuysCount</span>
+                            <span class="@(c.WhaleBuysCount > 0 ? "text-blue" : "text-muted")">@c.WhaleBuysCount</span>
+                            <span class="@(c.SmartMoneyBuysCount > 0 ? "text-green" : "text-muted")">@c.SmartMoneyBuysCount</span>
+                            <span class="@(c.SniperBuysCount > 0 ? "text-yellow" : "text-muted")">@c.SniperBuysCount</span>
+                            <span class="@(c.DeveloperFlagsCount > 0 ? "text-red" : "text-muted")">@c.DeveloperFlagsCount</span>
+                            <span><strong>@c.TotalSmartBuyers</strong></span>
+                            <span><span class="badge @ScoreBadgeClass(c.Score)">@c.Score</span></span>
                             <span class="text-muted small">@c.DurationMs ms</span>
                         </div>
                     }

@@ -25,17 +25,12 @@ public sealed class V3HoldersWorker : BackgroundService
     private readonly bool _v4Enabled;
     private readonly int _v4MinV3Score;
     private readonly IV4SubscriptionManager _v4SubscriptionManager;
-    private readonly bool _v5Enabled;
-    private readonly int _v5MinV3Score;
-    private readonly IV5SmartMoneyQueue _v5Queue;
-
     public V3HoldersWorker(
         V3HoldersQueue queue,
         IServiceScopeFactory scopeFactory,
         ILogger<V3HoldersWorker> logger,
         IOptions<SolanaOptions> options,
-        IV4SubscriptionManager v4SubscriptionManager,
-        IV5SmartMoneyQueue v5Queue)
+        IV4SubscriptionManager v4SubscriptionManager)
     {
         _queue = queue;
         _scopeFactory = scopeFactory;
@@ -44,9 +39,6 @@ public sealed class V3HoldersWorker : BackgroundService
         _v4Enabled = options.Value.V4Enabled;
         _v4MinV3Score = options.Value.V4MinV3Score;
         _v4SubscriptionManager = v4SubscriptionManager;
-        _v5Enabled = options.Value.V5Enabled;
-        _v5MinV3Score = options.Value.V5MinV3Score;
-        _v5Queue = v5Queue;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -128,11 +120,9 @@ public sealed class V3HoldersWorker : BackgroundService
             }
         }
 
-        // V3 → V5 chain: tokeny s V3 ≥ V5MinV3Score → smart money check.
-        if (_v5Enabled && result.Score >= _v5MinV3Score)
-        {
-            _v5Queue.Enqueue(new Application.Models.V5CheckRequest(req.Mint));
-        }
+        // V3 → V5 chain je periodic scan (V5SmartMoneyWorker), ne queue.
+        // Důvod: V5 vyžaduje 10+ min settle delay aby V4 stream stihl posbírat trades.
+        // Sériová queue by trvala N×10min. Worker scanuje DB sám.
 
         // Retry po RPC failure
         var rpcFailed = result.FailReasons.HasFlag(V3FailReason.HoldersRpcUnavailable)
