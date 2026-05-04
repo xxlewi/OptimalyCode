@@ -15,6 +15,7 @@ public class V3HoldersServiceFlowTests
     private static V3HoldersService CreateService(IReadOnlyList<TokenHolder>? holders, TokenSupplyInfo? supply) =>
         new V3HoldersService(
             new FakeHoldersQuery(holders, supply),
+            new MintHoldersCache(),
             NullLogger<V3HoldersService>.Instance,
             Options.Create(new SolanaOptions()));
 
@@ -36,8 +37,11 @@ public class V3HoldersServiceFlowTests
 
         Assert.True(result.BondingCurvePct > 90m);
         Assert.True(result.FailReasons.HasFlag(V3FailReason.BondingCurveStuck));
-        // 10 - 2 (BC stuck) + 1 (top10 organic <20% diversified) = 9
-        Assert.Equal(9, result.Score);
+        // Sprint 3.5: BC > 50% = fresh phase → top10/whale penalty NEAPLIKUJE.
+        // 10 - 2 (BC stuck) = 8 (no top10 bonus ani penalty pri fresh).
+        // Pokud organic top10 < goodPct (20%), bonus se taky neaplikuje pri fresh phase.
+        Assert.Equal(8, result.Score);
+        Assert.False(result.FailReasons.HasFlag(V3FailReason.Top10ConcentrationExtreme));
     }
 
     [Fact]

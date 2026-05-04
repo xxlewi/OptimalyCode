@@ -27,6 +27,8 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IV1SecurityCheckRepository, V1SecurityCheckRepository>();
         services.AddScoped<IV2DevWalletRepository, V2DevWalletRepository>();
         services.AddScoped<IV3HoldersRepository, V3HoldersRepository>();
+        services.AddScoped<ITokenScoreAggregator, TokenScoreAggregator>();
+        services.AddSingleton<IMintHoldersCache, MintHoldersCache>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
         services.Configure<SolanaOptions>(configuration.GetSection(SolanaOptions.SectionName));

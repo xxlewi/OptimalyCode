@@ -32,7 +32,17 @@ cp src/OptimalyTrading.Web/appsettings.Development.example.json \
    src/OptimalyTrading.Web/appsettings.Development.json
 ```
 
-Pro produkci přepiš `Solana:RpcUrl` na Helius/QuickNode (public mainnet je rate-limited).
+### Solana RPC volba
+
+| Provider | URL | Cena | Limit | Použití |
+|---|---|---|---|---|
+| **Public mainnet** ⚠️ | `https://api.mainnet-beta.solana.com` | $0 | **BLOKUJE getTokenLargestAccounts (429)** | NEpoužívat pro V3 |
+| **QuickNode docs-demo** | `https://docs-demo.solana-mainnet.quiknode.pro/` | $0 | 50 r/s, no SLA | Testing/development |
+| **Helius free tier** | `https://mainnet.helius-rpc.com/?api-key=...` | $0 | 1M req/měsíc, 200 r/s | Lokální dev (signup, no card) |
+| **Helius Developer** | (jako výše) | $49/mo | unlimited credits | **Production trading** |
+| **QuickNode Build** | (vlastní URL) | $49/mo | 25M credits | Alternative |
+
+Doporučená cesta: signup na [helius.dev](https://www.helius.dev/) (zdarma, no card) → vložit URL do `appsettings.Development.json`.
 
 ### 3) Migrace
 

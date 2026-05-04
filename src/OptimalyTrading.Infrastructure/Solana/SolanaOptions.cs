@@ -51,6 +51,13 @@ public sealed class V3ScoreThresholds
     public decimal BondingCurveMigratingPct { get; set; } = 5m;
 
     public decimal SingleWhalePct { get; set; } = 30m;
+
+    /// <summary>
+    /// Pokud BC drží > tohoto %, je token ve "fresh phase" — top10 koncentrace + single whale
+    /// jsou natural state (sniper boti dělají buys, nejsou ještě organic holders).
+    /// Při fresh phase top10/whale penalty se NEAPLIKUJE (false positive prevention).
+    /// </summary>
+    public decimal FreshPhaseBcThresholdPct { get; set; } = 50m;
 }
 
 /// <summary>
