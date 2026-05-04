@@ -95,12 +95,16 @@ public sealed class SolnetHoldersQuery : ISolanaHoldersQuery
 
     /// <summary>
     /// Map token account addresses → owner addresses.
-    /// SPL Token Account layout (165 bytes): bytes 0-31 = mint, 32-63 = owner.
+    /// SPL Token Account layout (165 bytes legacy SPL Token i Token-2022 base):
+    ///   bytes 0-31  = mint pubkey
+    ///   bytes 32-63 = owner pubkey  ← extrahujeme
+    ///   bytes 64-71 = amount (u64)
+    ///   ...
     /// Vraci jen accounts kde umime spravne parsovat owner (zbytek se vyradi).
     /// </summary>
-    private static IReadOnlyDictionary<string, string> MapOwners(
+    internal static IReadOnlyDictionary<string, string> MapOwners(
         IReadOnlyList<string> addresses,
-        IReadOnlyList<Solnet.Rpc.Models.AccountInfo> accounts)
+        IReadOnlyList<Solnet.Rpc.Models.AccountInfo?> accounts)
     {
         var map = new Dictionary<string, string>();
         for (var i = 0; i < addresses.Count && i < accounts.Count; i++)

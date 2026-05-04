@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Domain.Entities;
 using OptimalyTrading.Domain.Enums;
@@ -16,20 +17,22 @@ public sealed class V3HoldersWorker : BackgroundService
 {
     private const int ParallelWorkers = 4;
     private static readonly TimeSpan PerWorkerDelay = TimeSpan.FromMilliseconds(250);
-    private static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(5);
 
     private readonly V3HoldersQueue _queue;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<V3HoldersWorker> _logger;
+    private readonly TimeSpan _settleDelay;
 
     public V3HoldersWorker(
         V3HoldersQueue queue,
         IServiceScopeFactory scopeFactory,
-        ILogger<V3HoldersWorker> logger)
+        ILogger<V3HoldersWorker> logger,
+        IOptions<SolanaOptions> options)
     {
         _queue = queue;
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _settleDelay = TimeSpan.FromSeconds(Math.Max(0, options.Value.V3SettleDelaySeconds));
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -66,7 +69,7 @@ public sealed class V3HoldersWorker : BackgroundService
 
     private async Task ProcessAsync(V3CheckRequest req, CancellationToken ct)
     {
-        try { await Task.Delay(SettleDelay, ct); }
+        try { await Task.Delay(_settleDelay, ct); }
         catch (OperationCanceledException) { return; }
 
         using var scope = _scopeFactory.CreateScope();

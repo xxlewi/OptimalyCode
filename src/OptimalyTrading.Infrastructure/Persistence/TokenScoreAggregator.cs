@@ -55,4 +55,66 @@ public sealed class TokenScoreAggregator : ITokenScoreAggregator
             V3CheckedAtUtc: v3?.CheckedAtUtc
         );
     }
+
+    /// <summary>
+    /// Batch query: 3 single queries (1 per phase) s WHERE Mint IN (...) + per-mint latest.
+    /// Pro 100 mints = 3 round-trips (vs single GetScoreSheetAsync 100x = 300 round-trips).
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, TokenScoreSheet>> GetScoreSheetsBatchAsync(IReadOnlyList<string> mints, CancellationToken ct = default)
+    {
+        if (mints.Count == 0) return new Dictionary<string, TokenScoreSheet>();
+
+        // Query 1: V1 latest per mint
+        var v1Latest = await _db.V1SecurityChecks
+            .Where(x => mints.Contains(x.Mint))
+            .GroupBy(x => x.Mint)
+            .Select(g => g.OrderByDescending(x => x.CheckedAtUtc).First())
+            .Select(x => new { x.Mint, x.PassedV1, x.FailReasons, x.CheckedAtUtc })
+            .ToListAsync(ct);
+
+        // Query 2: V2 latest per mint
+        var v2Latest = await _db.V2DevWalletChecks
+            .Where(x => mints.Contains(x.Mint))
+            .GroupBy(x => x.Mint)
+            .Select(g => g.OrderByDescending(x => x.CheckedAtUtc).First())
+            .Select(x => new { x.Mint, x.Score, x.FailReasons, x.CheckedAtUtc, x.DevWallet })
+            .ToListAsync(ct);
+
+        // Query 3: V3 latest per mint
+        var v3Latest = await _db.V3HoldersChecks
+            .Where(x => mints.Contains(x.Mint))
+            .GroupBy(x => x.Mint)
+            .Select(g => g.OrderByDescending(x => x.CheckedAtUtc).First())
+            .Select(x => new { x.Mint, x.Score, x.FailReasons, x.CheckedAtUtc, x.DevWallet })
+            .ToListAsync(ct);
+
+        var v1Map = v1Latest.ToDictionary(x => x.Mint);
+        var v2Map = v2Latest.ToDictionary(x => x.Mint);
+        var v3Map = v3Latest.ToDictionary(x => x.Mint);
+
+        var result = new Dictionary<string, TokenScoreSheet>();
+        foreach (var mint in mints)
+        {
+            v1Map.TryGetValue(mint, out var v1);
+            v2Map.TryGetValue(mint, out var v2);
+            v3Map.TryGetValue(mint, out var v3);
+
+            if (v1 == null && v2 == null && v3 == null) continue;
+
+            result[mint] = new TokenScoreSheet(
+                Mint: mint,
+                DevWallet: v2?.DevWallet ?? v3?.DevWallet,
+                V1Passed: v1?.PassedV1,
+                V1FailReasons: v1?.FailReasons,
+                V2Score: v2?.Score,
+                V2FailReasons: v2?.FailReasons,
+                V3Score: v3?.Score,
+                V3FailReasons: v3?.FailReasons,
+                V1CheckedAtUtc: v1?.CheckedAtUtc,
+                V2CheckedAtUtc: v2?.CheckedAtUtc,
+                V3CheckedAtUtc: v3?.CheckedAtUtc
+            );
+        }
+        return result;
+    }
 }

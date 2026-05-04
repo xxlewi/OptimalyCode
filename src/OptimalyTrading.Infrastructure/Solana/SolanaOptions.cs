@@ -28,6 +28,9 @@ public sealed class SolanaOptions
     /// <summary>V1 worker settle delay — počká před prvním RPC voláním aby Solana RPC mělo čas na propagaci po Pump.fun create eventu.</summary>
     public int V1SettleDelaySeconds { get; set; } = 8;
 
+    /// <summary>V3 worker settle delay — holders queries po V1 PASS. Default 5s.</summary>
+    public int V3SettleDelaySeconds { get; set; } = 5;
+
     /// <summary>V2 thresholdy pro score calculator — tunitelné bez recompile.</summary>
     public V2ScoreThresholds V2Thresholds { get; set; } = new();
 

@@ -6,6 +6,7 @@
 @inject IV2DevWalletQueue V2Queue
 @inject IV3HoldersQueue V3Queue
 @inject IDevWalletCache DevCache
+@inject IMintHoldersCache HoldersCache
 @implements IDisposable
 @using OptimalyTrading.Application.Interfaces
 @using OptimalyTrading.Domain.Entities
@@ -127,8 +128,8 @@
                 <div class="h3 mb-0 text-yellow">@V3Queue.PendingCount</div>
             </div>
             <div class="col">
-                <div class="text-muted small">V3 overflow</div>
-                <div class="h3 mb-0 text-orange">@V3Queue.OverflowCount</div>
+                <div class="text-muted small">V3 cache hit</div>
+                <div class="h3 mb-0 text-lime">@HoldersCache.HitRatePct.ToString("0.0")%</div>
             </div>
             <div class="col">
                 <div class="text-muted small">V3 za 1h</div>
