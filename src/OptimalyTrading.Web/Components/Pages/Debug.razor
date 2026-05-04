@@ -18,6 +18,72 @@
 
 <PageTitle>Debug — PumpPortal Stream</PageTitle>
 
+<!-- ===== MASTER TOKEN PROFILE DASHBOARD (Phase E) ===== -->
+<div class="card pipe-card mt-3 mb-3" style="border: 2px solid var(--tblr-cyan);">
+    <div class="card-header py-2 px-3 d-flex align-items-center" style="background: rgba(0, 200, 255, 0.05);">
+        <i class="ti ti-target text-cyan me-2 fs-3"></i>
+        <strong class="me-3">Token Detection Dashboard</strong>
+        <span class="text-muted small">Master per-token aggregát všech signálů V1+V2+V3+V4+V5 + network</span>
+        <span class="ms-auto">
+            <span class="badge bg-green me-1">@_profilesSignalCount SIGNAL</span>
+            <span class="badge bg-yellow me-1">@_profilesWatchCount WATCH</span>
+            <span class="badge bg-secondary">@_profilesSkipCount SKIP</span>
+        </span>
+    </div>
+    <div class="card-body p-0" style="max-height: 600px; overflow-y: auto;">
+        @if (_topProfiles.Count == 0)
+        {
+            <div class="text-center text-muted py-4 small">
+                <i class="ti ti-loader-2 fs-1 d-block mb-2"></i>
+                Čekám na první aggregator tick (5 min interval)...
+            </div>
+        }
+        else
+        {
+            <div class="profile-grid">
+                <div class="profile-head">
+                    <span>Status</span>
+                    <span>Mint / Symbol</span>
+                    <span>V1</span>
+                    <span>V2</span>
+                    <span>V3</span>
+                    <span>V4</span>
+                    <span>V5</span>
+                    <span>Cluster</span>
+                    <span>Similar</span>
+                    <span>Final</span>
+                    <span>Summary</span>
+                </div>
+                @foreach (var p in _topProfiles)
+                {
+                    var statusBadge = p.Status switch
+                    {
+                        2 => ("🟢 SIGNAL", "bg-green"),
+                        1 => ("🟡 WATCH", "bg-yellow"),
+                        _ => ("🔴 SKIP", "bg-red")
+                    };
+                    <div class="profile-row">
+                        <span><span class="badge @statusBadge.Item2">@statusBadge.Item1</span></span>
+                        <span class="font-monospace small" title="@p.Mint">
+                            <strong>@(p.Symbol.Length > 0 ? p.Symbol : "?")</strong>
+                            <span class="text-muted ms-1">@(p.Mint.Length > 8 ? p.Mint[..4] + "…" + p.Mint[^4..] : p.Mint)</span>
+                        </span>
+                        <span>@(p.PassedV1 ? "✓" : "✗")</span>
+                        <span><span class="badge @ScoreBadgeClass(p.V2Score)">@p.V2Score</span></span>
+                        <span><span class="badge @ScoreBadgeClass(p.V3Score)">@p.V3Score</span></span>
+                        <span><span class="badge @ScoreBadgeClass(p.V4Score)">@p.V4Score</span></span>
+                        <span><span class="badge @ScoreBadgeClass(p.V5Score)">@p.V5Score</span></span>
+                        <span class="font-monospace small">@p.ClusterMembersBought</span>
+                        <span class="font-monospace small">@p.SimilarTokensCount@(p.SimilarPumpedTokensCount > 0 ? $"/{p.SimilarPumpedTokensCount}🚀" : "")</span>
+                        <span><strong class="text-cyan">@p.FinalScore</strong></span>
+                        <span class="text-muted small">@p.Summary</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
 <!-- ===== DB STATS BAR ===== -->
 <div class="card stats-bar mt-3 mb-2">
     <div class="card-body py-2">
@@ -890,6 +956,10 @@
     private List<V4VelocityCheckEntity> _v4Recent = new();
     private int _v4MinV3Score = 7;
     private IReadOnlyList<V4AccuracyRow> _v4Accuracy = new List<V4AccuracyRow>();
+    private List<TokenProfileEntity> _topProfiles = new();
+    private int _profilesSignalCount;
+    private int _profilesWatchCount;
+    private int _profilesSkipCount;
     private int _v5Total;
     private int _v5Strong;
     private int _v5Last1h;
@@ -985,6 +1055,14 @@
             _v5TopHits = (await v5Repo.GetTopByScoreAsync(20, minScore: 1)).ToList();
             var swRepo = scope.ServiceProvider.GetRequiredService<ISmartWalletRepository>();
             _smartWalletsCount = await swRepo.CountAsync();
+
+            // Phase E: Master TokenProfile dashboard
+            var profileRepo = scope.ServiceProvider.GetRequiredService<ITokenProfileRepository>();
+            _topProfiles = (await profileRepo.GetTopByFinalScoreAsync(50, minScore: 1)).ToList();
+            var since24h = now.AddHours(-24);
+            _profilesSignalCount = await profileRepo.CountByStatusSinceAsync(2, since24h);
+            _profilesWatchCount = await profileRepo.CountByStatusSinceAsync(1, since24h);
+            _profilesSkipCount = await profileRepo.CountByStatusSinceAsync(0, since24h);
 
             _lastDbRefreshUtc = now;
         }
