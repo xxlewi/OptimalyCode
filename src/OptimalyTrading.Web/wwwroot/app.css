@@ -823,6 +823,45 @@ tr.rating-missed-gem { background: rgba(234, 179, 8, 0.06); }
     background: rgba(74, 144, 255, 0.08);
 }
 
+/* ===== V6 SOCIAL GRID ===== */
+.v6-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.v6-head,
+.v6-row {
+    display: grid;
+    grid-template-columns: 80px 110px 60px 70px 50px 100px 100px 60px 70px;
+    gap: 8px;
+    padding: 5px 12px;
+    align-items: center;
+    font-size: 0.78rem;
+}
+
+.v6-head {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 7px;
+    padding-bottom: 7px;
+    position: sticky;
+    top: 0;
+    background: var(--tblr-body-bg);
+    z-index: 5;
+}
+
+.v6-row {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.v6-row:hover {
+    background: rgba(174, 0, 255, 0.06);
+}
+
 /* ===== TOKEN PROFILE MASTER GRID ===== */
 .profile-grid {
     display: flex;
@@ -832,8 +871,8 @@ tr.rating-missed-gem { background: rgba(234, 179, 8, 0.06); }
 .profile-head,
 .profile-row {
     display: grid;
-    grid-template-columns: 100px 200px 30px 50px 50px 50px 50px 60px 70px 60px 1fr;
-    gap: 8px;
+    grid-template-columns: 100px 180px 30px 45px 45px 45px 45px 45px 80px 60px 60px 1fr;
+    gap: 6px;
     padding: 6px 12px;
     align-items: center;
     font-size: 0.78rem;

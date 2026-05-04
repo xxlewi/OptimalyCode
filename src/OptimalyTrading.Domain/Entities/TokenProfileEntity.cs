@@ -62,6 +62,14 @@ public sealed class TokenProfileEntity
     public int V5Score { get; set; }
     public int V5TotalSmartBuyers { get; set; }
 
+    // === V6 Social (Phase 6) ===
+    public int V6Score { get; set; }
+    public int V6Signal { get; set; }
+    public bool V6HasTwitter { get; set; }
+    public bool V6HasTelegram { get; set; }
+    public bool V6HasWebsite { get; set; }
+    public decimal? V6Volume24hUsd { get; set; }
+
     // === Network signals ===
     /// <summary>Kolik wallets z meaningful clusters (≥3 shared tokens) koupilo tento token.</summary>
     public int ClusterMembersBought { get; set; }

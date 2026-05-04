@@ -454,6 +454,13 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.V4DumpOutcomes).IsRequired();
             b.Property(x => x.V5Score).IsRequired();
             b.Property(x => x.V5TotalSmartBuyers).IsRequired();
+            // Phase 6 V6 Social
+            b.Property(x => x.V6Score).IsRequired();
+            b.Property(x => x.V6Signal).IsRequired();
+            b.Property(x => x.V6HasTwitter).IsRequired();
+            b.Property(x => x.V6HasTelegram).IsRequired();
+            b.Property(x => x.V6HasWebsite).IsRequired();
+            b.Property(x => x.V6Volume24hUsd).HasColumnType("numeric(38,2)");
             b.Property(x => x.ClusterMembersBought).IsRequired();
             b.Property(x => x.SimilarTokensCount).IsRequired();
             b.Property(x => x.SimilarPumpedTokensCount).IsRequired();

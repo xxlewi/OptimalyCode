@@ -49,8 +49,9 @@
                     <span>V3</span>
                     <span>V4</span>
                     <span>V5</span>
+                    <span>V6</span>
+                    <span>Social</span>
                     <span>Cluster</span>
-                    <span>Similar</span>
                     <span>Final</span>
                     <span>Summary</span>
                 </div>
@@ -73,8 +74,14 @@
                         <span><span class="badge @ScoreBadgeClass(p.V3Score)">@p.V3Score</span></span>
                         <span><span class="badge @ScoreBadgeClass(p.V4Score)">@p.V4Score</span></span>
                         <span><span class="badge @ScoreBadgeClass(p.V5Score)">@p.V5Score</span></span>
+                        <span><span class="badge @ScoreBadgeClass(p.V6Score)">@p.V6Score</span></span>
+                        <span class="small">
+                            @if (p.V6HasTwitter) { <span title="Twitter">🐦</span> }
+                            @if (p.V6HasTelegram) { <span title="Telegram">💬</span> }
+                            @if (p.V6HasWebsite) { <span title="Website">🌐</span> }
+                            @if (!p.V6HasTwitter && !p.V6HasTelegram && !p.V6HasWebsite) { <span class="text-muted">—</span> }
+                        </span>
                         <span class="font-monospace small">@p.ClusterMembersBought</span>
-                        <span class="font-monospace small">@p.SimilarTokensCount@(p.SimilarPumpedTokensCount > 0 ? $"/{p.SimilarPumpedTokensCount}🚀" : "")</span>
                         <span><strong class="text-cyan">@p.FinalScore</strong></span>
                         <span class="text-muted small">@p.Summary</span>
                     </div>
@@ -922,6 +929,102 @@
             </div>
         </div>
     </div>
+
+    <!-- ===== PHASE 6: V6 SOCIAL DISTRIBUTION ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-share text-purple me-2"></i>V6 Score buckets (24h)
+            <HelpIcon Text="V6 Social score 0-10. DexScreener API integration. Twitter/Telegram/Website +2 each, MultiChannel +2, Trending +2 (volume>$100K), Verified +1." />
+        </h3>
+        <div class="card pipe-card mb-3">
+            <div class="card-body py-2">
+                @if (_v6Buckets.High + _v6Buckets.Mid + _v6Buckets.Low == 0)
+                {
+                    <div class="text-muted small text-center py-2">Čekám na V6 výsledky... (V3 PASS ≥5 → DexScreener API check, ~5 min/batch 50)</div>
+                }
+                else
+                {
+                    var v6Total = _v6Buckets.High + _v6Buckets.Mid + _v6Buckets.Low;
+                    <div class="reason-bars">
+                        <div class="reason-row">
+                            <span class="reason-label">7-10 (multi-channel + trending)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-pass" style="width:@((100.0*_v6Buckets.High/v6Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v6Buckets.High</span>
+                            <span class="reason-pct text-muted">@((100.0*_v6Buckets.High/v6Total).ToString("0.0"))%</span>
+                        </div>
+                        <div class="reason-row">
+                            <span class="reason-label">4-6 (some social)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-warn" style="width:@((100.0*_v6Buckets.Mid/v6Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v6Buckets.Mid</span>
+                            <span class="reason-pct text-muted">@((100.0*_v6Buckets.Mid/v6Total).ToString("0.0"))%</span>
+                        </div>
+                        <div class="reason-row">
+                            <span class="reason-label">0-3 (anonymous spam)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-fail" style="width:@((100.0*_v6Buckets.Low/v6Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v6Buckets.Low</span>
+                            <span class="reason-pct text-muted">@((100.0*_v6Buckets.Low/v6Total).ToString("0.0"))%</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== PHASE 6: V6 SOCIAL RECENT CHECKS ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-share text-purple me-2"></i>Phase 6: V6 Social checks
+            <HelpIcon Text="DexScreener token info — pro každý V3 PASS token zjistí Twitter/Telegram/Website + 24h volume. Established projekty mají social setup, anonymous pump.fun spam typicky 0." />
+        </h3>
+        <div class="card pipe-card h-debug-stream">
+            <div class="card-header py-2 px-2">
+                <strong>Posledních @_v6Recent.Count checků</strong>
+                <span class="badge bg-purple ms-2">DexScreener API</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="v6-grid">
+                    <div class="v6-head">
+                        <span>Čas</span>
+                        <span>Mint</span>
+                        <span>Twitter</span>
+                        <span>Telegram</span>
+                        <span>Web</span>
+                        <span>Labels</span>
+                        <span>24h Vol $</span>
+                        <span>Score</span>
+                        <span>Doba</span>
+                    </div>
+                    @if (_v6Recent.Count == 0)
+                    {
+                        <div class="text-center text-muted py-4 small">
+                            <i class="ti ti-loader-2 fs-1 d-block mb-2"></i>
+                            Čekám na první V6 check (V3 PASS ≥5, batch 50/5min, rate limit 60/min)
+                        </div>
+                    }
+                    @foreach (var c in _v6Recent)
+                    {
+                        <div class="v6-row">
+                            <span class="raw-time">@c.CheckedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span>
+                            <span class="raw-source font-monospace small" title="@c.Mint">@(c.Mint.Length > 8 ? c.Mint[..4] + "…" + c.Mint[^4..] : c.Mint)</span>
+                            <span>@(string.IsNullOrEmpty(c.TwitterUrl) ? "—" : "🐦")</span>
+                            <span>@(string.IsNullOrEmpty(c.TelegramUrl) ? "—" : "💬")</span>
+                            <span>@(string.IsNullOrEmpty(c.WebsiteUrl) ? "—" : "🌐")</span>
+                            <span class="text-muted small">@(string.IsNullOrEmpty(c.Labels) ? "—" : c.Labels)</span>
+                            <span class="font-monospace small">@(c.Volume24hUsd.HasValue ? c.Volume24hUsd.Value.ToString("N0") : "—")</span>
+                            <span><span class="badge @ScoreBadgeClass(c.Score)">@c.Score</span></span>
+                            <span class="text-muted small">@c.DurationMs ms</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @code {
@@ -960,6 +1063,8 @@
     private int _profilesSignalCount;
     private int _profilesWatchCount;
     private int _profilesSkipCount;
+    private (int Low, int Mid, int High) _v6Buckets;
+    private List<V6SocialCheckEntity> _v6Recent = new();
     private int _v5Total;
     private int _v5Strong;
     private int _v5Last1h;
@@ -1063,6 +1168,10 @@
             _profilesSignalCount = await profileRepo.CountByStatusSinceAsync(2, since24h);
             _profilesWatchCount = await profileRepo.CountByStatusSinceAsync(1, since24h);
             _profilesSkipCount = await profileRepo.CountByStatusSinceAsync(0, since24h);
+
+            var v6Repo = scope.ServiceProvider.GetRequiredService<IV6SocialRepository>();
+            _v6Buckets = await v6Repo.GetScoreBucketsAsync(24);
+            _v6Recent = (await v6Repo.GetRecentAsync(50)).ToList();
 
             _lastDbRefreshUtc = now;
         }

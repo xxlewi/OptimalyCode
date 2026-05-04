@@ -133,6 +133,13 @@ public sealed class TokenProfileAggregator : BackgroundService
             .Select(g => g.OrderByDescending(c => c.CheckedAtUtc).First())
             .ToDictionaryAsync(c => c.Mint, c => c, ct);
 
+        // 6b) Latest V6 Social per mint (Phase 6).
+        var v6Map = await db.V6SocialChecks
+            .Where(c => mints.Contains(c.Mint))
+            .GroupBy(c => c.Mint)
+            .Select(g => g.OrderByDescending(c => c.CheckedAtUtc).First())
+            .ToDictionaryAsync(c => c.Mint, c => c, ct);
+
         // 7) Cluster members signal — kolik buyers tokenu jsou v cluster (aspoň 1 edge ≥ 3 shared).
         var clusterMembers = await db.WalletCoBuyerEdges
             .Where(e => e.SharedTokensCount >= 3)
@@ -180,6 +187,7 @@ public sealed class TokenProfileAggregator : BackgroundService
             v4Map.TryGetValue(v1.Mint, out var v4);
             v4Outcomes.TryGetValue(v1.Mint, out var v4Out);
             v5Map.TryGetValue(v1.Mint, out var v5);
+            v6Map.TryGetValue(v1.Mint, out var v6);
             clusterCountByMint.TryGetValue(v1.Mint, out var clusterCount);
             similarCountByMint.TryGetValue(v1.Mint, out var similar);
 
@@ -213,6 +221,12 @@ public sealed class TokenProfileAggregator : BackgroundService
                 V4DumpOutcomes = v4Out?.DumpCount ?? 0,
                 V5Score = v5?.Score ?? 0,
                 V5TotalSmartBuyers = v5?.TotalSmartBuyers ?? 0,
+                V6Score = v6?.Score ?? 0,
+                V6Signal = v6?.Signal ?? 0,
+                V6HasTwitter = !string.IsNullOrEmpty(v6?.TwitterUrl),
+                V6HasTelegram = !string.IsNullOrEmpty(v6?.TelegramUrl),
+                V6HasWebsite = !string.IsNullOrEmpty(v6?.WebsiteUrl),
+                V6Volume24hUsd = v6?.Volume24hUsd,
                 ClusterMembersBought = clusterCount,
                 SimilarTokensCount = similar.total,
                 SimilarPumpedTokensCount = similar.pumpRelated
@@ -260,6 +274,7 @@ public sealed class TokenProfileAggregator : BackgroundService
         var v3Pct = p.V3Score * 10;
         var v4Pct = p.V4Score * 10;
         var v5Pct = p.V5Score * 10;
+        var v6Pct = p.V6Score * 10;       // Phase 6 social
 
         // Network signal 0-100 — kombinace cluster + similarity.
         int networkPct = 0;
@@ -268,12 +283,13 @@ public sealed class TokenProfileAggregator : BackgroundService
         if (p.SimilarPumpedTokensCount >= 1) networkPct += 50; // follow-the-money
         networkPct = Math.Min(100, networkPct);
 
-        // Weighted final.
+        // Weighted final (V6 Social = 10%, ostatní rebalancováno).
         var weighted =
             0.15m * v2Pct +
             0.20m * v3Pct +
-            0.30m * v4Pct +
-            0.20m * v5Pct +
+            0.25m * v4Pct +
+            0.15m * v5Pct +
+            0.10m * v6Pct +
             0.15m * networkPct;
 
         var final = (int)Math.Round(weighted);
@@ -300,6 +316,7 @@ public sealed class TokenProfileAggregator : BackgroundService
     {
         var parts = new List<string>();
         if (p.V4PumpOutcomes >= 2) parts.Add($"pump x{p.V4PumpOutcomes}");
+        if (p.V6Score >= 6) parts.Add($"social ({p.V6Score})");
         if (p.V5TotalSmartBuyers >= 3) parts.Add($"smart cluster ({p.V5TotalSmartBuyers})");
         if (p.V4SmartBuyers >= 2) parts.Add($"v4 smart ({p.V4SmartBuyers})");
         if (p.SimilarPumpedTokensCount > 0) parts.Add($"follows {p.SimilarPumpedTokensCount} pump");

@@ -59,6 +59,12 @@ public sealed class TokenProfileRepository : ITokenProfileRepository
                 ent.V4DumpOutcomes = pf.V4DumpOutcomes;
                 ent.V5Score = pf.V5Score;
                 ent.V5TotalSmartBuyers = pf.V5TotalSmartBuyers;
+                ent.V6Score = pf.V6Score;
+                ent.V6Signal = pf.V6Signal;
+                ent.V6HasTwitter = pf.V6HasTwitter;
+                ent.V6HasTelegram = pf.V6HasTelegram;
+                ent.V6HasWebsite = pf.V6HasWebsite;
+                ent.V6Volume24hUsd = pf.V6Volume24hUsd;
                 ent.ClusterMembersBought = pf.ClusterMembersBought;
                 ent.SimilarTokensCount = pf.SimilarTokensCount;
                 ent.SimilarPumpedTokensCount = pf.SimilarPumpedTokensCount;

@@ -367,6 +367,24 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<int>("V5TotalSmartBuyers")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("V6HasTelegram")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("V6HasTwitter")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("V6HasWebsite")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("V6Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V6Signal")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("V6Volume24hUsd")
+                        .HasColumnType("numeric(38,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("FinalScore");
