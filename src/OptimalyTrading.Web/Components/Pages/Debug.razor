@@ -759,58 +759,6 @@
         </div>
     </div>
 
-    <!-- ===== PHASE 5: V5 TOP HITS (best smart money detections) ===== -->
-    <div class="col-12">
-        <h3 class="m-0 mb-2">
-            <i class="ti ti-trophy text-yellow me-2"></i>V5 Top hits — best smart money detections
-            <HelpIcon Text="Top 20 V5 výsledků s alespoň 1 smart wallet hitem (řazeno podle Score DESC). Tady uvidíš nejlepší kandidáty na buy. Recent grid níže ukazuje časový tok všech checků (většina score 0)." />
-        </h3>
-        <div class="card pipe-card mb-3" style="max-height: 400px; overflow-y: auto;">
-            <div class="card-header py-2 px-2">
-                <strong>@_v5TopHits.Count tokenů s aspoň 1 smart hit</strong>
-                <span class="badge bg-yellow ms-2">⭐ best detections</span>
-            </div>
-            <div class="card-body p-0">
-                <div class="v5-grid">
-                    <div class="v5-head">
-                        <span>Čas</span>
-                        <span>Mint</span>
-                        <span>KOL</span>
-                        <span>Whale</span>
-                        <span>Smart</span>
-                        <span>Sniper</span>
-                        <span>Dev</span>
-                        <span>Total</span>
-                        <span>Score</span>
-                        <span>Doba</span>
-                    </div>
-                    @if (_v5TopHits.Count == 0)
-                    {
-                        <div class="text-center text-muted py-4 small">
-                            <i class="ti ti-trophy fs-1 d-block mb-2 text-muted"></i>
-                            Žádné smart money hits zatím — čekáme až nějaký token nakoupí 1+ z @_smartWalletsCount sledovaných smart wallets.
-                        </div>
-                    }
-                    @foreach (var c in _v5TopHits)
-                    {
-                        <div class="v5-row" style="background: rgba(255, 215, 0, 0.05);">
-                            <span class="raw-time">@c.CheckedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span>
-                            <span class="raw-source font-monospace small" title="@c.Mint">@(c.Mint.Length > 8 ? c.Mint[..4] + "…" + c.Mint[^4..] : c.Mint)</span>
-                            <span class="@(c.KolBuysCount > 0 ? "text-cyan" : "text-muted")">@c.KolBuysCount</span>
-                            <span class="@(c.WhaleBuysCount > 0 ? "text-blue" : "text-muted")">@c.WhaleBuysCount</span>
-                            <span class="@(c.SmartMoneyBuysCount > 0 ? "text-green" : "text-muted")">@c.SmartMoneyBuysCount</span>
-                            <span class="@(c.SniperBuysCount > 0 ? "text-yellow" : "text-muted")">@c.SniperBuysCount</span>
-                            <span class="@(c.DeveloperFlagsCount > 0 ? "text-red" : "text-muted")">@c.DeveloperFlagsCount</span>
-                            <span><strong class="text-yellow">@c.TotalSmartBuyers</strong></span>
-                            <span><span class="badge @ScoreBadgeClass(c.Score)">@c.Score</span></span>
-                            <span class="text-muted small">@c.DurationMs ms</span>
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-    </div>
-
     <!-- ===== PHASE 5: V5 SMART MONEY DISTRIBUTION ===== -->
     <div class="col-12">
         <h3 class="m-0 mb-2">

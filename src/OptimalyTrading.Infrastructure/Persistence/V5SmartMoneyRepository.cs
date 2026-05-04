@@ -30,7 +30,9 @@ public sealed class V5SmartMoneyRepository : IV5SmartMoneyRepository
 
     public async Task<IReadOnlyList<V5SmartMoneyCheckEntity>> GetRecentAsync(int max, CancellationToken ct = default) =>
         await _db.V5SmartMoneyChecks
-            .OrderByDescending(x => x.CheckedAtUtc)
+            .OrderByDescending(x => x.Score)
+            .ThenByDescending(x => x.TotalSmartBuyers)
+            .ThenByDescending(x => x.CheckedAtUtc)
             .Take(max)
             .ToListAsync(ct);
 
