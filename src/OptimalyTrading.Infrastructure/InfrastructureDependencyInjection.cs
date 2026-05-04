@@ -29,6 +29,8 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IV3HoldersRepository, V3HoldersRepository>();
         services.AddScoped<ITokenTradeRepository, TokenTradeRepository>();
         services.AddScoped<IV4VelocityRepository, V4VelocityRepository>();
+        services.AddScoped<ISmartWalletRepository, SmartWalletRepository>();
+        services.AddScoped<IV5SmartMoneyRepository, V5SmartMoneyRepository>();
         services.AddScoped<ITokenScoreAggregator, TokenScoreAggregator>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
@@ -61,6 +63,7 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IV2DevWalletService, V2DevWalletService>();
         services.AddScoped<IV3HoldersService, V3HoldersService>();
         services.AddScoped<IV4VelocityService, V4VelocityService>();
+        services.AddScoped<IV5SmartMoneyService, V5SmartMoneyService>();
 
         // V1 pipeline (feature flag).
         services.AddSingleton<V1SecurityCheckQueue>();
@@ -112,6 +115,16 @@ public static class InfrastructureDependencyInjection
             services.AddHostedService<V4VelocityWorker>();
             // V4 self-backtest — validuje predikce po 1h pro accuracy report.
             services.AddHostedService<V4BacktestWorker>();
+        }
+
+        // V5 Smart Money pipeline (paralel s V4 — nezávislý faktor).
+        services.AddSingleton<V5SmartMoneyQueue>();
+        services.AddSingleton<IV5SmartMoneyQueue>(sp => sp.GetRequiredService<V5SmartMoneyQueue>());
+        if (solanaOpts.V5Enabled)
+        {
+            services.AddHostedService<V5SmartMoneyWorker>();
+            // Self-seeder: naplní smart_wallets z V2 winners + V4 buyers, idempotent.
+            services.AddHostedService<SmartWalletSeeder>();
         }
 
         services.AddSingleton<MockPipelineDataService>();

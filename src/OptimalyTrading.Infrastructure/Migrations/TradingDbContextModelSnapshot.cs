@@ -119,6 +119,57 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("pump_portal_create_events", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.SmartWalletEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AddedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime?>("LastSeenAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int?>("WeightOverride")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Address")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "Category");
+
+                    b.ToTable("smart_wallets", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.TokenTradeEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -456,6 +507,64 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.HasIndex("Score", "CheckedAtUtc");
 
                     b.ToTable("v4_velocity_checks", (string)null);
+                });
+
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.V5SmartMoneyCheckEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CheckedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("DeveloperFlagsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("KolBuysCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Signal")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SmartMoneyBuysCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SniperBuysCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TotalSmartBuyers")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WhaleBuysCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id", "CheckedAtUtc");
+
+                    b.HasIndex("CheckedAtUtc");
+
+                    b.HasIndex("Mint");
+
+                    b.HasIndex("Score", "CheckedAtUtc");
+
+                    b.ToTable("v5_smart_money_checks", (string)null);
                 });
 #pragma warning restore 612, 618
         }

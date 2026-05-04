@@ -1,0 +1,38 @@
+using OptimalyTrading.Domain.Enums;
+
+namespace OptimalyTrading.Domain.Entities;
+
+/// <summary>
+/// Známý "smart money" wallet — KOL, whale, sniper, dev.
+/// Seedované z research / on-chain analytics. Časem se updatuje
+/// (přidávat self-derived z V4 winners — tokeny co pumpedly, kdo je nakoupil first).
+/// </summary>
+public sealed class SmartWalletEntity
+{
+    public long Id { get; set; }
+
+    /// <summary>Solana wallet address (base58).</summary>
+    public string Address { get; set; } = "";
+
+    /// <summary>Lidské jméno / popis (např. "@cryptoinfluencer", "Whale-001").</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>Kategorie wallet (KOL / Whale / SmartMoney / Sniper / Developer).</summary>
+    public int Category { get; set; }
+
+    /// <summary>Volitelný source (ex. "DexScreener trending", "GMGN top traders", "manual research").</summary>
+    public string? Source { get; set; }
+
+    /// <summary>Volitelné notes / context.</summary>
+    public string? Notes { get; set; }
+
+    /// <summary>true = aktivně sledovaný; false = wallet vyřazen (rugger, dead).</summary>
+    public bool IsActive { get; set; } = true;
+
+    public DateTime AddedAtUtc { get; set; }
+
+    public DateTime? LastSeenAtUtc { get; set; }
+
+    /// <summary>Manual override váha pro V5 score (default 0 = použít defaults per category).</summary>
+    public int? WeightOverride { get; set; }
+}

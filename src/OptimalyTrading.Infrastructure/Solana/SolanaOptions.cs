@@ -44,6 +44,12 @@ public sealed class SolanaOptions
     /// <summary>true = zapnout V4 Velocity worker + trade stream (default true).</summary>
     public bool V4Enabled { get; set; } = true;
 
+    /// <summary>true = zapnout V5 Smart Money worker (default true).</summary>
+    public bool V5Enabled { get; set; } = true;
+
+    /// <summary>V3 score threshold pro enqueue do V5 smart money queue (default 5).</summary>
+    public int V5MinV3Score { get; set; } = 5;
+
     /// <summary>V3 score threshold pro enqueue V4 velocity tracking (default 7 = high quality).</summary>
     public int V4MinV3Score { get; set; } = 7;
 

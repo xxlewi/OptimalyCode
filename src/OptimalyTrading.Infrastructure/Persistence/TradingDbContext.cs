@@ -11,6 +11,8 @@ public sealed class TradingDbContext : DbContext
     public DbSet<V3HoldersCheckEntity> V3HoldersChecks => Set<V3HoldersCheckEntity>();
     public DbSet<TokenTradeEntity> TokenTrades => Set<TokenTradeEntity>();
     public DbSet<V4VelocityCheckEntity> V4VelocityChecks => Set<V4VelocityCheckEntity>();
+    public DbSet<SmartWalletEntity> SmartWallets => Set<SmartWalletEntity>();
+    public DbSet<V5SmartMoneyCheckEntity> V5SmartMoneyChecks => Set<V5SmartMoneyCheckEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -22,6 +24,8 @@ public sealed class TradingDbContext : DbContext
         ConfigureV3HoldersChecks(modelBuilder);
         ConfigureTokenTrades(modelBuilder);
         ConfigureV4VelocityChecks(modelBuilder);
+        ConfigureSmartWallets(modelBuilder);
+        ConfigureV5SmartMoneyChecks(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -206,6 +210,55 @@ public sealed class TradingDbContext : DbContext
             b.HasIndex(x => new { x.Mint, x.CheckedAtUtc });
             // Pro V4BacktestWorker: najít nevalidované checks 60+ min staré.
             b.HasIndex(x => new { x.OutcomeStatus1h, x.CheckedAtUtc });
+        });
+    }
+
+    private static void ConfigureSmartWallets(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<SmartWalletEntity>(b =>
+        {
+            b.ToTable("smart_wallets");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.Address).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Label).HasMaxLength(128).IsRequired();
+            b.Property(x => x.Category).IsRequired();
+            b.Property(x => x.Source).HasMaxLength(128);
+            b.Property(x => x.Notes).HasMaxLength(512);
+            b.Property(x => x.IsActive).IsRequired();
+            b.Property(x => x.AddedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.LastSeenAtUtc).HasColumnType("timestamptz");
+
+            b.HasIndex(x => x.Address).IsUnique();
+            b.HasIndex(x => new { x.IsActive, x.Category });
+        });
+    }
+
+    private static void ConfigureV5SmartMoneyChecks(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<V5SmartMoneyCheckEntity>(b =>
+        {
+            b.ToTable("v5_smart_money_checks");
+            b.HasKey(x => new { x.Id, x.CheckedAtUtc });
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.CheckedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.KolBuysCount).IsRequired();
+            b.Property(x => x.WhaleBuysCount).IsRequired();
+            b.Property(x => x.SmartMoneyBuysCount).IsRequired();
+            b.Property(x => x.SniperBuysCount).IsRequired();
+            b.Property(x => x.DeveloperFlagsCount).IsRequired();
+            b.Property(x => x.TotalSmartBuyers).IsRequired();
+            b.Property(x => x.Score).IsRequired();
+            b.Property(x => x.Signal).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(512);
+            b.Property(x => x.DurationMs).IsRequired();
+
+            b.HasIndex(x => x.CheckedAtUtc);
+            b.HasIndex(x => x.Mint);
+            b.HasIndex(x => new { x.Score, x.CheckedAtUtc });
         });
     }
 }
