@@ -22,6 +22,13 @@ public sealed class V4VelocityCheckResult
 }
 
 /// <summary>
-/// Aggregované metriky pro 1m okno — pro porovnání proti 5m base (acceleration calc).
+/// Aggregované metriky pro 1m/5m okno — pro porovnání + MC context.
+/// LatestMarketCapSol = poslední trade MarketCapSol (pump.fun event field).
 /// </summary>
-public sealed record TradeWindowMetrics(int TradeCount, decimal BuySol, decimal SellSol, int UniqueBuyers, int UniqueSellers);
+public sealed record TradeWindowMetrics(
+    int TradeCount,
+    decimal BuySol,
+    decimal SellSol,
+    int UniqueBuyers,
+    int UniqueSellers,
+    decimal LatestMarketCapSol);

@@ -48,4 +48,7 @@ public sealed class V4VelocityRepository : IV4VelocityRepository
         var high = groups.FirstOrDefault(g => g.Bucket == 2)?.Count ?? 0;
         return (low, mid, high);
     }
+
+    public Task<int> CountChecksWithDataSinceAsync(string mint, DateTime sinceUtc, CancellationToken ct = default) =>
+        _db.V4VelocityChecks.CountAsync(x => x.Mint == mint && x.CheckedAtUtc >= sinceUtc && x.TradeCount5m > 0, ct);
 }

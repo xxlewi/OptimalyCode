@@ -24,15 +24,18 @@ namespace OptimalyTrading.Infrastructure.Solana;
 public sealed class V4VelocityService : IV4VelocityService
 {
     private readonly ITokenTradeRepository _tradeRepo;
+    private readonly IV4VelocityRepository _v4Repo;
     private readonly ILogger<V4VelocityService> _logger;
     private readonly V4ScoreThresholds _thresholds;
 
     public V4VelocityService(
         ITokenTradeRepository tradeRepo,
+        IV4VelocityRepository v4Repo,
         ILogger<V4VelocityService> logger,
         IOptions<SolanaOptions> options)
     {
         _tradeRepo = tradeRepo;
+        _v4Repo = v4Repo;
         _logger = logger;
         _thresholds = options.Value.V4Thresholds;
     }
@@ -72,12 +75,20 @@ public sealed class V4VelocityService : IV4VelocityService
                 ? m1.BuySol * 5m / m5.BuySol
                 : 0m;
 
+            // ConsistentActivity check — tracked stably v posledních N minut.
+            var consistencyWindow = now.AddMinutes(-_thresholds.ConsistencyWindowMinutes);
+            var historicalChecks = await _v4Repo.CountChecksWithDataSinceAsync(mint, consistencyWindow, ct);
+            var consistentActivity = historicalChecks >= _thresholds.ConsistencyMinChecks;
+
             var score = CalculateScore(
                 buySellRatio: buySellRatio,
                 tradesPerMin: tradesPerMin,
                 buyerAcceleration: buyerAcceleration,
                 solInflowTrend: solInflowTrend,
-                hasData: m5.TradeCount > 0,
+                totalBuySol: m5.BuySol,
+                tradeCount: m5.TradeCount,
+                consistentActivity: consistentActivity,
+                marketCapSol: m5.LatestMarketCapSol,
                 ref signal,
                 _thresholds);
 
@@ -118,19 +129,27 @@ public sealed class V4VelocityService : IV4VelocityService
     }
 
     /// <summary>
-    /// Pure score logic. Vraci 0-10 (opacne nez V1-V3 — vic = lepsi momentum).
-    /// hasData=false → vraci 0 + NoData flag (token bez tradů, neutral score).
+    /// Pure score logic v2 (Vlna 1 hardening). Vraci 0-10.
+    /// Klíčové guardy:
+    /// - tradeCount=0 → 0 + NoData flag
+    /// - totalBuySol < MicroVolumeBuySolMax → MicroVolume penalty, žádné buy bonus
+    /// - totalBuySol &gt;= HighVolumeBuySolMin → HighVolume bonus +1
+    /// - tradeCount &lt; MinTradesForSignificance → InsufficientData, accel/inflow se ignorují
+    /// - consistentActivity → +1 (token konzistentně aktivní v tracking window)
     /// </summary>
     internal static int CalculateScore(
         decimal buySellRatio,
         decimal tradesPerMin,
         decimal buyerAcceleration,
         decimal solInflowTrend,
-        bool hasData,
+        decimal totalBuySol,
+        int tradeCount,
+        bool consistentActivity,
+        decimal marketCapSol,
         ref V4Signal signal,
         V4ScoreThresholds t)
     {
-        if (!hasData)
+        if (tradeCount == 0)
         {
             signal |= V4Signal.NoData;
             return 0;
@@ -138,30 +157,76 @@ public sealed class V4VelocityService : IV4VelocityService
 
         var score = 0;
 
-        // Buy/sell pressure
-        if (buySellRatio >= t.RatioExtreme) { score += 3; signal |= V4Signal.ExtremeBuyingPressure; }
-        else if (buySellRatio >= t.RatioStrong) { score += 2; signal |= V4Signal.StrongBuyingPressure; }
-        else if (buySellRatio >= t.RatioMild) { score += 1; signal |= V4Signal.MildBuyingPressure; }
-        else if (buySellRatio < t.RatioSelling && buySellRatio > 0) { score -= 2; signal |= V4Signal.SellingPressure; }
+        // Volume context — určuje jestli buy bonus má smysl.
+        var isMicroVolume = totalBuySol > 0 && totalBuySol < t.MicroVolumeBuySolMax;
+        var isHighVolume = totalBuySol >= t.HighVolumeBuySolMin;
+        if (isMicroVolume) { score -= 1; signal |= V4Signal.MicroVolume; }
+        if (isHighVolume) { score += 1; signal |= V4Signal.HighVolume; }
 
-        // Trade frequency
+        // Market cap context — sweet spot je 30-1000 SOL (post-snipe, pre-viral).
+        if (marketCapSol > 0)
+        {
+            if (marketCapSol < t.OptimalMarketCapMinSol) signal |= V4Signal.LowMarketCap;
+            else if (marketCapSol > t.OptimalMarketCapMaxSol) signal |= V4Signal.HighMarketCap;
+            else { score += 1; signal |= V4Signal.OptimalMarketCap; }
+        }
+
+        // Statistical significance pro accel/inflow.
+        var isSignificant = tradeCount >= t.MinTradesForSignificance;
+        if (!isSignificant) signal |= V4Signal.InsufficientData;
+
+        // Buy/sell pressure (buy bonus jen pokud volume není micro; selling pressure platí vždy).
+        if (!isMicroVolume)
+        {
+            if (buySellRatio >= t.RatioExtreme) { score += 3; signal |= V4Signal.ExtremeBuyingPressure; }
+            else if (buySellRatio >= t.RatioStrong) { score += 2; signal |= V4Signal.StrongBuyingPressure; }
+            else if (buySellRatio >= t.RatioMild) { score += 1; signal |= V4Signal.MildBuyingPressure; }
+        }
+        if (buySellRatio < t.RatioSelling && buySellRatio > 0) { score -= 2; signal |= V4Signal.SellingPressure; }
+
+        // Trade frequency (vždy aplikuje, nezávisí na volume).
         if (tradesPerMin >= t.TradesPerMinVeryActive) { score += 2; signal |= V4Signal.VeryActiveTrading; }
         else if (tradesPerMin >= t.TradesPerMinActive) { score += 1; signal |= V4Signal.ActiveTrading; }
         else if (tradesPerMin < t.TradesPerMinDying) { score -= 2; signal |= V4Signal.DyingTrading; }
 
-        // Buyer acceleration
-        if (buyerAcceleration >= t.AccelerationStrong) { score += 2; signal |= V4Signal.AcceleratingMomentum; }
-        else if (buyerAcceleration >= t.AccelerationGrowing) { score += 1; signal |= V4Signal.GrowingMomentum; }
-        else if (buyerAcceleration < t.AccelerationDecelerating && buyerAcceleration > 0) { score -= 2; signal |= V4Signal.DeceleratingMomentum; }
+        // Acceleration metrics se ignorují pokud nedostatek dat (statistical noise).
+        if (isSignificant)
+        {
+            if (buyerAcceleration >= t.AccelerationStrong) { score += 2; signal |= V4Signal.AcceleratingMomentum; }
+            else if (buyerAcceleration >= t.AccelerationGrowing) { score += 1; signal |= V4Signal.GrowingMomentum; }
+            else if (buyerAcceleration < t.AccelerationDecelerating && buyerAcceleration > 0) { score -= 2; signal |= V4Signal.DeceleratingMomentum; }
 
-        // SOL inflow trend
-        if (solInflowTrend >= t.InflowTrendStrong) { score += 2; signal |= V4Signal.AcceleratingInflow; }
-        else if (solInflowTrend < t.InflowTrendWeak && solInflowTrend > 0) { score -= 2; signal |= V4Signal.DecreasingInflow; }
+            if (solInflowTrend >= t.InflowTrendStrong) { score += 2; signal |= V4Signal.AcceleratingInflow; }
+            else if (solInflowTrend < t.InflowTrendWeak && solInflowTrend > 0) { score -= 2; signal |= V4Signal.DecreasingInflow; }
+        }
+
+        // Konzistentní aktivita = token nebyl 1× lucky spike, ale tracked stable.
+        if (consistentActivity) { score += 1; signal |= V4Signal.ConsistentActivity; }
 
         return Math.Clamp(score, 0, 10);
     }
 
-    /// <summary>Backward-compat overload bez thresholds (pro testy s default V4ScoreThresholds).</summary>
+    /// <summary>Backward-compat overload bez nových param — default neutral MC (0 = no flag).</summary>
     internal static int CalculateScore(decimal buySellRatio, decimal tradesPerMin, decimal buyerAcceleration, decimal solInflowTrend, bool hasData, ref V4Signal signal) =>
-        CalculateScore(buySellRatio, tradesPerMin, buyerAcceleration, solInflowTrend, hasData, ref signal, new V4ScoreThresholds());
+        CalculateScore(buySellRatio, tradesPerMin, buyerAcceleration, solInflowTrend,
+            totalBuySol: hasData ? 1m : 0m,
+            tradeCount: hasData ? 10 : 0,
+            consistentActivity: false,
+            marketCapSol: 0m,
+            ref signal, new V4ScoreThresholds());
+
+    /// <summary>Backward-compat overload s thresholds.</summary>
+    internal static int CalculateScore(decimal buySellRatio, decimal tradesPerMin, decimal buyerAcceleration, decimal solInflowTrend, bool hasData, ref V4Signal signal, V4ScoreThresholds t) =>
+        CalculateScore(buySellRatio, tradesPerMin, buyerAcceleration, solInflowTrend,
+            totalBuySol: hasData ? 1m : 0m,
+            tradeCount: hasData ? 10 : 0,
+            consistentActivity: false,
+            marketCapSol: 0m,
+            ref signal, t);
+
+    /// <summary>Backward-compat overload pro Vlna 1 testy (bez MC).</summary>
+    internal static int CalculateScore(decimal buySellRatio, decimal tradesPerMin, decimal buyerAcceleration, decimal solInflowTrend,
+        decimal totalBuySol, int tradeCount, bool consistentActivity, ref V4Signal signal, V4ScoreThresholds t) =>
+        CalculateScore(buySellRatio, tradesPerMin, buyerAcceleration, solInflowTrend,
+            totalBuySol, tradeCount, consistentActivity, marketCapSol: 0m, ref signal, t);
 }

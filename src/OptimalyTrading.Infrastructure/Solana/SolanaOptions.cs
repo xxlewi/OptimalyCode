@@ -108,6 +108,49 @@ public sealed class V4ScoreThresholds
     public decimal InflowTrendStrong { get; set; } = 2m;
     /// <summary>SOL inflow trend pro DecreasingInflow (-2).</summary>
     public decimal InflowTrendWeak { get; set; } = 0.5m;
+
+    // === Vlna 1 hardening: volume + significance ===
+
+    /// <summary>
+    /// Min total buy SOL v 5m okně pro relevantní data. Pod threshold = MicroVolume flag,
+    /// buy bonus se neaplikuje (mikrotrades 0.01 SOL nejsou skutečný momentum).
+    /// </summary>
+    public decimal MicroVolumeBuySolMax { get; set; } = 0.5m;
+
+    /// <summary>
+    /// Total buy SOL pro HighVolume bonus +1. Indikuje institucionální/whale aktivitu.
+    /// </summary>
+    public decimal HighVolumeBuySolMin { get; set; } = 5m;
+
+    /// <summary>
+    /// Min trade count v 5m pro statistically significant accel/inflow ratio.
+    /// Pod threshold se acceleration ignoruje (1-2 trades = noise, ne signal).
+    /// </summary>
+    public int MinTradesForSignificance { get; set; } = 5;
+
+    /// <summary>
+    /// Min úspěšných V4 checků (s daty) v posledních N minutách pro ConsistentActivity bonus.
+    /// </summary>
+    public int ConsistencyMinChecks { get; set; } = 3;
+
+    /// <summary>
+    /// Časové okno (minuty) pro konzistenci — kolik předchozích checků se kontroluje.
+    /// </summary>
+    public int ConsistencyWindowMinutes { get; set; } = 10;
+
+    // === Vlna 2 hardening: Market Cap aware ===
+
+    /// <summary>
+    /// Min market cap (SOL) pro OptimalMarketCap zónu (sweet spot pro upside).
+    /// Pod = fresh BC, nedostatek organic activity, vyšší rug risk.
+    /// </summary>
+    public decimal OptimalMarketCapMinSol { get; set; } = 30m;
+
+    /// <summary>
+    /// Max market cap (SOL) pro OptimalMarketCap zónu.
+    /// Nad = post-viral, limited 5x-10x upside, momentum už je mainstream.
+    /// </summary>
+    public decimal OptimalMarketCapMaxSol { get; set; } = 1000m;
 }
 
 /// <summary>V3 holders score thresholdy — tunitelné přes appsettings → Solana:V3Thresholds:*.</summary>

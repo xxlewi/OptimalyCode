@@ -49,5 +49,26 @@ public enum V4Signal
     NoData = 1 << 12,
 
     /// <summary>Exception během DB query nebo aggregation.</summary>
-    Exception = 1 << 13
+    Exception = 1 << 13,
+
+    /// <summary>Total buy SOL v 5m okně pod threshold — micro-volume noise (-1, no buy bonus).</summary>
+    MicroVolume = 1 << 14,
+
+    /// <summary>Total buy SOL nad threshold — institucionální/whale level (+1).</summary>
+    HighVolume = 1 << 15,
+
+    /// <summary>Trade count v 5m pod threshold — statistically insignificant pro accel/inflow (acceleration metrics se ignorují).</summary>
+    InsufficientData = 1 << 16,
+
+    /// <summary>Token byl tracked již min consistency window a má konzistentní activity (>= 3 checků s daty) — bonus +1.</summary>
+    ConsistentActivity = 1 << 17,
+
+    /// <summary>Market cap v "growth zone" (např. 30-1000 SOL) — sweet spot pro upside, bonus +1.</summary>
+    OptimalMarketCap = 1 << 18,
+
+    /// <summary>Market cap pod minimem (fresh BC, &lt; 30 SOL) — vysoké riziko, žádný bonus za momentum.</summary>
+    LowMarketCap = 1 << 19,
+
+    /// <summary>Market cap nad maximem (post-viral, &gt; 1000 SOL) — limited upside, žádný bonus.</summary>
+    HighMarketCap = 1 << 20
 }

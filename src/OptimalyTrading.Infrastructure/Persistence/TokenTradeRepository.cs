@@ -48,23 +48,27 @@ public sealed class TokenTradeRepository : ITokenTradeRepository
 
     public async Task<TradeWindowMetrics> GetWindowMetricsAsync(string mint, DateTime sinceUtc, CancellationToken ct = default)
     {
-        // Single aggregate query — počítáme všechno najednou (TimescaleDB optimizes přes hypertable indexy).
+        // Single fetch — TradeCount window aggregate + per-trade detail pro txType/owner/MC.
         var trades = await _db.TokenTrades
             .Where(t => t.Mint == mint && t.ReceivedAtUtc >= sinceUtc)
-            .Select(t => new { t.TxType, t.SolAmount, t.TraderPublicKey })
+            .OrderByDescending(t => t.ReceivedAtUtc)
+            .Select(t => new { t.TxType, t.SolAmount, t.TraderPublicKey, t.MarketCapSol, t.ReceivedAtUtc })
             .ToListAsync(ct);
 
-        if (trades.Count == 0) return new TradeWindowMetrics(0, 0m, 0m, 0, 0);
+        if (trades.Count == 0) return new TradeWindowMetrics(0, 0m, 0m, 0, 0, 0m);
 
         var buys = trades.Where(t => t.TxType == "buy").ToList();
         var sells = trades.Where(t => t.TxType == "sell").ToList();
+        // Latest MC = first item (descending order)
+        var latestMc = trades[0].MarketCapSol;
 
         return new TradeWindowMetrics(
             TradeCount: trades.Count,
             BuySol: buys.Sum(t => t.SolAmount),
             SellSol: sells.Sum(t => t.SolAmount),
             UniqueBuyers: buys.Select(t => t.TraderPublicKey).Distinct().Count(),
-            UniqueSellers: sells.Select(t => t.TraderPublicKey).Distinct().Count()
+            UniqueSellers: sells.Select(t => t.TraderPublicKey).Distinct().Count(),
+            LatestMarketCapSol: latestMc
         );
     }
 }

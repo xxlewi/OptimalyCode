@@ -20,6 +20,7 @@ public sealed class V4VelocityWorker : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<V4VelocityWorker> _logger;
     private readonly TimeSpan _interval;
+    private readonly int _bootstrapMinV3Score;
 
     public V4VelocityWorker(
         IV4SubscriptionManager subscriptionManager,
@@ -31,6 +32,7 @@ public sealed class V4VelocityWorker : BackgroundService
         _scopeFactory = scopeFactory;
         _logger = logger;
         _interval = TimeSpan.FromSeconds(Math.Max(5, options.Value.V4WorkerIntervalSeconds));
+        _bootstrapMinV3Score = options.Value.V4MinV3Score;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -40,6 +42,11 @@ public sealed class V4VelocityWorker : BackgroundService
         // Initial settle delay — počkáme než PumpPortalTradeStream connectne + první trades dorazí.
         try { await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken); }
         catch (OperationCanceledException) { return; }
+
+        // Bootstrap: po startu znovu subscribe nedávné V3 PASS tokeny (last 30 min).
+        // Po restartu V4SubscriptionManager je prázdný; bez bootstrap by se naplnil až
+        // novými V3 PASS, ztráta tracking pro recent kandidáty.
+        await BootstrapFromRecentV3Async(stoppingToken);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -90,6 +97,49 @@ public sealed class V4VelocityWorker : BackgroundService
             {
                 _logger.LogError(ex, "V4 check failed for mint {Mint}", mint);
             }
+        }
+    }
+
+    /// <summary>
+    /// Bootstrap subscriptions z DB: vezme top N V3 PASS tokeny za posledních 30 min
+    /// a začne je sledovat. Po restartu by jinak V4 LRU pool zůstal prázdný.
+    /// </summary>
+    private async Task BootstrapFromRecentV3Async(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var v3Repo = scope.ServiceProvider.GetRequiredService<IV3HoldersRepository>();
+            var recent = await v3Repo.GetRecentAsync(50, ct);
+
+            // Filter — V3 score >= bootstrapMinV3Score, klient by jinak ignoroval.
+            // Recent V3 ≤ 30 min → still relevant pro tracking.
+            var cutoff = DateTime.UtcNow.AddMinutes(-30);
+            var candidates = recent
+                .Where(c => c.Score >= _bootstrapMinV3Score && c.CheckedAtUtc >= cutoff)
+                .Select(c => c.Mint)
+                .Distinct()
+                .Take(_subscriptionManager.MaxCapacity / 2) // half capacity, zbytek pro nové
+                .ToList();
+
+            if (candidates.Count == 0)
+            {
+                _logger.LogInformation("V4 bootstrap: žádné recent V3 PASS tokeny za posledních 30 min");
+                return;
+            }
+
+            foreach (var mint in candidates)
+            {
+                if (ct.IsCancellationRequested) break;
+                await _subscriptionManager.SubscribeAsync(mint, ct);
+            }
+
+            _logger.LogInformation("V4 bootstrap: subscribed {Count} recent V3 PASS tokenů (score>={Min})",
+                candidates.Count, _bootstrapMinV3Score);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "V4 bootstrap selhalo, pokračuji bez bootstrapu");
         }
     }
 

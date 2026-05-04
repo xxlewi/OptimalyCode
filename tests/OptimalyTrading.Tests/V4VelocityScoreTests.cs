@@ -185,4 +185,171 @@ public class V4VelocityScoreTests
         Assert.True(signal.HasFlag(V4Signal.ExtremeBuyingPressure));
         Assert.False(signal.HasFlag(V4Signal.SellingPressure));
     }
+
+    // === Vlna 1 hardening tests ===
+
+    private static int ScoreV2(decimal buySell, decimal tpm, decimal accel, decimal inflow,
+        decimal totalBuySol, int tradeCount, bool consistent, out V4Signal signal)
+    {
+        signal = V4Signal.None;
+        return V4VelocityService.CalculateScore(buySell, tpm, accel, inflow, totalBuySol, tradeCount, consistent, ref signal, new V4ScoreThresholds());
+    }
+
+    [Fact]
+    public void MicroVolume_DenyBuyBonus_PenaltyMinusOne()
+    {
+        // 0.1 SOL total buy < 0.5 (default MicroVolumeBuySolMax) → MicroVolume flag
+        // buy/sell 6 by jinak dal +3 Extreme, ale micro = no buy bonus
+        // tpm 5 neutral, accel/inflow neutral
+        // Score: -1 (micro) + 0 (no buy bonus) = -1 → clamp 0
+        var score = ScoreV2(buySell: 6m, tpm: 5m, accel: 0.7m, inflow: 1m,
+            totalBuySol: 0.1m, tradeCount: 10, consistent: false, out var signal);
+        Assert.Equal(0, score);
+        Assert.True(signal.HasFlag(V4Signal.MicroVolume));
+        Assert.False(signal.HasFlag(V4Signal.ExtremeBuyingPressure));
+    }
+
+    [Fact]
+    public void HighVolume_PlusOneBonus()
+    {
+        // 10 SOL total buy >= 5 (HighVolumeBuySolMin) → HighVolume +1
+        var score = ScoreV2(buySell: 1m, tpm: 5m, accel: 0.7m, inflow: 1m,
+            totalBuySol: 10m, tradeCount: 10, consistent: false, out var signal);
+        Assert.Equal(1, score);
+        Assert.True(signal.HasFlag(V4Signal.HighVolume));
+    }
+
+    [Fact]
+    public void InsufficientData_AccelerationIgnored()
+    {
+        // tradeCount 3 < 5 (MinTradesForSignificance) → InsufficientData flag
+        // accel 5.0 by dal +2 Strong, ale ignored
+        var score = ScoreV2(buySell: 1m, tpm: 5m, accel: 5m, inflow: 1m,
+            totalBuySol: 1m, tradeCount: 3, consistent: false, out var signal);
+        Assert.True(signal.HasFlag(V4Signal.InsufficientData));
+        Assert.False(signal.HasFlag(V4Signal.AcceleratingMomentum));
+    }
+
+    [Fact]
+    public void SufficientData_AccelerationApplied()
+    {
+        // tradeCount 5 >= 5 → InsufficientData NOT raised, accel applied
+        var score = ScoreV2(buySell: 1m, tpm: 5m, accel: 2m, inflow: 1m,
+            totalBuySol: 1m, tradeCount: 5, consistent: false, out var signal);
+        Assert.False(signal.HasFlag(V4Signal.InsufficientData));
+        Assert.True(signal.HasFlag(V4Signal.AcceleratingMomentum));
+    }
+
+    [Fact]
+    public void ConsistentActivity_PlusOneBonus()
+    {
+        var score = ScoreV2(buySell: 1m, tpm: 5m, accel: 0.7m, inflow: 1m,
+            totalBuySol: 1m, tradeCount: 10, consistent: true, out var signal);
+        Assert.Equal(1, score);
+        Assert.True(signal.HasFlag(V4Signal.ConsistentActivity));
+    }
+
+    [Fact]
+    public void HighVolume_PlusConsistency_PlusBuyBonus_StrongScore()
+    {
+        // 10 SOL volume +1, ratio 3 strong +2, tpm 12 active +1, consistency +1 = 5
+        var score = ScoreV2(buySell: 3m, tpm: 12m, accel: 0.7m, inflow: 1m,
+            totalBuySol: 10m, tradeCount: 20, consistent: true, out var signal);
+        Assert.Equal(5, score);
+        Assert.True(signal.HasFlag(V4Signal.HighVolume));
+        Assert.True(signal.HasFlag(V4Signal.StrongBuyingPressure));
+        Assert.True(signal.HasFlag(V4Signal.ActiveTrading));
+        Assert.True(signal.HasFlag(V4Signal.ConsistentActivity));
+    }
+
+    [Fact]
+    public void MicroVolume_StillPenalizesSellingPressure()
+    {
+        // Mikro objem ale ratio 0.2 selling → -1 (micro) + -2 (selling) -2 (dying) = -5 → 0
+        var score = ScoreV2(buySell: 0.2m, tpm: 0.5m, accel: 0.7m, inflow: 1m,
+            totalBuySol: 0.05m, tradeCount: 10, consistent: false, out var signal);
+        Assert.Equal(0, score);
+        Assert.True(signal.HasFlag(V4Signal.MicroVolume));
+        Assert.True(signal.HasFlag(V4Signal.SellingPressure));
+        Assert.True(signal.HasFlag(V4Signal.DyingTrading));
+    }
+
+    [Fact]
+    public void NoData_ZeroTrades_OverridesEverything()
+    {
+        var score = ScoreV2(buySell: 5m, tpm: 20m, accel: 5m, inflow: 5m,
+            totalBuySol: 0m, tradeCount: 0, consistent: false, out var signal);
+        Assert.Equal(0, score);
+        Assert.True(signal.HasFlag(V4Signal.NoData));
+        // Ostatní flagy se neset
+        Assert.False(signal.HasFlag(V4Signal.ExtremeBuyingPressure));
+    }
+
+    // === Vlna 2 hardening — MarketCap-aware ===
+
+    private static int ScoreV3(decimal buySell, decimal tpm, decimal accel, decimal inflow,
+        decimal totalBuySol, int tradeCount, bool consistent, decimal marketCapSol, out V4Signal signal)
+    {
+        signal = V4Signal.None;
+        return V4VelocityService.CalculateScore(buySell, tpm, accel, inflow, totalBuySol, tradeCount, consistent, marketCapSol, ref signal, new V4ScoreThresholds());
+    }
+
+    [Fact]
+    public void OptimalMarketCap_PlusOneBonus()
+    {
+        // MC 100 SOL ∈ [30, 1000] → OptimalMarketCap +1
+        var score = ScoreV3(buySell: 1m, tpm: 5m, accel: 0.7m, inflow: 1m,
+            totalBuySol: 1m, tradeCount: 10, consistent: false, marketCapSol: 100m, out var signal);
+        Assert.Equal(1, score);
+        Assert.True(signal.HasFlag(V4Signal.OptimalMarketCap));
+    }
+
+    [Fact]
+    public void LowMarketCap_NoBonus_FlagSet()
+    {
+        // MC 10 SOL < 30 → LowMarketCap flag, žádný bonus
+        var score = ScoreV3(buySell: 1m, tpm: 5m, accel: 0.7m, inflow: 1m,
+            totalBuySol: 1m, tradeCount: 10, consistent: false, marketCapSol: 10m, out var signal);
+        Assert.Equal(0, score);
+        Assert.True(signal.HasFlag(V4Signal.LowMarketCap));
+        Assert.False(signal.HasFlag(V4Signal.OptimalMarketCap));
+    }
+
+    [Fact]
+    public void HighMarketCap_NoBonus_FlagSet()
+    {
+        // MC 5000 SOL > 1000 → HighMarketCap flag, žádný bonus
+        var score = ScoreV3(buySell: 1m, tpm: 5m, accel: 0.7m, inflow: 1m,
+            totalBuySol: 1m, tradeCount: 10, consistent: false, marketCapSol: 5000m, out var signal);
+        Assert.Equal(0, score);
+        Assert.True(signal.HasFlag(V4Signal.HighMarketCap));
+    }
+
+    [Fact]
+    public void ZeroMarketCap_NoFlag_NoBonus()
+    {
+        // MC 0 (chybějící data) → žádný flag aniž bonus
+        var score = ScoreV3(buySell: 1m, tpm: 5m, accel: 0.7m, inflow: 1m,
+            totalBuySol: 1m, tradeCount: 10, consistent: false, marketCapSol: 0m, out var signal);
+        Assert.Equal(0, score);
+        Assert.False(signal.HasFlag(V4Signal.OptimalMarketCap));
+        Assert.False(signal.HasFlag(V4Signal.LowMarketCap));
+        Assert.False(signal.HasFlag(V4Signal.HighMarketCap));
+    }
+
+    [Fact]
+    public void PerfectStorm_AllBonuses_HighScore()
+    {
+        // High volume +1, optimal MC +1, ratio extreme +3, very active +2, accel strong +2, inflow strong +2, consistent +1 = 12 → clamp 10
+        var score = ScoreV3(buySell: 6m, tpm: 25m, accel: 2m, inflow: 3m,
+            totalBuySol: 10m, tradeCount: 50, consistent: true, marketCapSol: 200m, out var signal);
+        Assert.Equal(10, score);
+        Assert.True(signal.HasFlag(V4Signal.HighVolume));
+        Assert.True(signal.HasFlag(V4Signal.OptimalMarketCap));
+        Assert.True(signal.HasFlag(V4Signal.ExtremeBuyingPressure));
+        Assert.True(signal.HasFlag(V4Signal.VeryActiveTrading));
+        Assert.True(signal.HasFlag(V4Signal.AcceleratingMomentum));
+        Assert.True(signal.HasFlag(V4Signal.AcceleratingInflow));
+        Assert.True(signal.HasFlag(V4Signal.ConsistentActivity));
+    }
 }

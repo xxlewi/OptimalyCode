@@ -12,9 +12,10 @@ public class V4VelocityServiceFlowTests
 {
     private const string Mint = "TestMint000000000000000000000000000000000000";
 
-    private static V4VelocityService CreateService(TradeWindowMetrics m5, TradeWindowMetrics m1) =>
+    private static V4VelocityService CreateService(TradeWindowMetrics m5, TradeWindowMetrics m1, int historicalChecks = 0) =>
         new V4VelocityService(
             new FakeTradeRepository(m5, m1),
+            new FakeV4Repository(historicalChecks),
             NullLogger<V4VelocityService>.Instance,
             Options.Create(new SolanaOptions()));
 
@@ -22,8 +23,8 @@ public class V4VelocityServiceFlowTests
     public async Task NoTrades_Score0_NoDataFlag()
     {
         var service = CreateService(
-            m5: new TradeWindowMetrics(0, 0m, 0m, 0, 0),
-            m1: new TradeWindowMetrics(0, 0m, 0m, 0, 0));
+            m5: new TradeWindowMetrics(0, 0m, 0m, 0, 0, 100m),
+            m1: new TradeWindowMetrics(0, 0m, 0m, 0, 0, 100m));
 
         var result = await service.CheckAsync(Mint);
 
@@ -42,8 +43,8 @@ public class V4VelocityServiceFlowTests
         // accel = 15 * 5 / 30 = 2.5 (>1.5 strong)
         // inflow = 30 * 5 / 50 = 3.0 (>2.0 strong)
         var service = CreateService(
-            m5: new TradeWindowMetrics(100, 50m, 5m, 30, 5),
-            m1: new TradeWindowMetrics(30, 30m, 1m, 15, 1));
+            m5: new TradeWindowMetrics(100, 50m, 5m, 30, 5, 100m),
+            m1: new TradeWindowMetrics(30, 30m, 1m, 15, 1, 100m));
 
         var result = await service.CheckAsync(Mint);
 
@@ -62,8 +63,8 @@ public class V4VelocityServiceFlowTests
     {
         // ratio 0.2 (selling), tpm 0.5 (dying)
         var service = CreateService(
-            m5: new TradeWindowMetrics(2, 1m, 5m, 1, 2),
-            m1: new TradeWindowMetrics(0, 0m, 0m, 0, 0));
+            m5: new TradeWindowMetrics(2, 1m, 5m, 1, 2, 100m),
+            m1: new TradeWindowMetrics(0, 0m, 0m, 0, 0, 100m));
 
         var result = await service.CheckAsync(Mint);
 
@@ -78,8 +79,8 @@ public class V4VelocityServiceFlowTests
     {
         // sell=0, buy>0 → ratio 999 (extreme buying)
         var service = CreateService(
-            m5: new TradeWindowMetrics(10, 5m, 0m, 5, 0),
-            m1: new TradeWindowMetrics(2, 1m, 0m, 1, 0));
+            m5: new TradeWindowMetrics(10, 5m, 0m, 5, 0, 100m),
+            m1: new TradeWindowMetrics(2, 1m, 0m, 1, 0, 100m));
 
         var result = await service.CheckAsync(Mint);
 
@@ -91,8 +92,8 @@ public class V4VelocityServiceFlowTests
     public async Task ResultIncludesAllWindowMetrics()
     {
         var service = CreateService(
-            m5: new TradeWindowMetrics(50, 25m, 10m, 20, 8),
-            m1: new TradeWindowMetrics(15, 8m, 2m, 7, 3));
+            m5: new TradeWindowMetrics(50, 25m, 10m, 20, 8, 100m),
+            m1: new TradeWindowMetrics(15, 8m, 2m, 7, 3, 100m));
 
         var result = await service.CheckAsync(Mint);
 
@@ -128,5 +129,23 @@ public class V4VelocityServiceFlowTests
             var diff = DateTime.UtcNow - sinceUtc;
             return Task.FromResult(diff.TotalMinutes > 3 ? _m5 : _m1);
         }
+    }
+
+    private sealed class FakeV4Repository : IV4VelocityRepository
+    {
+        private readonly int _historicalChecks;
+
+        public FakeV4Repository(int historicalChecks) => _historicalChecks = historicalChecks;
+
+        public Task AddAsync(V4VelocityCheckEntity entity, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(0);
+        public Task<int> CountSinceAsync(DateTime sinceUtc, CancellationToken ct = default) => Task.FromResult(0);
+        public Task<int> CountByScoreSinceAsync(DateTime sinceUtc, int minScore, CancellationToken ct = default) => Task.FromResult(0);
+        public Task<IReadOnlyList<V4VelocityCheckEntity>> GetRecentAsync(int max, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<V4VelocityCheckEntity>>(new List<V4VelocityCheckEntity>());
+        public Task<(int Low, int Mid, int High)> GetScoreBucketsAsync(int sinceHours, CancellationToken ct = default) =>
+            Task.FromResult((0, 0, 0));
+        public Task<int> CountChecksWithDataSinceAsync(string mint, DateTime sinceUtc, CancellationToken ct = default) =>
+            Task.FromResult(_historicalChecks);
     }
 }
