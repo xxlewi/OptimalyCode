@@ -26,14 +26,22 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IPumpPortalEventRepository, PumpPortalEventRepository>();
         services.AddScoped<IV1SecurityCheckRepository, V1SecurityCheckRepository>();
 
-        // Solana RPC: public mainnet endpoint. Pro produkci preferovat Helius (vyšší limit).
-        services.AddSingleton<IRpcClient>(_ =>
-            ClientFactory.GetClient(Cluster.MainNet));
+        // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
+        // Pokud null/empty → public mainnet.
+        services.Configure<SolanaOptions>(configuration.GetSection(SolanaOptions.SectionName));
+        services.AddSingleton<IRpcClient>(sp =>
+        {
+            var opts = configuration.GetSection(SolanaOptions.SectionName).Get<SolanaOptions>();
+            return string.IsNullOrWhiteSpace(opts?.RpcUrl)
+                ? ClientFactory.GetClient(Cluster.MainNet)
+                : ClientFactory.GetClient(opts.RpcUrl);
+        });
         services.AddScoped<IV1SecurityCheckService, V1SecurityCheckService>();
 
-        services.AddSingleton<V1SecurityCheckBackgroundService>();
-        services.AddSingleton<IV1SecurityCheckQueue>(sp => sp.GetRequiredService<V1SecurityCheckBackgroundService>());
-        services.AddHostedService(sp => sp.GetRequiredService<V1SecurityCheckBackgroundService>());
+        // V1 pipeline: queue (singleton) + worker (samostatny background service).
+        services.AddSingleton<V1SecurityCheckQueue>();
+        services.AddSingleton<IV1SecurityCheckQueue>(sp => sp.GetRequiredService<V1SecurityCheckQueue>());
+        services.AddHostedService<V1SecurityCheckWorker>();
 
         services.AddSingleton<MockPipelineDataService>();
         services.AddSingleton<IPipelineDataService>(sp => sp.GetRequiredService<MockPipelineDataService>());

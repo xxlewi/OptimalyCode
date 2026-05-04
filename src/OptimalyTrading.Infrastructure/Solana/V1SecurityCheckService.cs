@@ -2,7 +2,9 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Application.Models;
+using OptimalyTrading.Domain.Enums;
 using Solnet.Rpc;
+using Solnet.Rpc.Models;
 using Solnet.Rpc.Types;
 
 namespace OptimalyTrading.Infrastructure.Solana;
@@ -12,10 +14,18 @@ namespace OptimalyTrading.Infrastructure.Solana;
 /// Pro daný mint zjišťuje:
 ///  - Mint authority disabled (nikdo nemůže donatisknout supply)
 ///  - Freeze authority disabled (nikdo nezmrazí holders = anti-honeypot)
-///  - Bonding curve PDA existuje a má očekávaná data
+///  - Bonding curve PDA validní (Pump.fun layout, complete=false)
+///  - Token-2022 detection (transfer hooks = potential honeypot)
+/// Built-in retry: pokud RPC vrátí Result.Value=null, čeká 5s a zkusí 1× znovu.
 /// </summary>
 public sealed class V1SecurityCheckService : IV1SecurityCheckService
 {
+    // Solana program IDs (base58).
+    private const string TokenProgramId = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+    private const string Token2022ProgramId = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+
     private readonly IRpcClient _rpc;
     private readonly ILogger<V1SecurityCheckService> _logger;
 
@@ -29,22 +39,32 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
     {
         var sw = Stopwatch.StartNew();
         var notes = new List<string>();
+        var fail = V1FailReason.None;
         var mintAuthorityDisabled = false;
         var freezeAuthorityDisabled = false;
         var bondingCurveOk = false;
+        var isToken2022 = false;
 
         try
         {
-            var mintAccount = await _rpc.GetAccountInfoAsync(mint, Commitment.Processed);
-            if (!mintAccount.WasSuccessful || mintAccount.Result?.Value == null)
+            var mintAccount = await GetAccountWithRetryAsync(mint, ct);
+            if (mintAccount == null)
             {
-                notes.Add($"mint RPC failed: {mintAccount.Reason ?? "no data"}");
+                fail |= V1FailReason.MintRpcUnavailable;
+                notes.Add("mint account not found after retry");
             }
             else
             {
-                var dataB64 = mintAccount.Result.Value.Data?.FirstOrDefault();
+                isToken2022 = mintAccount.Owner == Token2022ProgramId;
+                if (isToken2022)
+                {
+                    fail |= V1FailReason.Token2022Detected;
+                }
+
+                var dataB64 = mintAccount.Data?.FirstOrDefault();
                 if (string.IsNullOrEmpty(dataB64))
                 {
+                    fail |= V1FailReason.MintLayoutInvalid;
                     notes.Add("mint account has no data");
                 }
                 else
@@ -54,38 +74,78 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
                     {
                         mintAuthorityDisabled = !hasMintAuthority;
                         freezeAuthorityDisabled = !hasFreezeAuthority;
+                        if (!mintAuthorityDisabled) fail |= V1FailReason.MintAuthorityActive;
+                        if (!freezeAuthorityDisabled) fail |= V1FailReason.FreezeAuthorityActive;
+
+                        if (isToken2022 && raw.Length > 165)
+                        {
+                            var ext = ScanToken2022Extensions(raw);
+                            if (ext.HasTransferHook)
+                            {
+                                fail |= V1FailReason.TransferHookActive;
+                                notes.Add("transfer hook extension (honeypot risk)");
+                            }
+                            if (ext.HasPermanentDelegate)
+                            {
+                                fail |= V1FailReason.PermanentDelegateActive;
+                                notes.Add("permanent delegate extension");
+                            }
+                        }
                     }
                     else
                     {
-                        notes.Add($"mint data layout unexpected (size={raw.Length})");
+                        fail |= V1FailReason.MintLayoutInvalid;
+                        notes.Add($"mint layout unexpected (size={raw.Length})");
                     }
                 }
             }
 
-            // Bonding curve check: account musi existovat a mit data (Pump.fun curve = ~150 bytes).
-            var bcAccount = await _rpc.GetAccountInfoAsync(bondingCurveKey, Commitment.Processed);
-            if (bcAccount.WasSuccessful && bcAccount.Result?.Value != null)
+            var bcAccount = await GetAccountWithRetryAsync(bondingCurveKey, ct);
+            if (bcAccount == null)
             {
-                var bcData = bcAccount.Result.Value.Data?.FirstOrDefault();
-                if (!string.IsNullOrEmpty(bcData))
-                {
-                    var bcBytes = Convert.FromBase64String(bcData);
-                    bondingCurveOk = bcBytes.Length >= 40;
-                    if (!bondingCurveOk) notes.Add($"bonding curve data too small ({bcBytes.Length}B)");
-                }
-                else
-                {
-                    notes.Add("bonding curve has no data");
-                }
+                fail |= V1FailReason.BondingCurveRpcUnavailable;
+                notes.Add("bonding curve account not found after retry");
             }
             else
             {
-                notes.Add($"bonding curve RPC failed: {bcAccount.Reason ?? "no data"}");
+                var bcData = bcAccount.Data?.FirstOrDefault();
+                if (string.IsNullOrEmpty(bcData))
+                {
+                    fail |= V1FailReason.BondingCurveInvalid;
+                    notes.Add("bonding curve has no data");
+                }
+                else
+                {
+                    var bcBytes = Convert.FromBase64String(bcData);
+                    if (TryParseBondingCurve(bcBytes, out var complete, out var virtualSol))
+                    {
+                        if (complete)
+                        {
+                            fail |= V1FailReason.BondingCurveComplete;
+                            notes.Add("bonding curve complete (token migrated)");
+                        }
+                        else if (virtualSol == 0)
+                        {
+                            fail |= V1FailReason.BondingCurveInvalid;
+                            notes.Add("bonding curve has zero SOL");
+                        }
+                        else
+                        {
+                            bondingCurveOk = true;
+                        }
+                    }
+                    else
+                    {
+                        fail |= V1FailReason.BondingCurveInvalid;
+                        notes.Add($"bonding curve layout unexpected (size={bcBytes.Length})");
+                    }
+                }
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "V1 RPC check failed for mint {Mint}", mint);
+            fail |= V1FailReason.Exception;
             notes.Add($"exception: {ex.GetType().Name}");
         }
 
@@ -98,22 +158,32 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
             MintAuthorityDisabled = mintAuthorityDisabled,
             FreezeAuthorityDisabled = freezeAuthorityDisabled,
             BondingCurveOk = bondingCurveOk,
+            IsToken2022 = isToken2022,
+            FailReasons = fail,
             Notes = notes.Count > 0 ? string.Join("; ", notes) : null,
             DurationMs = (int)sw.ElapsedMilliseconds,
             CheckedAtUtc = DateTime.UtcNow
         };
     }
 
+    private async Task<AccountInfo?> GetAccountWithRetryAsync(string address, CancellationToken ct)
+    {
+        var first = await _rpc.GetAccountInfoAsync(address, Commitment.Processed);
+        if (first.WasSuccessful && first.Result?.Value != null) return first.Result.Value;
+
+        // Retry — Solana RPC mohl mít node lag.
+        try { await Task.Delay(RetryDelay, ct); }
+        catch (OperationCanceledException) { return null; }
+
+        var second = await _rpc.GetAccountInfoAsync(address, Commitment.Processed);
+        return (second.WasSuccessful && second.Result?.Value != null) ? second.Result.Value : null;
+    }
+
     /// <summary>
-    /// SPL Token Mint account layout (82 bytes):
-    ///  0-3:   mint_authority_option (u32, 0=none, 1=present)
-    ///  4-35:  mint_authority pubkey (32 bytes)
-    ///  36-43: supply (u64)
-    ///  44:    decimals (u8)
-    ///  45:    is_initialized (u8)
-    ///  46-49: freeze_authority_option (u32, 0=none, 1=present)
-    ///  50-81: freeze_authority pubkey (32 bytes)
-    /// Token-2022 ma pripadne vetsi data — checkneme jen prefix.
+    /// SPL Token Mint layout (82 bytes legacy):
+    ///  0-3:   mint_authority_option (u32)
+    ///  46-49: freeze_authority_option (u32)
+    /// Token-2022 ma stejny prefix, takze parser funguje pro oba.
     /// </summary>
     private static bool TryParseMint(byte[] data, out bool hasMintAuthority, out bool hasFreezeAuthority)
     {
@@ -121,11 +191,62 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
         hasFreezeAuthority = false;
         if (data.Length < 50) return false;
 
-        var mintAuthOption = BitConverter.ToUInt32(data, 0);
-        var freezeAuthOption = BitConverter.ToUInt32(data, 46);
+        hasMintAuthority = BitConverter.ToUInt32(data, 0) == 1;
+        hasFreezeAuthority = BitConverter.ToUInt32(data, 46) == 1;
+        return true;
+    }
 
-        hasMintAuthority = mintAuthOption == 1;
-        hasFreezeAuthority = freezeAuthOption == 1;
+    /// <summary>
+    /// Token-2022 mint má za 82-byte legacy header + 1 byte account_type tag + TLV extensions.
+    /// TLV format: [type:u16 LE][length:u16 LE][data:length B]
+    /// Detekované extension typy:
+    ///   12 = PermanentDelegate
+    ///   14 = TransferHook
+    /// </summary>
+    private static (bool HasTransferHook, bool HasPermanentDelegate) ScanToken2022Extensions(byte[] data)
+    {
+        var hasTransferHook = false;
+        var hasPermanentDelegate = false;
+
+        // Header (82) + account_type (1) = 83. Extensions zaciaji od indexu 165 (pad pro Account size symmetry).
+        const int extStart = 165;
+        if (data.Length <= extStart) return (false, false);
+
+        var i = extStart;
+        while (i + 4 <= data.Length)
+        {
+            var type = BitConverter.ToUInt16(data, i);
+            var length = BitConverter.ToUInt16(data, i + 2);
+            if (type == 0 && length == 0) break; // konec / padding
+
+            if (type == 12) hasPermanentDelegate = true;
+            if (type == 14) hasTransferHook = true;
+
+            i += 4 + length;
+            if (length == 0) break;
+        }
+
+        return (hasTransferHook, hasPermanentDelegate);
+    }
+
+    /// <summary>
+    /// Pump.fun bonding curve layout (49 bytes):
+    ///  0-7:   discriminator
+    ///  8-15:  virtualTokenReserves (u64)
+    ///  16-23: virtualSolReserves (u64)
+    ///  24-31: realTokenReserves (u64)
+    ///  32-39: realSolReserves (u64)
+    ///  40-47: tokenTotalSupply (u64)
+    ///  48:    complete (bool)
+    /// </summary>
+    private static bool TryParseBondingCurve(byte[] data, out bool complete, out ulong virtualSolReserves)
+    {
+        complete = false;
+        virtualSolReserves = 0;
+        if (data.Length < 49) return false;
+
+        virtualSolReserves = BitConverter.ToUInt64(data, 16);
+        complete = data[48] != 0;
         return true;
     }
 }

@@ -43,6 +43,7 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.VTokensInBondingCurve).HasColumnType("numeric(38,9)");
             b.Property(x => x.VSolInBondingCurve).HasColumnType("numeric(38,9)");
             b.Property(x => x.MarketCapSol).HasColumnType("numeric(38,9)");
+            b.Property(x => x.SchemaVersion).IsRequired();
 
             b.HasIndex(x => x.ReceivedAtUtc);
             b.HasIndex(x => x.Mint);
@@ -65,10 +66,13 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
             b.Property(x => x.BondingCurveKey).HasMaxLength(64).IsRequired();
             b.Property(x => x.Notes).HasMaxLength(512);
+            b.Property(x => x.FailReasons).IsRequired();
+            b.Property(x => x.IsToken2022).IsRequired();
 
             b.HasIndex(x => x.CheckedAtUtc);
             b.HasIndex(x => x.Mint);
             b.HasIndex(x => new { x.PassedV1, x.CheckedAtUtc });
+            b.HasIndex(x => new { x.FailReasons, x.CheckedAtUtc });
         });
     }
 }

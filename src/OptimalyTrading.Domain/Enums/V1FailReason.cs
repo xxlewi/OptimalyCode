@@ -1,0 +1,44 @@
+namespace OptimalyTrading.Domain.Enums;
+
+/// <summary>
+/// Důvody proč V1 check selhal. Flags = může být víc důvodů zároveň.
+/// Pomáhá s analytikou: "z X failů kolik kvůli RPC vs reálně rizikový token?".
+/// </summary>
+[Flags]
+public enum V1FailReason
+{
+    None = 0,
+
+    /// <summary>RPC nevrátilo data (Result.Value=null) — node lag nebo neexistuje yet.</summary>
+    MintRpcUnavailable = 1 << 0,
+
+    /// <summary>Mint account data má neočekávaný layout (cizí program).</summary>
+    MintLayoutInvalid = 1 << 1,
+
+    /// <summary>Mint authority je stále aktivní = dev může donatisknout supply.</summary>
+    MintAuthorityActive = 1 << 2,
+
+    /// <summary>Freeze authority je stále aktivní = dev může zmrazit holders (honeypot risk).</summary>
+    FreezeAuthorityActive = 1 << 3,
+
+    /// <summary>Bonding curve PDA RPC nedostupné.</summary>
+    BondingCurveRpcUnavailable = 1 << 4,
+
+    /// <summary>Bonding curve PDA má neočekávaná data.</summary>
+    BondingCurveInvalid = 1 << 5,
+
+    /// <summary>Bonding curve už migrovala (complete=true) — token už není na Pump.fun.</summary>
+    BondingCurveComplete = 1 << 6,
+
+    /// <summary>Token-2022 program — Pump.fun default. Informativní, ne hard FAIL.</summary>
+    Token2022Detected = 1 << 7,
+
+    /// <summary>Exception během RPC volání.</summary>
+    Exception = 1 << 8,
+
+    /// <summary>Token-2022 má TransferHook extension — může blokovat sells (honeypot).</summary>
+    TransferHookActive = 1 << 9,
+
+    /// <summary>Token-2022 má PermanentDelegate — owner může převést cizí tokeny.</summary>
+    PermanentDelegateActive = 1 << 10
+}

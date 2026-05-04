@@ -66,6 +66,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Signature")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -136,7 +139,13 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<int>("DurationMs")
                         .HasColumnType("integer");
 
+                    b.Property<int>("FailReasons")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("FreezeAuthorityDisabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsToken2022")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Mint")
@@ -159,6 +168,8 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.HasIndex("CheckedAtUtc");
 
                     b.HasIndex("Mint");
+
+                    b.HasIndex("FailReasons", "CheckedAtUtc");
 
                     b.HasIndex("PassedV1", "CheckedAtUtc");
 

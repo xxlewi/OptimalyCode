@@ -58,4 +58,10 @@ public sealed class PumpPortalCreateEventEntity
 
     /// <summary>Plný JSON pro retroaktivní reparsování když Pump.fun přidá pole.</summary>
     public string RawJson { get; set; } = "";
+
+    /// <summary>
+    /// Verze parsovaného schématu. 1 = počáteční layout (mint, traderPublicKey, initialBuy, ...).
+    /// Pokud Pump.fun změní pole, zvedneme verzi a re-parsujeme RawJson.
+    /// </summary>
+    public int SchemaVersion { get; set; } = 1;
 }

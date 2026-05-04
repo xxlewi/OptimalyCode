@@ -34,4 +34,10 @@ public sealed class V1SecurityCheckEntity
 
     /// <summary>Doba RPC volání v ms (pro monitoring rychlosti checku).</summary>
     public int DurationMs { get; set; }
+
+    /// <summary>Bitmaska V1FailReason flagů — proč FAIL (může být víc důvodů zároveň).</summary>
+    public int FailReasons { get; set; }
+
+    /// <summary>true = mint je Token-2022 program (potenciální honeypot kvůli transfer hooks).</summary>
+    public bool IsToken2022 { get; set; }
 }

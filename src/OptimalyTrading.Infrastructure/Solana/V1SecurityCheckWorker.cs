@@ -1,0 +1,100 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using OptimalyTrading.Application.Interfaces;
+using OptimalyTrading.Domain.Entities;
+
+namespace OptimalyTrading.Infrastructure.Solana;
+
+/// <summary>
+/// Worker pro V1 security checks. Spousti N paralelnich konzumentu z fronty.
+/// Pro kazdy mint:
+///   1. Settle delay (necha cas Solana RPC dohnat finality)
+///   2. Volani Solana RPC (V1SecurityCheckService s built-in retry)
+///   3. Persist do DB
+/// </summary>
+public sealed class V1SecurityCheckWorker : BackgroundService
+{
+    // 4 paralelni workery × 250ms throttle = ~16 req/s aggregate (public RPC ~10-20 r/s je OK).
+    private const int ParallelWorkers = 4;
+    // Throttle PER worker (ne globalni) — bezpecny default pro public RPC.
+    private static readonly TimeSpan PerWorkerDelay = TimeSpan.FromMilliseconds(250);
+    // Public mainnet RPC (api.mainnet-beta) ma lag az ~5-8s. Pro Helius lze snizit.
+    private static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(8);
+
+    private readonly V1SecurityCheckQueue _queue;
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<V1SecurityCheckWorker> _logger;
+
+    public V1SecurityCheckWorker(
+        V1SecurityCheckQueue queue,
+        IServiceScopeFactory scopeFactory,
+        ILogger<V1SecurityCheckWorker> logger)
+    {
+        _queue = queue;
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        _logger.LogInformation("V1SecurityCheckWorker starting with {N} parallel workers", ParallelWorkers);
+
+        var workers = Enumerable.Range(0, ParallelWorkers)
+            .Select(i => Task.Run(() => RunWorkerAsync(i, stoppingToken), stoppingToken))
+            .ToArray();
+
+        await Task.WhenAll(workers);
+
+        _logger.LogInformation("V1SecurityCheckWorker stopping");
+    }
+
+    private async Task RunWorkerAsync(int workerIndex, CancellationToken ct)
+    {
+        await foreach (var req in _queue.Reader.ReadAllAsync(ct))
+        {
+            _queue.DecrementPending();
+
+            try
+            {
+                await ProcessAsync(req, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "V1 worker {Idx}: pipeline failed for {Mint}", workerIndex, req.Mint);
+            }
+
+            try { await Task.Delay(PerWorkerDelay, ct); }
+            catch (OperationCanceledException) { break; }
+        }
+    }
+
+    private async Task ProcessAsync(V1CheckRequest req, CancellationToken ct)
+    {
+        try { await Task.Delay(SettleDelay, ct); }
+        catch (OperationCanceledException) { return; }
+
+        using var scope = _scopeFactory.CreateScope();
+        var checker = scope.ServiceProvider.GetRequiredService<IV1SecurityCheckService>();
+        var repo = scope.ServiceProvider.GetRequiredService<IV1SecurityCheckRepository>();
+
+        var result = await checker.CheckAsync(req.Mint, req.BondingCurveKey, ct);
+
+        var entity = new V1SecurityCheckEntity
+        {
+            Mint = result.Mint,
+            BondingCurveKey = result.BondingCurveKey,
+            CheckedAtUtc = result.CheckedAtUtc,
+            MintAuthorityDisabled = result.MintAuthorityDisabled,
+            FreezeAuthorityDisabled = result.FreezeAuthorityDisabled,
+            BondingCurveOk = result.BondingCurveOk,
+            PassedV1 = result.PassedV1,
+            Notes = result.Notes,
+            DurationMs = result.DurationMs,
+            FailReasons = (int)result.FailReasons,
+            IsToken2022 = result.IsToken2022
+        };
+
+        await repo.AddAsync(entity, ct);
+    }
+}

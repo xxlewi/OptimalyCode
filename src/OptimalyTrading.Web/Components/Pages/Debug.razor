@@ -6,6 +6,7 @@
 @implements IDisposable
 @using OptimalyTrading.Application.Interfaces
 @using OptimalyTrading.Domain.Entities
+@using OptimalyTrading.Domain.Enums
 @using OptimalyTrading.Web.Helpers
 
 <PageTitle>Debug — PumpPortal Stream</PageTitle>
@@ -181,8 +182,10 @@
                         <span>Mint</span>
                         <span>Mint auth</span>
                         <span>Freeze auth</span>
-                        <span>Bonding curve</span>
+                        <span>BC</span>
+                        <span>T22</span>
                         <span>Verdict</span>
+                        <span>Reasons</span>
                         <span>Doba</span>
                     </div>
                     @if (_v1Recent.Count == 0)
@@ -201,6 +204,16 @@
                             <span>@CheckIcon(c.FreezeAuthorityDisabled)</span>
                             <span>@CheckIcon(c.BondingCurveOk)</span>
                             <span>
+                                @if (c.IsToken2022)
+                                {
+                                    <i class="ti ti-alert-triangle text-yellow" title="Token-2022"></i>
+                                }
+                                else
+                                {
+                                    <i class="ti ti-minus text-muted"></i>
+                                }
+                            </span>
+                            <span>
                                 @if (c.PassedV1)
                                 {
                                     <span class="badge bg-green">PASS</span>
@@ -210,6 +223,7 @@
                                     <span class="badge bg-red">FAIL</span>
                                 }
                             </span>
+                            <span class="text-muted small" title="@c.Notes">@FormatReasons((V1FailReason)c.FailReasons)</span>
                             <span class="text-muted small">@c.DurationMs ms</span>
                         </div>
                     }
@@ -287,6 +301,24 @@
         ok
             ? new MarkupString("<i class=\"ti ti-check text-green\"></i>")
             : new MarkupString("<i class=\"ti ti-x text-red\"></i>");
+
+    private static string FormatReasons(V1FailReason reasons)
+    {
+        if (reasons == V1FailReason.None) return "—";
+        var parts = new List<string>();
+        if (reasons.HasFlag(V1FailReason.MintRpcUnavailable)) parts.Add("rpc-mint");
+        if (reasons.HasFlag(V1FailReason.MintLayoutInvalid)) parts.Add("mint-layout");
+        if (reasons.HasFlag(V1FailReason.MintAuthorityActive)) parts.Add("mint-auth");
+        if (reasons.HasFlag(V1FailReason.FreezeAuthorityActive)) parts.Add("freeze-auth");
+        if (reasons.HasFlag(V1FailReason.BondingCurveRpcUnavailable)) parts.Add("rpc-bc");
+        if (reasons.HasFlag(V1FailReason.BondingCurveInvalid)) parts.Add("bc-invalid");
+        if (reasons.HasFlag(V1FailReason.BondingCurveComplete)) parts.Add("bc-complete");
+        if (reasons.HasFlag(V1FailReason.Token2022Detected)) parts.Add("t2022");
+        if (reasons.HasFlag(V1FailReason.TransferHookActive)) parts.Add("hook");
+        if (reasons.HasFlag(V1FailReason.PermanentDelegateActive)) parts.Add("perm-del");
+        if (reasons.HasFlag(V1FailReason.Exception)) parts.Add("ex");
+        return string.Join(" ", parts);
+    }
 
     private void Select(RawMessageDto msg) => _selected = msg;
     private void ClearSelection() => _selected = null;
