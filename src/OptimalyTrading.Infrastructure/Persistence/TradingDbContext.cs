@@ -14,6 +14,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<SmartWalletEntity> SmartWallets => Set<SmartWalletEntity>();
     public DbSet<V5SmartMoneyCheckEntity> V5SmartMoneyChecks => Set<V5SmartMoneyCheckEntity>();
     public DbSet<TokenHolderSnapshotEntity> TokenHolderSnapshots => Set<TokenHolderSnapshotEntity>();
+    public DbSet<WalletPerformanceEntity> WalletPerformances => Set<WalletPerformanceEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -28,6 +29,7 @@ public sealed class TradingDbContext : DbContext
         ConfigureSmartWallets(modelBuilder);
         ConfigureV5SmartMoneyChecks(modelBuilder);
         ConfigureTokenHolderSnapshots(modelBuilder);
+        ConfigureWalletPerformances(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -264,6 +266,40 @@ public sealed class TradingDbContext : DbContext
             b.HasIndex(x => new { x.Mint, x.SnapshotAtUtc });
             b.HasIndex(x => new { x.OwnerAddress, x.SnapshotAtUtc });
             b.HasIndex(x => new { x.HolderCategory, x.SnapshotAtUtc });
+        });
+    }
+
+    private static void ConfigureWalletPerformances(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<WalletPerformanceEntity>(b =>
+        {
+            b.ToTable("wallet_performances");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.Address).HasMaxLength(64).IsRequired();
+            b.Property(x => x.LastComputedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.BuyTxCount).IsRequired();
+            b.Property(x => x.SellTxCount).IsRequired();
+            b.Property(x => x.DistinctTokensBought).IsRequired();
+            b.Property(x => x.TotalBuySolVolume).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.TotalSellSolVolume).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.EstimatedRealizedPnLSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.WinningBuysCount).IsRequired();
+            b.Property(x => x.LosingBuysCount).IsRequired();
+            b.Property(x => x.NeutralBuysCount).IsRequired();
+            b.Property(x => x.WinRate).HasColumnType("numeric(5,4)").IsRequired();
+            b.Property(x => x.AvgHoldMinutes).HasColumnType("numeric(10,2)").IsRequired();
+            b.Property(x => x.FreshBcBuyPct).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.MatureBuyPct).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.MedianUtcHour).IsRequired();
+            b.Property(x => x.HourSpread).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.BurstWindowsCount).IsRequired();
+            b.Property(x => x.PerformanceScore).IsRequired();
+
+            b.HasIndex(x => x.Address).IsUnique();
+            b.HasIndex(x => x.PerformanceScore);
+            b.HasIndex(x => x.WinRate);
         });
     }
 

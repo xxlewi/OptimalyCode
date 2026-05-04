@@ -32,6 +32,7 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<ISmartWalletRepository, SmartWalletRepository>();
         services.AddScoped<IV5SmartMoneyRepository, V5SmartMoneyRepository>();
         services.AddScoped<ITokenHolderSnapshotRepository, TokenHolderSnapshotRepository>();
+        services.AddScoped<IWalletPerformanceRepository, WalletPerformanceRepository>();
         services.AddScoped<ITokenScoreAggregator, TokenScoreAggregator>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
@@ -125,8 +126,9 @@ public static class InfrastructureDependencyInjection
         {
             services.AddHostedService<V5SmartMoneyWorker>();
             // Network builder: self-derive 4 wallet categories z reálných on-chain dat.
-            // Replaces naive SmartWalletSeeder (lookup-based, neúčinné).
             services.AddHostedService<WalletNetworkBuilder>();
+            // Performance tracker: per-wallet PnL, win rate, hold duration, time patterns.
+            services.AddHostedService<WalletPerformanceTracker>();
         }
 
         services.AddSingleton<MockPipelineDataService>();

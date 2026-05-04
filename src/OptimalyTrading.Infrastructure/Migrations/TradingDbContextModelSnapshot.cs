@@ -635,6 +635,85 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
                     b.ToTable("v5_smart_money_checks", (string)null);
                 });
+
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.WalletPerformanceEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal>("AvgHoldMinutes")
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("BurstWindowsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BuyTxCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DistinctTokensBought")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("EstimatedRealizedPnLSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("FreshBcBuyPct")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<decimal>("HourSpread")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateTime>("LastComputedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("LosingBuysCount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MatureBuyPct")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("MedianUtcHour")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NeutralBuysCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PerformanceScore")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SellTxCount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TotalBuySolVolume")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("TotalSellSolVolume")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("WinRate")
+                        .HasColumnType("numeric(5,4)");
+
+                    b.Property<int>("WinningBuysCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Address")
+                        .IsUnique();
+
+                    b.HasIndex("PerformanceScore");
+
+                    b.HasIndex("WinRate");
+
+                    b.ToTable("wallet_performances", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }
