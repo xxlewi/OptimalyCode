@@ -10,17 +10,22 @@ using Websocket.Client;
 namespace OptimalyTrading.Infrastructure.PumpPortal;
 
 /// <summary>
-/// Druhý WebSocket subscriber pro PumpPortal subscribeTokenTrade.
+/// Druhý WebSocket subscriber pro per-token trade stream.
 /// Singleton, drží 1 connection. Dynamicky add/remove mints přes incremental
 /// subscribe/unsubscribe payloads.
 ///
 /// Kontrast k PumpPortalClient:
-///  - PumpPortalClient = subscribeNewToken (firehose new mints)
+///  - PumpPortalClient = subscribeNewToken (firehose new mints, stále PumpPortal — free)
 ///  - PumpPortalTradeStream = subscribeTokenTrade (per-mint trades)
+///
+/// Endpoint = PumpDev.io (NE PumpPortal).
+/// PumpPortal od 1.5.2026 vyžaduje paid API key (0.02 SOL funded) pro subscribeTokenTrade.
+/// PumpDev.io je free alternativa, identický payload format (drop-in replacement).
+/// Docs: https://pumpdev.io/
 /// </summary>
 public sealed class PumpPortalTradeStream : BackgroundService, ITokenTradeStream
 {
-    private const string Endpoint = "wss://pumpportal.fun/api/data";
+    private const string Endpoint = "wss://pumpdev.io/ws";
 
     private readonly ILogger<PumpPortalTradeStream> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
@@ -78,7 +83,7 @@ public sealed class PumpPortalTradeStream : BackgroundService, ITokenTradeStream
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("PumpPortalTradeStream starting, connecting to {Endpoint}", Endpoint);
+        _logger.LogInformation("TokenTradeStream starting, connecting to {Endpoint} (PumpDev.io free)", Endpoint);
 
         var url = new Uri(Endpoint);
         _client = new WebsocketClient(url)
@@ -118,6 +123,11 @@ public sealed class PumpPortalTradeStream : BackgroundService, ITokenTradeStream
         {
             if (msg.MessageType == System.Net.WebSockets.WebSocketMessageType.Text && msg.Text != null)
             {
+                // Debug: log první 3 trade messages (s txType) abychom viděli formát.
+                if (_totalPersisted < 3 && msg.Text.Contains("\"txType\""))
+                {
+                    _logger.LogInformation("TradeStream first trade msg: {Msg}", msg.Text.Length > 400 ? msg.Text[..400] : msg.Text);
+                }
                 _ = HandleMessageAsync(msg.Text, stoppingToken);
             }
         });
