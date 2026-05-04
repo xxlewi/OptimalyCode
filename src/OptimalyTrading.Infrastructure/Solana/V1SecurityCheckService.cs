@@ -3,9 +3,6 @@ using Microsoft.Extensions.Logging;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Application.Models;
 using OptimalyTrading.Domain.Enums;
-using Solnet.Rpc;
-using Solnet.Rpc.Models;
-using Solnet.Rpc.Types;
 
 namespace OptimalyTrading.Infrastructure.Solana;
 
@@ -24,20 +21,12 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
     private const string TokenProgramId = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
     private const string Token2022ProgramId = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 
-    // Exponential backoff: 2s → 5s → 12s. Pokud po 3 pokusech stále null, vzdáme to.
-    private static readonly TimeSpan[] RetryDelays =
-    [
-        TimeSpan.FromSeconds(2),
-        TimeSpan.FromSeconds(5),
-        TimeSpan.FromSeconds(12)
-    ];
-
-    private readonly IRpcClient _rpc;
+    private readonly ISolanaTokenQuery _tokenQuery;
     private readonly ILogger<V1SecurityCheckService> _logger;
 
-    public V1SecurityCheckService(IRpcClient rpc, ILogger<V1SecurityCheckService> logger)
+    public V1SecurityCheckService(ISolanaTokenQuery tokenQuery, ILogger<V1SecurityCheckService> logger)
     {
-        _rpc = rpc;
+        _tokenQuery = tokenQuery;
         _logger = logger;
     }
 
@@ -54,8 +43,8 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
         try
         {
             // Paralelni 2 RPC calls: mint + bonding curve. Cele cekani RPC + retry plyne soubezne.
-            var mintTask = GetAccountWithRetryAsync(mint, ct);
-            var bcTask = GetAccountWithRetryAsync(bondingCurveKey, ct);
+            var mintTask = _tokenQuery.GetAccountInfoAsync(mint, ct);
+            var bcTask = _tokenQuery.GetAccountInfoAsync(bondingCurveKey, ct);
             await Task.WhenAll(mintTask, bcTask);
 
             var mintAccount = await mintTask;
@@ -68,13 +57,13 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
             }
             else
             {
-                isToken2022 = mintAccount.Owner == Token2022ProgramId;
+                isToken2022 = mintAccount.OwnerProgramId == Token2022ProgramId;
                 if (isToken2022)
                 {
                     fail |= V1FailReason.Token2022Detected;
                 }
 
-                var dataB64 = mintAccount.Data?.FirstOrDefault();
+                var dataB64 = mintAccount.DataBase64;
                 if (string.IsNullOrEmpty(dataB64))
                 {
                     fail |= V1FailReason.MintLayoutInvalid;
@@ -118,7 +107,7 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
             }
             else
             {
-                var bcData = bcAccount.Data?.FirstOrDefault();
+                var bcData = bcAccount.DataBase64;
                 if (string.IsNullOrEmpty(bcData))
                 {
                     fail |= V1FailReason.BondingCurveInvalid;
@@ -174,26 +163,6 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
             DurationMs = (int)sw.ElapsedMilliseconds,
             CheckedAtUtc = DateTime.UtcNow
         };
-    }
-
-    private async Task<AccountInfo?> GetAccountWithRetryAsync(string address, CancellationToken ct)
-    {
-        // Pokus 1: hned. Po nem 3 retries s exponentialnim backoffem.
-        var attempt = await _rpc.GetAccountInfoAsync(address, Commitment.Processed);
-        // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result), nelze awaitovat
-if (attempt.WasSuccessful && attempt.Result?.Value != null) return attempt.Result.Value;
-
-        foreach (var delay in RetryDelays)
-        {
-            try { await Task.Delay(delay, ct); }
-            catch (OperationCanceledException) { return null; }
-
-            attempt = await _rpc.GetAccountInfoAsync(address, Commitment.Processed);
-            // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result), nelze awaitovat
-if (attempt.WasSuccessful && attempt.Result?.Value != null) return attempt.Result.Value;
-        }
-
-        return null;
     }
 
     /// <summary>

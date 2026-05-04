@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using OptimalyTrading.Application.Interfaces;
@@ -17,6 +18,10 @@ namespace OptimalyTrading.Infrastructure.Solana;
 public sealed class V2DevWalletService : IV2DevWalletService
 {
     private const int SignaturesLimit = 1000;
+
+    // Per-wallet lock — zabrani 2 paralelnim workerum udelat duplicitni RPC pro stejny dev wallet.
+    // Singleton service drzi staticky lookup, semafor je per-wallet (cleaned po lock release).
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> WalletLocks = new();
 
     private readonly ISolanaWalletQuery _wallet;
     private readonly DevWalletCache _cache;
@@ -44,9 +49,11 @@ public sealed class V2DevWalletService : IV2DevWalletService
         decimal solBalance = 0m;
 
         var cacheHit = false;
+        var lockAcquired = false;
+        var walletLock = WalletLocks.GetOrAdd(devWallet, _ => new SemaphoreSlim(1, 1));
         try
         {
-            // 1) Cache hit nebo paralelni RPC.
+            // 1a) First-pass cache check (lock-free).
             var cached = _cache.TryGet(devWallet);
             if (cached != null)
             {
@@ -57,6 +64,22 @@ public sealed class V2DevWalletService : IV2DevWalletService
             }
             else
             {
+                // Per-wallet lock: pokud 2 workery se trefi soubezne stejny wallet,
+                // jen 1 udela RPC; druhy pocka a najde data v cache.
+                await walletLock.WaitAsync(ct);
+                lockAcquired = true;
+
+                // 1b) Re-check cache po acquire — mohl predesly worker uz fillnut.
+                cached = _cache.TryGet(devWallet);
+                if (cached != null)
+                {
+                    cacheHit = true;
+                    totalTokens = cached.TotalTxCount;
+                    walletAge = cached.WalletAgeDays;
+                    solBalance = cached.SolBalance;
+                }
+                else
+                {
                 var sigsTask = _wallet.GetSignaturesAsync(devWallet, SignaturesLimit, ct);
                 var balanceTask = _wallet.GetBalanceLamportsAsync(devWallet, ct);
                 await Task.WhenAll(sigsTask, balanceTask);
@@ -81,6 +104,12 @@ public sealed class V2DevWalletService : IV2DevWalletService
                         var firstTx = DateTimeOffset.FromUnixTimeSeconds(oldestBlockTime.Value).UtcDateTime;
                         walletAge = (int)(DateTime.UtcNow - firstTx).TotalDays;
                     }
+                    // Bug #2 fix: sigs jsou jen poslední N (limit). Pokud doslo k limitu, age je nepresny.
+                    if (sigs.Count >= SignaturesLimit)
+                    {
+                        fail |= V2FailReason.WalletDataIncomplete;
+                        notes.Add($"sigs limit reached ({SignaturesLimit}) — wallet age inaccurate");
+                    }
                 }
 
                 if (!balanceOk)
@@ -93,12 +122,13 @@ public sealed class V2DevWalletService : IV2DevWalletService
                     solBalance = balance!.Value / 1_000_000_000m; // lamports → SOL
                 }
 
-                // CACHE jen pokud OBA RPC calls uspely — jinak by partial-fail data
-                // zustaly v cache 30 min a maskovaly skutecnou identitu walletu.
-                if (sigsOk && balanceOk)
-                {
-                    _cache.Set(devWallet, new DevWalletCache.Entry(totalTokens, walletAge, solBalance, DateTime.UtcNow));
-                    _cache.RecordMiss();
+                    // CACHE jen pokud OBA RPC calls uspely — jinak by partial-fail data
+                    // zustaly v cache 30 min a maskovaly skutecnou identitu walletu.
+                    if (sigsOk && balanceOk)
+                    {
+                        _cache.Set(devWallet, new DevWalletCache.Entry(totalTokens, walletAge, solBalance, DateTime.UtcNow));
+                        _cache.RecordMiss();
+                    }
                 }
             }
             if (cacheHit) _cache.RecordHit();
@@ -141,35 +171,50 @@ public sealed class V2DevWalletService : IV2DevWalletService
                 Score = 0
             };
         }
+        finally
+        {
+            if (lockAcquired) walletLock.Release();
+        }
     }
 
     /// <summary>
     /// Pure score logic — testovatelne. Vraci 0-10 a setuje fail flagy podle penalt.
+    /// Guards: pokud RPC pro signatures/balance selhal, neaplikujeme appropriate penalty
+    /// (jinak bychom signalizovali falesny "drained" / "brand new" pro RPC outage).
     /// </summary>
     internal static int CalculateScore(int totalTokens, int recent24h, int walletAgeDays, decimal solBalance, ref V2FailReason fail)
     {
         var score = 10;
+        var sigsAvailable = !fail.HasFlag(V2FailReason.SignaturesRpcUnavailable);
+        var balanceAvailable = !fail.HasFlag(V2FailReason.BalanceRpcUnavailable);
+        var ageReliable = sigsAvailable && !fail.HasFlag(V2FailReason.WalletDataIncomplete);
 
-        // Lifetime token count penalty
-        if (totalTokens > 50) { score -= 5; fail |= V2FailReason.SerialCreatorExtreme; }
-        else if (totalTokens > 20) { score -= 3; fail |= V2FailReason.SerialCreatorHigh; }
-        else if (totalTokens > 10) { score -= 1; }
+        // Lifetime token count penalty — jen pokud RPC OK (jinak totalTokens=0 = false innocent)
+        if (sigsAvailable)
+        {
+            if (totalTokens > 50) { score -= 5; fail |= V2FailReason.SerialCreatorExtreme; }
+            else if (totalTokens > 20) { score -= 3; fail |= V2FailReason.SerialCreatorHigh; }
+            else if (totalTokens > 10) { score -= 1; }
+        }
 
-        // Burst pattern penalty
+        // Burst pattern (DB-based, vždy reliable kdyz aplikace bezi)
         if (recent24h > 5) { score -= 3; fail |= V2FailReason.BurstCreatorExtreme; }
         else if (recent24h > 2) { score -= 1; fail |= V2FailReason.BurstCreatorMild; }
 
-        // Wallet age penalty/bonus
-        if (walletAgeDays >= 0)
+        // Wallet age — jen pokud sigs RPC OK A nemáme limit-reached (incomplete data)
+        if (ageReliable && walletAgeDays >= 0)
         {
             if (walletAgeDays < 1) { score -= 3; fail |= V2FailReason.BrandNewWallet; }
             else if (walletAgeDays < 7) { score -= 1; fail |= V2FailReason.YoungWallet; }
             else if (walletAgeDays > 60) { score += 1; }
         }
 
-        // SOL balance bonus/penalty
-        if (solBalance > 5m) { score += 1; }
-        else if (solBalance < 0.1m) { score -= 1; fail |= V2FailReason.DrainedWallet; }
+        // SOL balance — jen pokud balance RPC OK (jinak solBalance=0 = false drained)
+        if (balanceAvailable)
+        {
+            if (solBalance > 5m) { score += 1; }
+            else if (solBalance < 0.1m) { score -= 1; fail |= V2FailReason.DrainedWallet; }
+        }
 
         return Math.Clamp(score, 0, 10);
     }

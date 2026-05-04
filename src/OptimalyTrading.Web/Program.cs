@@ -25,8 +25,13 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 
-// /health — vraci 200 pokud PumpPortal pripojeny < 60s a DB dostupna, jinak 503.
-app.MapGet("/health", async (IPumpPortalClient pump, TradingDbContext db, CancellationToken ct) =>
+// /health — vraci 200 pokud PumpPortal pripojeny < 60s, DB dostupna a queues nezahlcene; jinak 503.
+app.MapGet("/health", async (
+    IPumpPortalClient pump,
+    IV1SecurityCheckQueue v1Queue,
+    IV2DevWalletQueue v2Queue,
+    TradingDbContext db,
+    CancellationToken ct) =>
 {
     var checks = new Dictionary<string, object>();
 
@@ -53,7 +58,16 @@ app.MapGet("/health", async (IPumpPortalClient pump, TradingDbContext db, Cancel
     }
     checks["database"] = new { healthy = dbHealthy };
 
-    var ok = pumpHealthy && dbHealthy;
+    // Queue alert: pokud overflow > 0 nebo pending > 80% kapacity = workers zaostavaji.
+    var v1Pending = v1Queue.PendingCount;
+    var v1Healthy = v1Queue.OverflowCount == 0 && v1Pending < 800;
+    checks["v1_queue"] = new { pending = v1Pending, overflow = v1Queue.OverflowCount, healthy = v1Healthy };
+
+    var v2Pending = v2Queue.PendingCount;
+    var v2Healthy = v2Queue.OverflowCount == 0 && v2Pending < 1600;
+    checks["v2_queue"] = new { pending = v2Pending, overflow = v2Queue.OverflowCount, healthy = v2Healthy };
+
+    var ok = pumpHealthy && dbHealthy && v1Healthy && v2Healthy;
     return Results.Json(new { ok, checks }, statusCode: ok ? 200 : 503);
 });
 

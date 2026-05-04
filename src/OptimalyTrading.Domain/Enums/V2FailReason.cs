@@ -37,5 +37,8 @@ public enum V2FailReason
     DrainedWallet = 1 << 8,
 
     /// <summary>Exception během RPC volání.</summary>
-    Exception = 1 << 9
+    Exception = 1 << 9,
+
+    /// <summary>Wallet má >= 1000 lifetime tx — sigs jsou jen poslední 1000, age může být podceněná.</summary>
+    WalletDataIncomplete = 1 << 10
 }
