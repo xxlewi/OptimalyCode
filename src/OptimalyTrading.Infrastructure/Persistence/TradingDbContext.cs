@@ -15,6 +15,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<V5SmartMoneyCheckEntity> V5SmartMoneyChecks => Set<V5SmartMoneyCheckEntity>();
     public DbSet<TokenHolderSnapshotEntity> TokenHolderSnapshots => Set<TokenHolderSnapshotEntity>();
     public DbSet<WalletPerformanceEntity> WalletPerformances => Set<WalletPerformanceEntity>();
+    public DbSet<WalletCoBuyerEdgeEntity> WalletCoBuyerEdges => Set<WalletCoBuyerEdgeEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -30,6 +31,7 @@ public sealed class TradingDbContext : DbContext
         ConfigureV5SmartMoneyChecks(modelBuilder);
         ConfigureTokenHolderSnapshots(modelBuilder);
         ConfigureWalletPerformances(modelBuilder);
+        ConfigureWalletCoBuyerEdges(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -300,6 +302,29 @@ public sealed class TradingDbContext : DbContext
             b.HasIndex(x => x.Address).IsUnique();
             b.HasIndex(x => x.PerformanceScore);
             b.HasIndex(x => x.WinRate);
+        });
+    }
+
+    private static void ConfigureWalletCoBuyerEdges(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<WalletCoBuyerEdgeEntity>(b =>
+        {
+            b.ToTable("wallet_co_buyer_edges");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.WalletA).HasMaxLength(64).IsRequired();
+            b.Property(x => x.WalletB).HasMaxLength(64).IsRequired();
+            b.Property(x => x.SharedTokensCount).IsRequired();
+            b.Property(x => x.SharedWinningTokensCount).IsRequired();
+            b.Property(x => x.LastUpdatedAtUtc).HasColumnType("timestamptz").IsRequired();
+
+            // Unique constraint na pair (A, B) — pair je sorted alphabetically.
+            b.HasIndex(x => new { x.WalletA, x.WalletB }).IsUnique();
+            b.HasIndex(x => x.WalletA);
+            b.HasIndex(x => x.WalletB);
+            b.HasIndex(x => x.SharedTokensCount);
+            b.HasIndex(x => x.SharedWinningTokensCount);
         });
     }
 

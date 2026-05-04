@@ -26,11 +26,13 @@ public sealed class WalletNetworkBuilder : BackgroundService
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromMinutes(30);
     private const int DeveloperMinTokens = 3;
-    private const int SmartMoneyMinBuys = 3;
-    private const decimal SmartMoneyMinWinRate = 0.3m;
     private const int WhaleTopN = 100;
     private const decimal WhaleMinBuyVolumeSol = 50m;
     private const int SniperFirstN = 5;
+    private const int SniperMinFirstBuys = 3;
+    private const int SniperMinBurstWindows = 5; // bot pattern detection
+    private const int SmartMoneyMinPerformanceScore = 50;
+    private const decimal SmartMoneyMinWinRate = 0.3m;
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<WalletNetworkBuilder> _logger;
@@ -64,9 +66,13 @@ public sealed class WalletNetworkBuilder : BackgroundService
     {
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        var perfRepo = scope.ServiceProvider.GetRequiredService<Application.Interfaces.IWalletPerformanceRepository>();
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var classified = new Dictionary<string, ClassifierEntry>();
+
+        // Load wallet performance map for richer classification (Phase G-3).
+        var perfMap = await perfRepo.GetMapAsync(ct);
 
         // === 1) Developers — wallets co vytvořily 3+ tokenů z pump_portal_create_events.
         var devs = await db.PumpPortalCreateEvents
@@ -85,7 +91,9 @@ public sealed class WalletNetworkBuilder : BackgroundService
                 BuyCount: 0, WinCount: 0, TotalBuySolVolume: 0m);
         }
 
-        // === 2) Snipers — first 5 buyers per mint (rapid pattern).
+        // === 2) Snipers — DUAL signal: first-5 buyer pattern OR high burst windows.
+        //   Phase G-3: použij behavioral signál z WalletPerformance (burst detection)
+        //   plus zachovat first-5 pattern (přesnější pro early bots).
         var sniperHits = new Dictionary<string, int>();
         var allMints = await db.TokenTrades
             .Where(t => t.TxType == "buy")
@@ -109,16 +117,33 @@ public sealed class WalletNetworkBuilder : BackgroundService
             }
         }
 
-        // Sniper — wallet musí být first-5 v aspoň 3 mintech (consistent pattern).
-        foreach (var (addr, count) in sniperHits.Where(s => s.Value >= 3))
+        // Klasifikační kritéria pro Sniper:
+        //   A) ≥ 3× first-5 buyer (consistent early-buy pattern)
+        //   B) ≥ 5 burst windows (bot rapid-fire pattern z WalletPerformance)
+        var sniperCandidates = sniperHits
+            .Where(s => s.Value >= SniperMinFirstBuys)
+            .Select(s => s.Key)
+            .Union(perfMap.Values
+                .Where(p => p.BurstWindowsCount >= SniperMinBurstWindows)
+                .Select(p => p.Address))
+            .ToHashSet();
+
+        foreach (var addr in sniperCandidates)
         {
-            if (classified.ContainsKey(addr)) continue; // dev má prioritu (worse signal)
+            if (classified.ContainsKey(addr)) continue; // dev má prioritu
+
+            sniperHits.TryGetValue(addr, out var firstBuys);
+            perfMap.TryGetValue(addr, out var perf);
+            var bursts = perf?.BurstWindowsCount ?? 0;
+
             classified[addr] = new ClassifierEntry(
                 Address: addr,
                 Category: SmartWalletCategory.Sniper,
-                Label: $"Sniper ({count} first-5 buys)",
+                Label: $"Sniper ({firstBuys} first-5, {bursts} bursts)",
                 TokensCreatedCount: 0,
-                BuyCount: 0, WinCount: 0, TotalBuySolVolume: 0m);
+                BuyCount: perf?.BuyTxCount ?? 0,
+                WinCount: perf?.WinningBuysCount ?? 0,
+                TotalBuySolVolume: perf?.TotalBuySolVolume ?? 0m);
         }
 
         // === 3) Aggregate buy stats per wallet — pro Whale + SmartMoney.
@@ -173,23 +198,22 @@ public sealed class WalletNetworkBuilder : BackgroundService
                 BuyCount: w.BuyCount, WinCount: wins, TotalBuySolVolume: w.TotalSol);
         }
 
-        // === 6) SmartMoney — wallets co kupili V4 winners s win_rate >= 0.3, min 3 buys.
-        foreach (var stat in buyStats)
+        // === 6) SmartMoney — Phase G-3: PerformanceScore ≥ 50 (composite metric).
+        //   Compositem zahrnuje: win rate (50%) + sample size + hold pattern + time spread - bot penalty.
+        //   Lepší než primitive ratio — chrání před bots s fake winrate.
+        foreach (var perf in perfMap.Values
+            .Where(p => p.PerformanceScore >= SmartMoneyMinPerformanceScore && p.WinRate >= SmartMoneyMinWinRate))
         {
-            if (classified.ContainsKey(stat.Address)) continue; // Developer/Sniper/Whale priority
+            if (classified.ContainsKey(perf.Address)) continue; // Developer/Sniper/Whale priority
 
-            winsByWallet.TryGetValue(stat.Address, out var wins);
-            if (stat.BuyCount < SmartMoneyMinBuys) continue;
-
-            var winRate = (decimal)wins / stat.BuyCount;
-            if (winRate < SmartMoneyMinWinRate) continue;
-
-            classified[stat.Address] = new ClassifierEntry(
-                Address: stat.Address,
+            classified[perf.Address] = new ClassifierEntry(
+                Address: perf.Address,
                 Category: SmartWalletCategory.SmartMoney,
-                Label: $"Smart ({wins}/{stat.BuyCount} wins, {winRate:0.0%})",
+                Label: $"Smart (perf={perf.PerformanceScore} winrate={perf.WinRate:0.0%}, {perf.WinningBuysCount}/{perf.BuyTxCount})",
                 TokensCreatedCount: 0,
-                BuyCount: stat.BuyCount, WinCount: wins, TotalBuySolVolume: stat.TotalSol);
+                BuyCount: perf.BuyTxCount,
+                WinCount: perf.WinningBuysCount,
+                TotalBuySolVolume: perf.TotalBuySolVolume);
         }
 
         // === 7) Upsert do smart_wallets (insert nové, update existující).

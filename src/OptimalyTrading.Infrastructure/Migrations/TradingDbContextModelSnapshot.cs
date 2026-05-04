@@ -636,6 +636,49 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("v5_smart_money_checks", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.WalletCoBuyerEdgeEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("LastUpdatedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("SharedTokensCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SharedWinningTokensCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("WalletA")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("WalletB")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SharedTokensCount");
+
+                    b.HasIndex("SharedWinningTokensCount");
+
+                    b.HasIndex("WalletA");
+
+                    b.HasIndex("WalletB");
+
+                    b.HasIndex("WalletA", "WalletB")
+                        .IsUnique();
+
+                    b.ToTable("wallet_co_buyer_edges", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.WalletPerformanceEntity", b =>
                 {
                     b.Property<long>("Id")
