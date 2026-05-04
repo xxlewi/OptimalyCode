@@ -86,4 +86,15 @@ public sealed class V4VelocityCheckEntity
 
     /// <summary>Počet developer buyerů (rugger sub-wallets nakupující — alarm).</summary>
     public int DeveloperBuyersCount5m { get; set; }
+
+    // === Phase 4 doc-compliant Liquidity Velocity ===
+
+    /// <summary>Avg buy trade size SOL — vážní investoři vs dust trading.</summary>
+    public decimal AvgBuyTradeSizeSol { get; set; }
+
+    /// <summary>Počet velkých tradů (>0.5 SOL) v 5m okně.</summary>
+    public int BigTradesCount5m { get; set; }
+
+    /// <summary>True = detected wash trading patterns (round trips + identical amounts + dust).</summary>
+    public bool WashTradingDetected { get; set; }
 }

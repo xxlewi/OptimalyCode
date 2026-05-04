@@ -81,5 +81,19 @@ public enum V4Signal
     BotDominated = 1 << 22,
 
     /// <summary>1+ developer buyer (sub-wallet pumping vlastní/cizí token — alarm) (-2).</summary>
-    DeveloperBuying = 1 << 23
+    DeveloperBuying = 1 << 23,
+
+    // === Phase 4 doc-compliant Liquidity Velocity flags ===
+
+    /// <summary>Avg buy trade size > 0.5 SOL — vážní investoři (+2).</summary>
+    WhaleAvgTradeSize = 1 << 24,
+
+    /// <summary>Avg buy trade size 0.1-0.5 SOL — mixed (+1).</summary>
+    HealthyAvgTradeSize = 1 << 25,
+
+    /// <summary>3+ velkých tradů (>0.5 SOL) v okně — strong commitment (+1).</summary>
+    BigTradesPresent = 1 << 26,
+
+    /// <summary>Wash trading detected (round-trips, identical amounts, dust dominance) — penalty (-2).</summary>
+    WashTrading = 1 << 27
 }

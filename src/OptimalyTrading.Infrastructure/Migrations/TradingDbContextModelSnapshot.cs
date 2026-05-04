@@ -22,6 +22,53 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.NarrativeStateEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ComputedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<bool>("IsDominant")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Lifecycle")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Multiplier")
+                        .HasColumnType("numeric(4,2)");
+
+                    b.Property<int>("PumpOutcomeCount24h")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TokenCount24h")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TrendPct")
+                        .HasColumnType("numeric(10,4)");
+
+                    b.Property<decimal>("Volume24hSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("VolumePrev24hSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComputedAtUtc");
+
+                    b.HasIndex("Category", "ComputedAtUtc");
+
+                    b.ToTable("narrative_states", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.PumpPortalCreateEventEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -283,6 +330,12 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<int>("NarrativeCategory")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("NarrativeMultiplier")
+                        .HasColumnType("numeric(4,2)");
+
                     b.Property<bool>("PassedV1")
                         .HasColumnType("boolean");
 
@@ -293,6 +346,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Subtotal")
                         .HasColumnType("integer");
 
                     b.Property<string>("Summary")
@@ -721,6 +777,12 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<DateTime>("CheckedAtUtc")
                         .HasColumnType("timestamptz");
 
+                    b.Property<decimal>("AvgBuyTradeSizeSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<int>("BigTradesCount5m")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("BuySellRatio5m")
                         .HasColumnType("numeric(38,9)");
 
@@ -783,6 +845,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
                     b.Property<int>("UniqueSellers5m")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("WashTradingDetected")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("WhaleBuyersCount5m")
                         .HasColumnType("integer");

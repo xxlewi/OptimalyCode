@@ -6,6 +6,40 @@
 
 ---
 
+## Aktuální implementace (V6 v projektu)
+
+Plná Ticker Velocity (Twitter/X scraping) je odložená — vyžaduje stabilní opt-playwright Twitter scraper s detekcí $TICKER zmínek per čas. Místo toho V6SocialWorker používá **DexScreener API jako proxy social presence**:
+
+| Doc spec (níže) | Aktuální implementace |
+|----------------|------------------------|
+| Twitter $TICKER mentions/min | DexScreener `info.socials.twitter` (existuje/neexistuje + handle validace) |
+| Tier 1 KOL post detection | — (vyžaduje seznam tier 1 účtů + Twitter API) |
+| Sentiment analysis | — (lokální LLM) |
+| Bot ratio | — |
+| Volume validator | DexScreener `volume.h24` (USD) — `Trending +2` pokud > $100K |
+
+**Kalibrace skóre 0-10:**
+- Twitter handle (validní, ne tweet URL) → +2
+- Telegram link → +2
+- Website → +2
+- Multi-channel (≥2 ze 3) → +2
+- Volume24h > $100K (trending) → +2
+- DexScreener verified labels → +1
+
+**Co tím získáme i bez Twitter scrapera:**
+- Anonymous pump.fun spam typicky nemá social setup → 0-2 score (prefilter)
+- Established projekty mají ≥2 channels + volume → 6-10 score
+- False-positive guard: regex `^https?://(www\.)?(twitter\.com|x\.com)/(?!i/|intent/|search\?)[A-Za-z0-9_]{1,15}/?(\?.*)?$` blokuje tweet URLs maskované jako handles
+
+**Co tím ztrácíme:**
+- Skutečný velocity signál (rychlost růstu zmínek za 5 min)
+- Tier 1 KOL detection
+- Sentiment
+
+V6 je tak **late presence validátor**, ne early velocity signál — zachovává váhu 10 bodů (BONUS, ne primární) protože cíl je stejný: filtrovat anonymous spam od těch, kdo si dali alespoň základní marketing setup.
+
+---
+
 ## Proč je social signál jen BONUS
 
 ```

@@ -20,6 +20,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<TokenProfileEntity> TokenProfiles => Set<TokenProfileEntity>();
     public DbSet<WalletFunderEdgeEntity> WalletFunderEdges => Set<WalletFunderEdgeEntity>();
     public DbSet<V6SocialCheckEntity> V6SocialChecks => Set<V6SocialCheckEntity>();
+    public DbSet<NarrativeStateEntity> NarrativeStates => Set<NarrativeStateEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -40,7 +41,32 @@ public sealed class TradingDbContext : DbContext
         ConfigureTokenProfiles(modelBuilder);
         ConfigureWalletFunderEdges(modelBuilder);
         ConfigureV6SocialChecks(modelBuilder);
+        ConfigureNarrativeStates(modelBuilder);
         base.OnModelCreating(modelBuilder);
+    }
+
+    private static void ConfigureNarrativeStates(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<NarrativeStateEntity>(b =>
+        {
+            b.ToTable("narrative_states");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.ComputedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Category).IsRequired();
+            b.Property(x => x.Volume24hSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.VolumePrev24hSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.TrendPct).HasColumnType("numeric(10,4)").IsRequired();
+            b.Property(x => x.TokenCount24h).IsRequired();
+            b.Property(x => x.PumpOutcomeCount24h).IsRequired();
+            b.Property(x => x.Lifecycle).IsRequired();
+            b.Property(x => x.IsDominant).IsRequired();
+            b.Property(x => x.Multiplier).HasColumnType("numeric(4,2)").IsRequired();
+
+            b.HasIndex(x => x.ComputedAtUtc);
+            b.HasIndex(x => new { x.Category, x.ComputedAtUtc });
+        });
     }
 
     private static void ConfigureV6SocialChecks(ModelBuilder modelBuilder)
@@ -270,6 +296,10 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.WhaleBuyersCount5m).IsRequired();
             b.Property(x => x.SniperBuyersCount5m).IsRequired();
             b.Property(x => x.DeveloperBuyersCount5m).IsRequired();
+            // Phase 4 doc-compliant: Liquidity Velocity additional metrics
+            b.Property(x => x.AvgBuyTradeSizeSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.BigTradesCount5m).IsRequired();
+            b.Property(x => x.WashTradingDetected).IsRequired();
 
             b.HasIndex(x => x.CheckedAtUtc);
             b.HasIndex(x => x.Mint);
@@ -464,6 +494,10 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.ClusterMembersBought).IsRequired();
             b.Property(x => x.SimilarTokensCount).IsRequired();
             b.Property(x => x.SimilarPumpedTokensCount).IsRequired();
+            // V7 Narrative Rotace
+            b.Property(x => x.NarrativeCategory).IsRequired();
+            b.Property(x => x.NarrativeMultiplier).HasColumnType("numeric(4,2)").IsRequired();
+            b.Property(x => x.Subtotal).IsRequired();
             b.Property(x => x.FinalScore).IsRequired();
             b.Property(x => x.Status).IsRequired();
             b.Property(x => x.Summary).HasMaxLength(512);

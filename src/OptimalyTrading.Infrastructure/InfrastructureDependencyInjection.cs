@@ -38,6 +38,11 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<ITokenProfileRepository, TokenProfileRepository>();
         services.AddScoped<IWalletFunderRepository, WalletFunderRepository>();
         services.AddScoped<IV6SocialRepository, V6SocialRepository>();
+        services.AddScoped<INarrativeRepository, NarrativeRepository>();
+        // V7 Narrative — classifier (sync, no I/O) + service (cached state) + memory cache.
+        services.AddMemoryCache();
+        services.AddSingleton<INarrativeClassifier, NarrativeClassifier>();
+        services.AddScoped<INarrativeService, NarrativeService>();
         // DexScreener client — singleton HttpClient (free tier, no auth, low concurrent load).
         services.AddSingleton<DexScreenerClient>(sp =>
             new DexScreenerClient(new HttpClient(), sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DexScreenerClient>>()));
@@ -141,7 +146,9 @@ public static class InfrastructureDependencyInjection
             services.AddHostedService<WalletClusterDetector>();
             // Token similarity: follow-the-money detection (overlapping buyer communities).
             services.AddHostedService<TokenSimilarityDetector>();
-            // Master aggregator: per-token profile combining V1-V5 + network signals + final score.
+            // V7 Narrative rotation detector — periodic 30 min computation per category.
+            services.AddHostedService<NarrativeRotationDetector>();
+            // Master aggregator: per-token profile combining V1-V6 + network signals + narrative multiplier.
             services.AddHostedService<TokenProfileAggregator>();
             // Funder tracker (Phase J): Solana RPC SOL transfers → rug ring proof.
             services.AddHostedService<WalletFunderTracker>();

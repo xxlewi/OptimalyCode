@@ -172,7 +172,10 @@ public sealed class V4VelocityWorker : BackgroundService
             SmartBuyersCount5m = result.SmartBuyersCount5m,
             WhaleBuyersCount5m = result.WhaleBuysCount5m,
             SniperBuyersCount5m = result.SniperBuyersCount5m,
-            DeveloperBuyersCount5m = result.DeveloperBuyersCount5m
+            DeveloperBuyersCount5m = result.DeveloperBuyersCount5m,
+            AvgBuyTradeSizeSol = result.AvgBuyTradeSizeSol,
+            BigTradesCount5m = result.BigTradesCount,
+            WashTradingDetected = result.WashTradingDetected
         };
 
         await repo.AddAsync(entity, ct);

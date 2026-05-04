@@ -52,6 +52,7 @@
                     <span>V6</span>
                     <span>Social</span>
                     <span>Cluster</span>
+                    <span>Narrative</span>
                     <span>Final</span>
                     <span>Summary</span>
                 </div>
@@ -82,6 +83,23 @@
                             @if (!p.V6HasTwitter && !p.V6HasTelegram && !p.V6HasWebsite) { <span class="text-muted">—</span> }
                         </span>
                         <span class="font-monospace small">@p.ClusterMembersBought</span>
+                        <span class="small">
+                            @if (p.NarrativeCategory > 0)
+                            {
+                                var narrCat = (NarrativeCategory)p.NarrativeCategory;
+                                var multiplierClass = p.NarrativeMultiplier >= 1.3m ? "text-green"
+                                                    : p.NarrativeMultiplier <= 0.85m ? "text-red"
+                                                    : "text-muted";
+                                <span title="@narrCat (×@p.NarrativeMultiplier.ToString("0.00"))">
+                                    <span class="badge bg-purple-lt">@narrCat</span>
+                                    <span class="@multiplierClass small">×@p.NarrativeMultiplier.ToString("0.0")</span>
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </span>
                         <span><strong class="text-cyan">@p.FinalScore</strong></span>
                         <span class="text-muted small">@p.Summary</span>
                     </div>
@@ -976,6 +994,65 @@
         </div>
     </div>
 
+    <!-- ===== PHASE 7: V7 NARRATIVE ROTACE ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-trending-up text-orange me-2"></i>V7 Narrative Rotace
+            <HelpIcon Text="Multiplier 0.7-1.5 podle aktuální dominance kategorie. Detector běží 30 min, agreguje volume per kategorie + trend (current 24h vs prev 24h). Klasifikace tokenu = keyword match na name/symbol." />
+        </h3>
+        <div class="card pipe-card mb-3">
+            <div class="card-body py-2">
+                @if (_narrativeStates.Count == 0)
+                {
+                    <div class="text-muted small text-center py-3">
+                        Čekám na první narrative computation tick (3 min initial delay, pak 30 min interval).
+                    </div>
+                }
+                else
+                {
+                    <div class="narrative-grid">
+                        <div class="narrative-head">
+                            <span>Kategorie</span>
+                            <span>Lifecycle</span>
+                            <span class="text-end">Volume 24h</span>
+                            <span class="text-end">Prev 24h</span>
+                            <span class="text-end">Trend</span>
+                            <span class="text-end">Tokens</span>
+                            <span class="text-end">Pumps</span>
+                            <span class="text-end">Multiplier</span>
+                        </div>
+                        @foreach (var kv in _narrativeStates.OrderByDescending(s => s.Value.Volume24hSol))
+                        {
+                            var s = kv.Value;
+                            var cat = (NarrativeCategory)s.Category;
+                            var lifecycle = (NarrativeLifecycle)s.Lifecycle;
+                            var trendClass = s.TrendPct > 0 ? "text-green" : s.TrendPct < -0.1m ? "text-red" : "text-muted";
+                            var multClass = s.Multiplier >= 1.3m ? "text-green fw-bold"
+                                          : s.Multiplier <= 0.85m ? "text-red"
+                                          : "text-muted";
+                            <div class="narrative-row">
+                                <span>
+                                    @if (s.IsDominant)
+                                    {
+                                        <span class="badge bg-orange me-1">DOMINANT</span>
+                                    }
+                                    <strong>@cat</strong>
+                                </span>
+                                <span class="small text-muted">@lifecycle</span>
+                                <span class="text-end font-monospace small">@s.Volume24hSol.ToString("0.00")</span>
+                                <span class="text-end font-monospace small text-muted">@s.VolumePrev24hSol.ToString("0.00")</span>
+                                <span class="text-end font-monospace small @trendClass">@((s.TrendPct * 100).ToString("+0.0;-0.0;0.0"))%</span>
+                                <span class="text-end font-monospace small">@s.TokenCount24h</span>
+                                <span class="text-end font-monospace small">@s.PumpOutcomeCount24h</span>
+                                <span class="text-end font-monospace @multClass">×@s.Multiplier.ToString("0.00")</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
     <!-- ===== PHASE 6: V6 SOCIAL RECENT CHECKS ===== -->
     <div class="col-12">
         <h3 class="m-0 mb-2">
@@ -1065,6 +1142,7 @@
     private int _profilesSkipCount;
     private (int Low, int Mid, int High) _v6Buckets;
     private List<V6SocialCheckEntity> _v6Recent = new();
+    private IReadOnlyDictionary<int, NarrativeStateEntity> _narrativeStates = new Dictionary<int, NarrativeStateEntity>();
     private int _v5Total;
     private int _v5Strong;
     private int _v5Last1h;
@@ -1172,6 +1250,10 @@
             var v6Repo = scope.ServiceProvider.GetRequiredService<IV6SocialRepository>();
             _v6Buckets = await v6Repo.GetScoreBucketsAsync(24);
             _v6Recent = (await v6Repo.GetRecentAsync(50)).ToList();
+
+            // V7 Narrative state — latest snapshot per kategorie (8 rows).
+            var narrativeRepo = scope.ServiceProvider.GetRequiredService<INarrativeRepository>();
+            _narrativeStates = await narrativeRepo.GetLatestByCategoryAsync();
 
             _lastDbRefreshUtc = now;
         }

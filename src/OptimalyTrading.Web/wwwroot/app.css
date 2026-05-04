@@ -871,7 +871,7 @@ tr.rating-missed-gem { background: rgba(234, 179, 8, 0.06); }
 .profile-head,
 .profile-row {
     display: grid;
-    grid-template-columns: 100px 180px 30px 45px 45px 45px 45px 45px 80px 60px 60px 1fr;
+    grid-template-columns: 100px 180px 30px 45px 45px 45px 45px 45px 80px 60px 110px 60px 1fr;
     gap: 6px;
     padding: 6px 12px;
     align-items: center;
@@ -899,6 +899,41 @@ tr.rating-missed-gem { background: rgba(234, 179, 8, 0.06); }
 
 .profile-row:hover {
     background: rgba(0, 200, 255, 0.05);
+}
+
+/* ===== V7 NARRATIVE STATE GRID ===== */
+.narrative-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.narrative-head,
+.narrative-row {
+    display: grid;
+    grid-template-columns: 160px 100px 1fr 1fr 90px 70px 70px 100px;
+    gap: 8px;
+    padding: 6px 12px;
+    align-items: center;
+    font-size: 0.82rem;
+}
+
+.narrative-head {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 7px;
+    padding-bottom: 7px;
+}
+
+.narrative-row {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.narrative-row:hover {
+    background: rgba(255, 165, 0, 0.04);
 }
 
 /* ===== V1 REASONS DISTRIBUTION ===== */

@@ -129,6 +129,15 @@ public sealed class V4VelocityService : IV4VelocityService
                 adjustedScore -= 1;
                 signal |= V4Signal.BotDominated;
             }
+
+            // Phase 4 doc-compliant Liquidity Velocity adjustments:
+            // "Lepší 5 velkých tradů než 100 malých"
+            if (m5.AvgBuyTradeSizeSol > 0.5m) { adjustedScore += 2; signal |= V4Signal.WhaleAvgTradeSize; }
+            else if (m5.AvgBuyTradeSizeSol >= 0.1m) { adjustedScore += 1; signal |= V4Signal.HealthyAvgTradeSize; }
+            // dust trading (< 0.1 SOL avg) — žádný bonus, signal je v BotDominated nebo dying
+            if (m5.BigTradesCount >= 3) { adjustedScore += 1; signal |= V4Signal.BigTradesPresent; }
+            if (m5.WashTradingDetected) { adjustedScore -= 2; signal |= V4Signal.WashTrading; }
+
             adjustedScore = Math.Clamp(adjustedScore, 0, 10);
 
             sw.Stop();
@@ -154,7 +163,10 @@ public sealed class V4VelocityService : IV4VelocityService
                 SmartBuyersCount5m = smartCount,
                 WhaleBuysCount5m = whaleCount,
                 SniperBuyersCount5m = sniperCount,
-                DeveloperBuyersCount5m = devCount
+                DeveloperBuyersCount5m = devCount,
+                AvgBuyTradeSizeSol = m5.AvgBuyTradeSizeSol,
+                BigTradesCount = m5.BigTradesCount,
+                WashTradingDetected = m5.WashTradingDetected
             };
         }
         catch (Exception ex)

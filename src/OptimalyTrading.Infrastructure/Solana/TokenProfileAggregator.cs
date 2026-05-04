@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using OptimalyTrading.Domain.Entities;
 using OptimalyTrading.Domain.Enums;
 using OptimalyTrading.Infrastructure.Persistence;
+using NarrativeCategory = OptimalyTrading.Domain.Enums.NarrativeCategory;
 
 namespace OptimalyTrading.Infrastructure.Solana;
 
@@ -64,6 +65,7 @@ public sealed class TokenProfileAggregator : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
         var profileRepo = scope.ServiceProvider.GetRequiredService<Application.Interfaces.ITokenProfileRepository>();
+        var narrativeService = scope.ServiceProvider.GetRequiredService<Application.Interfaces.INarrativeService>();
 
         // 1) Filter recent tokens — last 24h V1 PASS (skip stale).
         var cutoff = DateTime.UtcNow.AddHours(-24);
@@ -232,7 +234,12 @@ public sealed class TokenProfileAggregator : BackgroundService
                 SimilarPumpedTokensCount = similar.pumpRelated
             };
 
-            (pf.FinalScore, pf.Status, pf.Summary) = ComputeFinalScore(pf);
+            // V7 Narrative — klasifikuj a aplikuj multiplier (cached state).
+            var (narrCategory, narrMultiplier) = await narrativeService.GetMultiplierAsync(pf.Name, pf.Symbol, ct);
+            pf.NarrativeCategory = (int)narrCategory;
+            pf.NarrativeMultiplier = narrMultiplier;
+
+            (pf.Subtotal, pf.FinalScore, pf.Status, pf.Summary) = ComputeFinalScore(pf);
 
             profiles.Add(pf);
         }
@@ -262,59 +269,62 @@ public sealed class TokenProfileAggregator : BackgroundService
     }
 
     /// <summary>
-    /// Final score 0-100 + Status. V1 PASS = gate (0 = Skip).
-    /// Vážený mix: V2 15%, V3 20%, V4 30%, V5 20%, network 15%.
+    /// Per docs/01-DETEKCE/99-scoring-algoritmus.md:
+    /// subtotal = V2(0-25) + V3(0-25) + V4(0-20) + V5(0-20) + V6(0-10) = 0-100
+    /// final    = subtotal × narrative_multiplier (0.7-1.5) → 0-150
+    /// V1 PASS = gate (FAIL → 0 = Skip).
+    /// Hard penalties (rug indicators) snižují subtotal před aplikací multiplieru.
+    /// Network signals (cluster + similarity) přidávají bonus k subtotálu.
+    /// Status thresholds: ≥100 Signal (Strong), 75-100 Signal, 60-75 Watch, <60 Skip.
     /// </summary>
-    internal static (int finalScore, int status, string? summary) ComputeFinalScore(TokenProfileEntity p)
+    internal static (int subtotal, int finalScore, int status, string? summary) ComputeFinalScore(TokenProfileEntity p)
     {
-        if (!p.PassedV1) return (0, (int)TokenProfileStatus.Skip, "V1 fail (security)");
+        if (!p.PassedV1) return (0, 0, (int)TokenProfileStatus.Skip, "V1 fail (security)");
 
-        // Component scores 0-10 → normalize to 0-100 weighted.
-        var v2Pct = p.V2Score * 10;       // 0-100
-        var v3Pct = p.V3Score * 10;
-        var v4Pct = p.V4Score * 10;
-        var v5Pct = p.V5Score * 10;
-        var v6Pct = p.V6Score * 10;       // Phase 6 social
+        // Per-layer points (each Score 0-10 mapped to doc weights).
+        var v2Pts = (int)Math.Round(p.V2Score * 2.5m);   // 0-25
+        var v3Pts = (int)Math.Round(p.V3Score * 2.5m);   // 0-25
+        var v4Pts = p.V4Score * 2;                        // 0-20
+        var v5Pts = p.V5Score * 2;                        // 0-20
+        var v6Pts = p.V6Score;                            // 0-10
+        var subtotal = v2Pts + v3Pts + v4Pts + v5Pts + v6Pts;
 
-        // Network signal 0-100 — kombinace cluster + similarity.
-        int networkPct = 0;
-        if (p.ClusterMembersBought >= 3) networkPct += 50;     // 3+ cluster members buying = signal
-        else if (p.ClusterMembersBought >= 1) networkPct += 25;
-        if (p.SimilarPumpedTokensCount >= 1) networkPct += 50; // follow-the-money
-        networkPct = Math.Min(100, networkPct);
-
-        // Weighted final (V6 Social = 10%, ostatní rebalancováno).
-        var weighted =
-            0.15m * v2Pct +
-            0.20m * v3Pct +
-            0.25m * v4Pct +
-            0.15m * v5Pct +
-            0.10m * v6Pct +
-            0.15m * networkPct;
-
-        var final = (int)Math.Round(weighted);
+        // Network bonus 0-15 (přidaný nad rámec 100 — proven follow-the-money má váhu).
+        int networkBonus = 0;
+        if (p.ClusterMembersBought >= 3) networkBonus += 8;
+        else if (p.ClusterMembersBought >= 1) networkBonus += 4;
+        if (p.SimilarPumpedTokensCount >= 1) networkBonus += 7;
+        subtotal += networkBonus;
 
         // Hard penalties (rug indicators).
-        if (p.V3DeveloperSubWallets > 0) final -= 20;  // sneaky preload
-        if (p.V4DeveloperBuyers > 0) final -= 15;       // dev pumping vlastní
-        if (p.V4DumpOutcomes > 0 && p.V4PumpOutcomes == 0) final -= 10;  // history of dumps, no pumps
+        if (p.V3DeveloperSubWallets > 0) subtotal -= 20;
+        if (p.V4DeveloperBuyers > 0) subtotal -= 15;
+        if (p.V4DumpOutcomes > 0 && p.V4PumpOutcomes == 0) subtotal -= 10;
 
-        // Hard bonuses.
-        if (p.V4PumpOutcomes >= 2) final += 10;         // proven pumping pattern
+        // Hard bonuses (proven pumping pattern).
+        if (p.V4PumpOutcomes >= 2) subtotal += 10;
 
-        final = Math.Clamp(final, 0, 100);
+        subtotal = Math.Clamp(subtotal, 0, 115); // bonus headroom nad 100 pro extra signály
 
-        var status = final >= 60 ? TokenProfileStatus.Signal
-                   : final >= 30 ? TokenProfileStatus.Watch
+        // V7 Narrative multiplier (0.7-1.5). 1.0 = neutral default.
+        var multiplier = p.NarrativeMultiplier > 0m ? p.NarrativeMultiplier : 1.0m;
+        var final = (int)Math.Round(subtotal * multiplier);
+        final = Math.Clamp(final, 0, 150);
+
+        var status = final >= 75 ? TokenProfileStatus.Signal
+                   : final >= 60 ? TokenProfileStatus.Watch
                    : TokenProfileStatus.Skip;
 
         var summary = BuildSummary(p, final);
-        return (final, (int)status, summary);
+        return (subtotal, final, (int)status, summary);
     }
 
     private static string BuildSummary(TokenProfileEntity p, int final)
     {
         var parts = new List<string>();
+        if (p.NarrativeMultiplier >= 1.3m) parts.Add($"hot {(NarrativeCategory)p.NarrativeCategory} ×{p.NarrativeMultiplier:0.0}");
+        else if (p.NarrativeMultiplier <= 0.85m && p.NarrativeMultiplier > 0)
+            parts.Add($"cold {(NarrativeCategory)p.NarrativeCategory} ×{p.NarrativeMultiplier:0.0}");
         if (p.V4PumpOutcomes >= 2) parts.Add($"pump x{p.V4PumpOutcomes}");
         if (p.V6Score >= 6) parts.Add($"social ({p.V6Score})");
         if (p.V5TotalSmartBuyers >= 3) parts.Add($"smart cluster ({p.V5TotalSmartBuyers})");

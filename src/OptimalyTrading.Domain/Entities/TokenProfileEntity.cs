@@ -80,9 +80,20 @@ public sealed class TokenProfileEntity
     /// <summary>Kolik z těch similar tokens mělo Pump outcome (follow-the-money signal).</summary>
     public int SimilarPumpedTokensCount { get; set; }
 
+    // === V7 Narrative Rotace ===
+
+    /// <summary>Klasifikace tokenu podle name/symbol (NarrativeCategory enum int). 0 = None.</summary>
+    public int NarrativeCategory { get; set; }
+
+    /// <summary>Aplikovaný multiplier 0.7-1.5 z aktuálního narrative state.</summary>
+    public decimal NarrativeMultiplier { get; set; }
+
+    /// <summary>Subtotal před narrative multiplierem (V2+V3+V4+V5+V6 + network adjustments). Pro audit.</summary>
+    public int Subtotal { get; set; }
+
     // === Final ===
 
-    /// <summary>FinalScore 0-100 — vážený mix V2+V3+V4+V5 + network signals (V1 = gate).</summary>
+    /// <summary>FinalScore 0-150 — subtotal × narrative multiplier (V1 = gate, 0 = Skip).</summary>
     public int FinalScore { get; set; }
 
     /// <summary>Status: 0=Skip, 1=Watch, 2=Signal.</summary>

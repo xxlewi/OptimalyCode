@@ -48,19 +48,41 @@ public sealed class TokenTradeRepository : ITokenTradeRepository
 
     public async Task<TradeWindowMetrics> GetWindowMetricsAsync(string mint, DateTime sinceUtc, CancellationToken ct = default)
     {
-        // Single fetch — TradeCount window aggregate + per-trade detail pro txType/owner/MC.
         var trades = await _db.TokenTrades
             .Where(t => t.Mint == mint && t.ReceivedAtUtc >= sinceUtc)
             .OrderByDescending(t => t.ReceivedAtUtc)
             .Select(t => new { t.TxType, t.SolAmount, t.TraderPublicKey, t.MarketCapSol, t.ReceivedAtUtc })
             .ToListAsync(ct);
 
-        if (trades.Count == 0) return new TradeWindowMetrics(0, 0m, 0m, 0, 0, 0m);
+        if (trades.Count == 0)
+            return new TradeWindowMetrics(0, 0m, 0m, 0, 0, 0m, 0m, 0, false);
 
         var buys = trades.Where(t => t.TxType == "buy").ToList();
         var sells = trades.Where(t => t.TxType == "sell").ToList();
-        // Latest MC = first item (descending order)
         var latestMc = trades[0].MarketCapSol;
+
+        // Phase 4 doc-compliant metrics:
+        var avgBuySize = buys.Count > 0 ? buys.Average(t => t.SolAmount) : 0m;
+        var bigTrades = buys.Count(t => t.SolAmount > 0.5m);
+
+        // Wash trading detection — 3 signals, threshold ≥ 2:
+        int washSignals = 0;
+        // Signal 1: same wallet buy+sell within window (round-trip pattern)
+        var roundTripWallets = buys.Select(t => t.TraderPublicKey)
+            .Intersect(sells.Select(t => t.TraderPublicKey)).Count();
+        if (roundTripWallets >= 5) washSignals++;
+        // Signal 2: identical amounts dominate (>40% identical)
+        if (trades.Count >= 5)
+        {
+            var dominantAmount = trades.GroupBy(t => Math.Round(t.SolAmount, 4))
+                .Max(g => g.Count());
+            if (dominantAmount > trades.Count * 0.4) washSignals++;
+        }
+        // Signal 3: dust trades dominate (>50% trades < 0.01 SOL)
+        var dustCount = trades.Count(t => t.SolAmount < 0.01m);
+        if (trades.Count >= 5 && dustCount > trades.Count * 0.5) washSignals++;
+
+        var washDetected = washSignals >= 2;
 
         return new TradeWindowMetrics(
             TradeCount: trades.Count,
@@ -68,7 +90,10 @@ public sealed class TokenTradeRepository : ITokenTradeRepository
             SellSol: sells.Sum(t => t.SolAmount),
             UniqueBuyers: buys.Select(t => t.TraderPublicKey).Distinct().Count(),
             UniqueSellers: sells.Select(t => t.TraderPublicKey).Distinct().Count(),
-            LatestMarketCapSol: latestMc
+            LatestMarketCapSol: latestMc,
+            AvgBuyTradeSizeSol: Math.Round(avgBuySize, 4),
+            BigTradesCount: bigTrades,
+            WashTradingDetected: washDetected
         );
     }
 

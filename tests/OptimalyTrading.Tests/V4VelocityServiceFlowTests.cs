@@ -24,8 +24,8 @@ public class V4VelocityServiceFlowTests
     public async Task NoTrades_Score0_NoDataFlag()
     {
         var service = CreateService(
-            m5: new TradeWindowMetrics(0, 0m, 0m, 0, 0, 100m),
-            m1: new TradeWindowMetrics(0, 0m, 0m, 0, 0, 100m));
+            m5: new TradeWindowMetrics(0, 0m, 0m, 0, 0, 100m, 0m, 0, false),
+            m1: new TradeWindowMetrics(0, 0m, 0m, 0, 0, 100m, 0m, 0, false));
 
         var result = await service.CheckAsync(Mint);
 
@@ -44,8 +44,8 @@ public class V4VelocityServiceFlowTests
         // accel = 15 * 5 / 30 = 2.5 (>1.5 strong)
         // inflow = 30 * 5 / 50 = 3.0 (>2.0 strong)
         var service = CreateService(
-            m5: new TradeWindowMetrics(100, 50m, 5m, 30, 5, 100m),
-            m1: new TradeWindowMetrics(30, 30m, 1m, 15, 1, 100m));
+            m5: new TradeWindowMetrics(100, 50m, 5m, 30, 5, 100m, 0m, 0, false),
+            m1: new TradeWindowMetrics(30, 30m, 1m, 15, 1, 100m, 0m, 0, false));
 
         var result = await service.CheckAsync(Mint);
 
@@ -64,8 +64,8 @@ public class V4VelocityServiceFlowTests
     {
         // ratio 0.2 (selling), tpm 0.5 (dying)
         var service = CreateService(
-            m5: new TradeWindowMetrics(2, 1m, 5m, 1, 2, 100m),
-            m1: new TradeWindowMetrics(0, 0m, 0m, 0, 0, 100m));
+            m5: new TradeWindowMetrics(2, 1m, 5m, 1, 2, 100m, 0m, 0, false),
+            m1: new TradeWindowMetrics(0, 0m, 0m, 0, 0, 100m, 0m, 0, false));
 
         var result = await service.CheckAsync(Mint);
 
@@ -80,8 +80,8 @@ public class V4VelocityServiceFlowTests
     {
         // sell=0, buy>0 → ratio 999 (extreme buying)
         var service = CreateService(
-            m5: new TradeWindowMetrics(10, 5m, 0m, 5, 0, 100m),
-            m1: new TradeWindowMetrics(2, 1m, 0m, 1, 0, 100m));
+            m5: new TradeWindowMetrics(10, 5m, 0m, 5, 0, 100m, 0m, 0, false),
+            m1: new TradeWindowMetrics(2, 1m, 0m, 1, 0, 100m, 0m, 0, false));
 
         var result = await service.CheckAsync(Mint);
 
@@ -93,8 +93,8 @@ public class V4VelocityServiceFlowTests
     public async Task ResultIncludesAllWindowMetrics()
     {
         var service = CreateService(
-            m5: new TradeWindowMetrics(50, 25m, 10m, 20, 8, 100m),
-            m1: new TradeWindowMetrics(15, 8m, 2m, 7, 3, 100m));
+            m5: new TradeWindowMetrics(50, 25m, 10m, 20, 8, 100m, 0m, 0, false),
+            m1: new TradeWindowMetrics(15, 8m, 2m, 7, 3, 100m, 0m, 0, false));
 
         var result = await service.CheckAsync(Mint);
 
