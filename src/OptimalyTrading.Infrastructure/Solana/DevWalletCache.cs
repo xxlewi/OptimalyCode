@@ -16,6 +16,16 @@ public sealed class DevWalletCache
 
     private readonly ConcurrentDictionary<string, Entry> _cache = new();
     private readonly ConcurrentQueue<string> _order = new();
+    private int _hits;
+    private int _misses;
+
+    public int Hits => Volatile.Read(ref _hits);
+    public int Misses => Volatile.Read(ref _misses);
+    public int CurrentSize => _cache.Count;
+    public double HitRatePct => (Hits + Misses) == 0 ? 0 : 100.0 * Hits / (Hits + Misses);
+
+    public void RecordHit() => Interlocked.Increment(ref _hits);
+    public void RecordMiss() => Interlocked.Increment(ref _misses);
 
     public Entry? TryGet(string wallet)
     {

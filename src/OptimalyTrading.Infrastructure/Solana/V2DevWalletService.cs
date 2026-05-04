@@ -3,8 +3,6 @@ using Microsoft.Extensions.Logging;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Application.Models;
 using OptimalyTrading.Domain.Enums;
-using Solnet.Rpc;
-using Solnet.Rpc.Types;
 
 namespace OptimalyTrading.Infrastructure.Solana;
 
@@ -20,25 +18,18 @@ public sealed class V2DevWalletService : IV2DevWalletService
 {
     private const int SignaturesLimit = 1000;
 
-    private static readonly TimeSpan[] RetryDelays =
-    [
-        TimeSpan.FromSeconds(2),
-        TimeSpan.FromSeconds(5),
-        TimeSpan.FromSeconds(12)
-    ];
-
-    private readonly IRpcClient _rpc;
+    private readonly ISolanaWalletQuery _wallet;
     private readonly DevWalletCache _cache;
     private readonly IPumpPortalEventRepository _eventRepo;
     private readonly ILogger<V2DevWalletService> _logger;
 
     public V2DevWalletService(
-        IRpcClient rpc,
+        ISolanaWalletQuery wallet,
         DevWalletCache cache,
         IPumpPortalEventRepository eventRepo,
         ILogger<V2DevWalletService> logger)
     {
-        _rpc = rpc;
+        _wallet = wallet;
         _cache = cache;
         _eventRepo = eventRepo;
         _logger = logger;
@@ -52,33 +43,38 @@ public sealed class V2DevWalletService : IV2DevWalletService
         int totalTokens = 0, walletAge = -1;
         decimal solBalance = 0m;
 
+        var cacheHit = false;
         try
         {
             // 1) Cache hit nebo paralelni RPC.
             var cached = _cache.TryGet(devWallet);
             if (cached != null)
             {
+                cacheHit = true;
                 totalTokens = cached.TotalTxCount;
                 walletAge = cached.WalletAgeDays;
                 solBalance = cached.SolBalance;
             }
             else
             {
-                var sigsTask = GetSignaturesWithRetryAsync(devWallet, ct);
-                var balanceTask = GetBalanceWithRetryAsync(devWallet, ct);
+                var sigsTask = _wallet.GetSignaturesAsync(devWallet, SignaturesLimit, ct);
+                var balanceTask = _wallet.GetBalanceLamportsAsync(devWallet, ct);
                 await Task.WhenAll(sigsTask, balanceTask);
 
                 var sigs = await sigsTask;
                 var balance = await balanceTask;
 
-                if (sigs == null)
+                var sigsOk = sigs != null;
+                var balanceOk = balance != null;
+
+                if (!sigsOk)
                 {
                     fail |= V2FailReason.SignaturesRpcUnavailable;
                     notes.Add("getSignaturesForAddress unavailable");
                 }
                 else
                 {
-                    totalTokens = sigs.Count;
+                    totalTokens = sigs!.Count;
                     var oldestBlockTime = sigs.Where(s => s.BlockTime.HasValue).Min(s => (long?)s.BlockTime!.Value);
                     if (oldestBlockTime.HasValue)
                     {
@@ -87,18 +83,25 @@ public sealed class V2DevWalletService : IV2DevWalletService
                     }
                 }
 
-                if (balance == null)
+                if (!balanceOk)
                 {
                     fail |= V2FailReason.BalanceRpcUnavailable;
                     notes.Add("getBalance unavailable");
                 }
                 else
                 {
-                    solBalance = balance.Value / 1_000_000_000m; // lamports → SOL
+                    solBalance = balance!.Value / 1_000_000_000m; // lamports → SOL
                 }
 
-                _cache.Set(devWallet, new DevWalletCache.Entry(totalTokens, Math.Max(0, walletAge), solBalance, DateTime.UtcNow));
+                // CACHE jen pokud OBA RPC calls uspely — jinak by partial-fail data
+                // zustaly v cache 30 min a maskovaly skutecnou identitu walletu.
+                if (sigsOk && balanceOk)
+                {
+                    _cache.Set(devWallet, new DevWalletCache.Entry(totalTokens, walletAge, solBalance, DateTime.UtcNow));
+                    _cache.RecordMiss();
+                }
             }
+            if (cacheHit) _cache.RecordHit();
 
             // 2) DB query — burst pattern za 24h od stejného devu (vždy fresh, nikdy cache).
             var since24h = DateTime.UtcNow.AddHours(-24);
@@ -115,7 +118,7 @@ public sealed class V2DevWalletService : IV2DevWalletService
                 DevWallet = devWallet,
                 TotalTokensCount = totalTokens,
                 RecentTokensCount = recent24h,
-                WalletAgeDays = Math.Max(0, walletAge),
+                WalletAgeDays = walletAge, // -1 = unknown (RPC failure), zachovavame sentinel pro analytics
                 SolBalance = solBalance,
                 Score = score,
                 FailReasons = fail,
@@ -171,41 +174,4 @@ public sealed class V2DevWalletService : IV2DevWalletService
         return Math.Clamp(score, 0, 10);
     }
 
-    private async Task<IReadOnlyList<Solnet.Rpc.Models.SignatureStatusInfo>?> GetSignaturesWithRetryAsync(string address, CancellationToken ct)
-    {
-        var attempt = await _rpc.GetSignaturesForAddressAsync(address, SignaturesLimit, commitment: Commitment.Confirmed);
-        // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
-        if (attempt.WasSuccessful && attempt.Result != null) return attempt.Result;
-
-        foreach (var delay in RetryDelays)
-        {
-            try { await Task.Delay(delay, ct); }
-            catch (OperationCanceledException) { return null; }
-
-            attempt = await _rpc.GetSignaturesForAddressAsync(address, SignaturesLimit, commitment: Commitment.Confirmed);
-            // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
-            if (attempt.WasSuccessful && attempt.Result != null) return attempt.Result;
-        }
-
-        return null;
-    }
-
-    private async Task<ulong?> GetBalanceWithRetryAsync(string address, CancellationToken ct)
-    {
-        var attempt = await _rpc.GetBalanceAsync(address, Commitment.Confirmed);
-        // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
-        if (attempt.WasSuccessful && attempt.Result != null) return attempt.Result.Value;
-
-        foreach (var delay in RetryDelays)
-        {
-            try { await Task.Delay(delay, ct); }
-            catch (OperationCanceledException) { return null; }
-
-            attempt = await _rpc.GetBalanceAsync(address, Commitment.Confirmed);
-            // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
-            if (attempt.WasSuccessful && attempt.Result != null) return attempt.Result.Value;
-        }
-
-        return null;
-    }
 }

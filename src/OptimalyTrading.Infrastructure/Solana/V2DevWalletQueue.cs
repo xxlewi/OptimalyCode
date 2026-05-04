@@ -61,6 +61,13 @@ public sealed class V2DevWalletQueue : IV2DevWalletQueue
 
     internal void DecrementPending() => Interlocked.Decrement(ref _pendingCount);
 
+    /// <summary>Odstraní z dedup setu — umožní retry, pokud byl token zpracován ale s RPC failure.</summary>
+    internal void Forget(string mint, string devWallet)
+    {
+        var key = $"{mint}|{devWallet}";
+        _seenKeys.TryRemove(key, out _);
+    }
+
     private void EvictOldestIfFull()
     {
         while (_seenKeys.Count > MaxSeenKeys && _seenOrder.TryDequeue(out var oldKey))

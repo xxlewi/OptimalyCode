@@ -4,6 +4,7 @@
 @inject IServiceScopeFactory ScopeFactory
 @inject IV1SecurityCheckQueue V1Queue
 @inject IV2DevWalletQueue V2Queue
+@inject OptimalyTrading.Infrastructure.Solana.DevWalletCache DevCache
 @implements IDisposable
 @using OptimalyTrading.Application.Interfaces
 @using OptimalyTrading.Domain.Entities
@@ -57,12 +58,16 @@
                 <div class="h3 mb-0 text-yellow">@V1Queue.PendingCount</div>
             </div>
             <div class="col">
-                <div class="text-muted small">V1 za 1h</div>
-                <div class="h3 mb-0 text-cyan">@_v1Last1h</div>
+                <div class="text-muted small">V1 overflow</div>
+                <div class="h3 mb-0 text-orange">@V1Queue.OverflowCount</div>
             </div>
             <div class="col">
-                <div class="text-muted small">RPC</div>
-                <div class="h6 mb-0 mt-2 font-monospace small">api.mainnet-beta.solana.com</div>
+                <div class="text-muted small">V1 dedup skip</div>
+                <div class="h3 mb-0 text-muted">@V1Queue.DroppedDuplicates</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V1 za 1h</div>
+                <div class="h3 mb-0 text-cyan">@_v1Last1h</div>
             </div>
         </div>
     </div>
@@ -89,8 +94,8 @@
                 <div class="h3 mb-0 text-yellow">@V2Queue.PendingCount</div>
             </div>
             <div class="col">
-                <div class="text-muted small">V2 overflow</div>
-                <div class="h3 mb-0 text-orange">@V2Queue.OverflowCount</div>
+                <div class="text-muted small">Cache hit rate</div>
+                <div class="h3 mb-0 text-lime">@DevCache.HitRatePct.ToString("0.0")%</div>
             </div>
             <div class="col">
                 <div class="text-muted small">V2 za 1h</div>
@@ -382,8 +387,8 @@
                             <span class="raw-source font-monospace small" title="@c.DevWallet">@(c.DevWallet.Length > 8 ? c.DevWallet[..4] + "…" + c.DevWallet[^4..] : c.DevWallet)</span>
                             <span>@c.TotalTokensCount</span>
                             <span>@c.RecentTokensCount</span>
-                            <span>@c.WalletAgeDays</span>
-                            <span class="font-monospace small">@c.SolBalance.ToString("0.000")</span>
+                            <span>@(c.WalletAgeDays < 0 ? "—" : c.WalletAgeDays.ToString())</span>
+                            <span class="font-monospace small">@FormatSol(c.SolBalance)</span>
                             <span><span class="badge @ScoreBadgeClass(c.Score)">@c.Score</span></span>
                             <span class="text-muted small" title="@c.Notes">@FormatV2Reasons((V2FailReason)c.FailReasons)</span>
                             <span class="text-muted small">@c.DurationMs ms</span>
@@ -551,6 +556,14 @@
         >= 3 => "bg-orange",
         _ => "bg-red"
     };
+
+    // FormatSol: 0..1 SOL → 3 desetinná místa, 1..100 → 2, jinak 1.
+    private static string FormatSol(decimal sol)
+    {
+        if (sol < 1m) return sol.ToString("0.000");
+        if (sol < 100m) return sol.ToString("0.00");
+        return sol.ToString("0.0");
+    }
 
     private static string FormatV2Reasons(V2FailReason reasons)
     {

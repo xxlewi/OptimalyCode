@@ -14,7 +14,8 @@ namespace OptimalyTrading.Infrastructure.Solana;
 public sealed class V2DevWalletWorker : BackgroundService
 {
     private const int ParallelWorkers = 4;
-    private static readonly TimeSpan PerWorkerDelay = TimeSpan.FromMilliseconds(150);
+    // 4 × 250ms = ~16 r/s aggregate. Public Solana RPC tolerance ~10-20 r/s — bezpecna hranice.
+    private static readonly TimeSpan PerWorkerDelay = TimeSpan.FromMilliseconds(250);
 
     private readonly V2DevWalletQueue _queue;
     private readonly IServiceScopeFactory _scopeFactory;
@@ -87,5 +88,14 @@ public sealed class V2DevWalletWorker : BackgroundService
         };
 
         await repo.AddAsync(entity, ct);
+
+        // Pokud RPC byl unavailable, povolime retry — jinak zustal by token v dedup setu navzdy
+        // a nikdy bychom nezachytili realna data po RPC obnove.
+        var rpcFailed = result.FailReasons.HasFlag(Domain.Enums.V2FailReason.SignaturesRpcUnavailable)
+            || result.FailReasons.HasFlag(Domain.Enums.V2FailReason.BalanceRpcUnavailable);
+        if (rpcFailed)
+        {
+            _queue.Forget(req.Mint, req.DevWallet);
+        }
     }
 }

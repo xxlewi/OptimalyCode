@@ -38,6 +38,7 @@ public static class InfrastructureDependencyInjection
                 : ClientFactory.GetClient(opts.RpcUrl);
         });
         services.AddScoped<IV1SecurityCheckService, V1SecurityCheckService>();
+        services.AddSingleton<ISolanaWalletQuery, SolnetWalletQuery>();
         services.AddScoped<IV2DevWalletService, V2DevWalletService>();
 
         // V1 pipeline: queue (singleton) + worker (samostatny background service).
