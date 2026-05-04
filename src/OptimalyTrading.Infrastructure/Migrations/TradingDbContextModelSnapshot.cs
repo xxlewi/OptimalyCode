@@ -239,6 +239,148 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("token_holder_snapshots", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.TokenProfileEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("BondingCurvePct")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("ClusterMembersBought")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("DevHoldingPct")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<string>("DevWallet")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("FinalScore")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FirstSeenAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<bool>("IsToken2022")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("LastUpdatedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("PassedV1")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SimilarPumpedTokensCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SimilarTokensCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal>("Top10ConcentrationPct")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("V1FailReasons")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V2FailReasons")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V2Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V3DeveloperSubWallets")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V3FailReasons")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V3Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V3SmartHolders")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V3SniperHolders")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("V4BuySellRatio")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<int>("V4DeveloperBuyers")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4DumpOutcomes")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("V4MarketCapSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<int>("V4PumpOutcomes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4Signal")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4SmartBuyers")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4SniperBuyers")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4TradeCount5m")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V5Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V5TotalSmartBuyers")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FinalScore");
+
+                    b.HasIndex("LastUpdatedAtUtc");
+
+                    b.HasIndex("Mint")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "LastUpdatedAtUtc");
+
+                    b.ToTable("token_profiles", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.TokenSimilarityEdgeEntity", b =>
                 {
                     b.Property<long>("Id")

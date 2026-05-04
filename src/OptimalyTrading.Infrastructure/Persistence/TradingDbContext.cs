@@ -17,6 +17,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<WalletPerformanceEntity> WalletPerformances => Set<WalletPerformanceEntity>();
     public DbSet<WalletCoBuyerEdgeEntity> WalletCoBuyerEdges => Set<WalletCoBuyerEdgeEntity>();
     public DbSet<TokenSimilarityEdgeEntity> TokenSimilarityEdges => Set<TokenSimilarityEdgeEntity>();
+    public DbSet<TokenProfileEntity> TokenProfiles => Set<TokenProfileEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -34,6 +35,7 @@ public sealed class TradingDbContext : DbContext
         ConfigureWalletPerformances(modelBuilder);
         ConfigureWalletCoBuyerEdges(modelBuilder);
         ConfigureTokenSimilarityEdges(modelBuilder);
+        ConfigureTokenProfiles(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -357,6 +359,60 @@ public sealed class TradingDbContext : DbContext
             b.HasIndex(x => x.TokenB);
             b.HasIndex(x => x.JaccardSimilarity);
             b.HasIndex(x => new { x.TokenAOutcome, x.TokenBOutcome });
+        });
+    }
+
+    private static void ConfigureTokenProfiles(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TokenProfileEntity>(b =>
+        {
+            b.ToTable("token_profiles");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.DevWallet).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Symbol).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(256).IsRequired();
+            b.Property(x => x.FirstSeenAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.LastUpdatedAtUtc).HasColumnType("timestamptz").IsRequired();
+
+            b.Property(x => x.PassedV1).IsRequired();
+            b.Property(x => x.V1FailReasons).IsRequired();
+            b.Property(x => x.IsToken2022).IsRequired();
+            b.Property(x => x.V2Score).IsRequired();
+            b.Property(x => x.V2FailReasons).IsRequired();
+            b.Property(x => x.V3Score).IsRequired();
+            b.Property(x => x.V3FailReasons).IsRequired();
+            b.Property(x => x.Top10ConcentrationPct).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.DevHoldingPct).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.BondingCurvePct).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.V3SmartHolders).IsRequired();
+            b.Property(x => x.V3SniperHolders).IsRequired();
+            b.Property(x => x.V3DeveloperSubWallets).IsRequired();
+            b.Property(x => x.V4Score).IsRequired();
+            b.Property(x => x.V4Signal).IsRequired();
+            b.Property(x => x.V4TradeCount5m).IsRequired();
+            b.Property(x => x.V4BuySellRatio).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.V4MarketCapSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.V4SmartBuyers).IsRequired();
+            b.Property(x => x.V4SniperBuyers).IsRequired();
+            b.Property(x => x.V4DeveloperBuyers).IsRequired();
+            b.Property(x => x.V4PumpOutcomes).IsRequired();
+            b.Property(x => x.V4DumpOutcomes).IsRequired();
+            b.Property(x => x.V5Score).IsRequired();
+            b.Property(x => x.V5TotalSmartBuyers).IsRequired();
+            b.Property(x => x.ClusterMembersBought).IsRequired();
+            b.Property(x => x.SimilarTokensCount).IsRequired();
+            b.Property(x => x.SimilarPumpedTokensCount).IsRequired();
+            b.Property(x => x.FinalScore).IsRequired();
+            b.Property(x => x.Status).IsRequired();
+            b.Property(x => x.Summary).HasMaxLength(512);
+
+            b.HasIndex(x => x.Mint).IsUnique();
+            b.HasIndex(x => x.FinalScore);
+            b.HasIndex(x => new { x.Status, x.LastUpdatedAtUtc });
+            b.HasIndex(x => x.LastUpdatedAtUtc);
         });
     }
 
