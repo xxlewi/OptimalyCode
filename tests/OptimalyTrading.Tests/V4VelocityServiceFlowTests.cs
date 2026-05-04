@@ -149,5 +149,6 @@ public class V4VelocityServiceFlowTests
             Task.FromResult(_historicalChecks);
         public Task<IReadOnlyList<V4AccuracyRow>> GetAccuracyReportAsync(int sinceHours, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<V4AccuracyRow>>(new List<V4AccuracyRow>());
+        // (V5 fakes are not in V4 test file — V5 tests have their own fakes if needed)
     }
 }

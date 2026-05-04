@@ -34,6 +34,15 @@ public sealed class V5SmartMoneyRepository : IV5SmartMoneyRepository
             .Take(max)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<V5SmartMoneyCheckEntity>> GetTopByScoreAsync(int max, int minScore = 1, CancellationToken ct = default) =>
+        await _db.V5SmartMoneyChecks
+            .Where(x => x.Score >= minScore)
+            .OrderByDescending(x => x.Score)
+            .ThenByDescending(x => x.TotalSmartBuyers)
+            .ThenByDescending(x => x.CheckedAtUtc)
+            .Take(max)
+            .ToListAsync(ct);
+
     public async Task<(int Low, int Mid, int High)> GetScoreBucketsAsync(int sinceHours, CancellationToken ct = default)
     {
         var since = DateTime.UtcNow.AddHours(-sinceHours);
