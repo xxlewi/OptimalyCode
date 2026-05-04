@@ -218,6 +218,9 @@ public class V2DevWalletServiceFlowTests
             if (_delayMs > 0) await Task.Delay(_delayMs, ct);
             return _balance;
         }
+
+        public Task<WalletFunderInfo?> GetFunderAsync(string wallet, CancellationToken ct = default) =>
+            Task.FromResult<WalletFunderInfo?>(null);
     }
 
     private sealed class FakeEventRepo : IPumpPortalEventRepository

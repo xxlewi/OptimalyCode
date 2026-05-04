@@ -18,6 +18,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<WalletCoBuyerEdgeEntity> WalletCoBuyerEdges => Set<WalletCoBuyerEdgeEntity>();
     public DbSet<TokenSimilarityEdgeEntity> TokenSimilarityEdges => Set<TokenSimilarityEdgeEntity>();
     public DbSet<TokenProfileEntity> TokenProfiles => Set<TokenProfileEntity>();
+    public DbSet<WalletFunderEdgeEntity> WalletFunderEdges => Set<WalletFunderEdgeEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -36,7 +37,29 @@ public sealed class TradingDbContext : DbContext
         ConfigureWalletCoBuyerEdges(modelBuilder);
         ConfigureTokenSimilarityEdges(modelBuilder);
         ConfigureTokenProfiles(modelBuilder);
+        ConfigureWalletFunderEdges(modelBuilder);
         base.OnModelCreating(modelBuilder);
+    }
+
+    private static void ConfigureWalletFunderEdges(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<WalletFunderEdgeEntity>(b =>
+        {
+            b.ToTable("wallet_funder_edges");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.FundedWallet).HasMaxLength(64).IsRequired();
+            b.Property(x => x.FunderWallet).HasMaxLength(64).IsRequired();
+            b.Property(x => x.AmountSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.FundedAtSlot);
+            b.Property(x => x.FundedAtUtc).HasColumnType("timestamptz");
+            b.Property(x => x.DiscoveredAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Error).HasMaxLength(256);
+
+            b.HasIndex(x => x.FundedWallet).IsUnique();
+            b.HasIndex(x => x.FunderWallet);
+        });
     }
 
     private static void ConfigurePumpPortalEvents(ModelBuilder modelBuilder)

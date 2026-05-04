@@ -885,6 +885,50 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("wallet_co_buyer_edges", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.WalletFunderEdgeEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("AmountSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<DateTime>("DiscoveredAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<long?>("FundedAtSlot")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("FundedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("FundedWallet")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("FunderWallet")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FundedWallet")
+                        .IsUnique();
+
+                    b.HasIndex("FunderWallet");
+
+                    b.ToTable("wallet_funder_edges", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.WalletPerformanceEntity", b =>
                 {
                     b.Property<long>("Id")

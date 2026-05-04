@@ -17,6 +17,20 @@ public interface ISolanaWalletQuery
     /// Vrátí balance v lamports nebo null pokud RPC selhal.
     /// </summary>
     Task<ulong?> GetBalanceLamportsAsync(string address, CancellationToken ct = default);
+
+    /// <summary>
+    /// Najde funder = sender prvního incoming SOL transfer pro daný wallet.
+    /// Algorithm: oldest signature → getTransaction → parse balance changes → identify sender.
+    /// Vrací null pokud nelze určit (RPC fail, no incoming SOL, exotic tx).
+    /// </summary>
+    Task<WalletFunderInfo?> GetFunderAsync(string wallet, CancellationToken ct = default);
 }
 
 public sealed record WalletSignature(string Signature, long? BlockTime);
+
+public sealed record WalletFunderInfo(
+    string FunderAddress,
+    decimal AmountSol,
+    long? Slot,
+    long? BlockTime,
+    string Signature);
