@@ -628,6 +628,45 @@ tr.rating-missed-gem { background: rgba(234, 179, 8, 0.06); }
     font-weight: 600;
 }
 
+/* ===== V1 SECURITY CHECK GRID ===== */
+.v1-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.v1-head,
+.v1-row {
+    display: grid;
+    grid-template-columns: 90px 130px 90px 110px 130px 90px 80px;
+    gap: 12px;
+    padding: 5px 12px;
+    align-items: center;
+    font-size: 0.78rem;
+}
+
+.v1-head {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 7px;
+    padding-bottom: 7px;
+    position: sticky;
+    top: 0;
+    background: var(--tblr-body-bg);
+    z-index: 5;
+}
+
+.v1-row {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.v1-row:hover {
+    background: rgba(77, 171, 247, 0.06);
+}
+
 .raw-preview {
     color: rgba(255, 255, 255, 0.7);
     font-family: "SF Mono", "Monaco", "Consolas", monospace;

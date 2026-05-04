@@ -19,6 +19,7 @@ public sealed class PumpPortalClient : BackgroundService, IPumpPortalClient
 
     private readonly ILogger<PumpPortalClient> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IV1SecurityCheckQueue _v1Queue;
     private readonly ConcurrentQueue<RawMessageDto> _recent = new();
     private WebsocketClient? _client;
     private string _state = "Disconnected";
@@ -34,10 +35,14 @@ public sealed class PumpPortalClient : BackgroundService, IPumpPortalClient
     public int TotalMessagesPersisted => _totalPersisted;
     public DateTimeOffset? LastMessageAtUtc { get; private set; }
 
-    public PumpPortalClient(ILogger<PumpPortalClient> logger, IServiceScopeFactory scopeFactory)
+    public PumpPortalClient(
+        ILogger<PumpPortalClient> logger,
+        IServiceScopeFactory scopeFactory,
+        IV1SecurityCheckQueue v1Queue)
     {
         _logger = logger;
         _scopeFactory = scopeFactory;
+        _v1Queue = v1Queue;
     }
 
     public IReadOnlyList<RawMessageDto> GetRecentMessages(int max = 100) =>
@@ -128,6 +133,9 @@ public sealed class PumpPortalClient : BackgroundService, IPumpPortalClient
             var repo = scope.ServiceProvider.GetRequiredService<IPumpPortalEventRepository>();
             await repo.AddAsync(entity, ct);
             Interlocked.Increment(ref _totalPersisted);
+
+            // Phase 1: enqueue V1 bezpecnostni check
+            _v1Queue.Enqueue(new V1CheckRequest(entity.Mint, entity.BondingCurveKey));
         }
         catch (Exception ex)
         {

@@ -2,8 +2,10 @@
 @rendermode InteractiveServer
 @inject IPumpPortalClient PumpPortal
 @inject IServiceScopeFactory ScopeFactory
+@inject IV1SecurityCheckQueue V1Queue
 @implements IDisposable
 @using OptimalyTrading.Application.Interfaces
+@using OptimalyTrading.Domain.Entities
 @using OptimalyTrading.Web.Helpers
 
 <PageTitle>Debug — PumpPortal Stream</PageTitle>
@@ -27,6 +29,38 @@
             <div class="col">
                 <div class="text-muted small">DB</div>
                 <div class="h6 mb-0 mt-2 font-monospace small">timescaledb pg17 :5436</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== V1 SECURITY CHECK STATS ===== -->
+<div class="card stats-bar mb-2">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">V1 checks total</div>
+                <div class="h3 mb-0 text-azure">@_v1Total</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V1 passed</div>
+                <div class="h3 mb-0 text-green">@_v1Passed</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V1 failed</div>
+                <div class="h3 mb-0 text-red">@(_v1Total - _v1Passed)</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V1 ve frontě</div>
+                <div class="h3 mb-0 text-yellow">@V1Queue.PendingCount</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V1 za 1h</div>
+                <div class="h3 mb-0 text-cyan">@_v1Last1h</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">RPC</div>
+                <div class="h6 mb-0 mt-2 font-monospace small">api.mainnet-beta.solana.com</div>
             </div>
         </div>
     </div>
@@ -128,6 +162,61 @@
             </div>
         </div>
     }
+
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-shield-check text-azure me-2"></i>Phase 1: V1 Security checks
+            <HelpIcon Text="Pro každý nově detekovaný token zavoláme Solana RPC a ověříme: (1) mint authority disabled — nikdo nedonatiskne supply, (2) freeze authority disabled — nikdo nezmrazí prodeje (anti-honeypot), (3) bonding curve PDA validní. Pokud všechno OK = pass V1." />
+        </h3>
+
+        <div class="card pipe-card h-debug-stream">
+            <div class="card-header py-2 px-2">
+                <strong>Posledních @_v1Recent.Count checků</strong>
+                <span class="badge bg-azure ms-2">getAccountInfo</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="v1-grid">
+                    <div class="v1-head">
+                        <span>Čas</span>
+                        <span>Mint</span>
+                        <span>Mint auth</span>
+                        <span>Freeze auth</span>
+                        <span>Bonding curve</span>
+                        <span>Verdict</span>
+                        <span>Doba</span>
+                    </div>
+                    @if (_v1Recent.Count == 0)
+                    {
+                        <div class="text-center text-muted py-4 small">
+                            <i class="ti ti-loader-2 fs-1 d-block mb-2"></i>
+                            Čekám na první V1 check výsledek (RPC ~250-800ms / token, 4 req/s rate-limit)
+                        </div>
+                    }
+                    @foreach (var c in _v1Recent)
+                    {
+                        <div class="v1-row">
+                            <span class="raw-time">@c.CheckedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span>
+                            <span class="raw-source font-monospace small" title="@c.Mint">@(c.Mint.Length > 8 ? c.Mint[..4] + "…" + c.Mint[^4..] : c.Mint)</span>
+                            <span>@CheckIcon(c.MintAuthorityDisabled)</span>
+                            <span>@CheckIcon(c.FreezeAuthorityDisabled)</span>
+                            <span>@CheckIcon(c.BondingCurveOk)</span>
+                            <span>
+                                @if (c.PassedV1)
+                                {
+                                    <span class="badge bg-green">PASS</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-red">FAIL</span>
+                                }
+                            </span>
+                            <span class="text-muted small">@c.DurationMs ms</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @code {
@@ -136,6 +225,10 @@
     private int _dbTotal;
     private int _dbLast24h;
     private int _dbLast1h;
+    private int _v1Total;
+    private int _v1Passed;
+    private int _v1Last1h;
+    private List<V1SecurityCheckEntity> _v1Recent = new();
     private DateTime _lastDbRefreshUtc = DateTime.MinValue;
 
     protected override async Task OnInitializedAsync()
@@ -173,10 +266,15 @@
         {
             await using var scope = ScopeFactory.CreateAsyncScope();
             var repo = scope.ServiceProvider.GetRequiredService<IPumpPortalEventRepository>();
+            var v1Repo = scope.ServiceProvider.GetRequiredService<IV1SecurityCheckRepository>();
             var now = DateTime.UtcNow;
             _dbTotal = await repo.CountAsync();
             _dbLast24h = await repo.CountSinceAsync(now.AddHours(-24));
             _dbLast1h = await repo.CountSinceAsync(now.AddHours(-1));
+            _v1Total = await v1Repo.CountAsync();
+            _v1Passed = await v1Repo.CountPassedAsync();
+            _v1Last1h = await v1Repo.CountSinceAsync(now.AddHours(-1));
+            _v1Recent = (await v1Repo.GetRecentAsync(50)).ToList();
             _lastDbRefreshUtc = now;
         }
         catch
@@ -184,6 +282,11 @@
             // DB nedostupná — zachovej poslední hodnoty
         }
     }
+
+    private static MarkupString CheckIcon(bool ok) =>
+        ok
+            ? new MarkupString("<i class=\"ti ti-check text-green\"></i>")
+            : new MarkupString("<i class=\"ti ti-x text-red\"></i>");
 
     private void Select(RawMessageDto msg) => _selected = msg;
     private void ClearSelection() => _selected = null;

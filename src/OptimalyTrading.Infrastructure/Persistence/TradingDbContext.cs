@@ -6,10 +6,18 @@ namespace OptimalyTrading.Infrastructure.Persistence;
 public sealed class TradingDbContext : DbContext
 {
     public DbSet<PumpPortalCreateEventEntity> PumpPortalCreateEvents => Set<PumpPortalCreateEventEntity>();
+    public DbSet<V1SecurityCheckEntity> V1SecurityChecks => Set<V1SecurityCheckEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ConfigurePumpPortalEvents(modelBuilder);
+        ConfigureV1SecurityChecks(modelBuilder);
+        base.OnModelCreating(modelBuilder);
+    }
+
+    private static void ConfigurePumpPortalEvents(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<PumpPortalCreateEventEntity>(b =>
         {
@@ -42,7 +50,25 @@ public sealed class TradingDbContext : DbContext
             // Composite unique kvůli hypertable — Signature je v praxi unique, partition column je formalita.
             b.HasIndex(x => new { x.Signature, x.ReceivedAtUtc }).IsUnique();
         });
+    }
 
-        base.OnModelCreating(modelBuilder);
+    private static void ConfigureV1SecurityChecks(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<V1SecurityCheckEntity>(b =>
+        {
+            b.ToTable("v1_security_checks");
+            // Composite PK rovnou (připraveno na hypertable v Phase 4).
+            b.HasKey(x => new { x.Id, x.CheckedAtUtc });
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.CheckedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.BondingCurveKey).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(512);
+
+            b.HasIndex(x => x.CheckedAtUtc);
+            b.HasIndex(x => x.Mint);
+            b.HasIndex(x => new { x.PassedV1, x.CheckedAtUtc });
+        });
     }
 }

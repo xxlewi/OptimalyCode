@@ -113,6 +113,57 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
                     b.ToTable("pump_portal_create_events", (string)null);
                 });
+
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.V1SecurityCheckEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CheckedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("BondingCurveKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("BondingCurveOk")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("FreezeAuthorityDisabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("MintAuthorityDisabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<bool>("PassedV1")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id", "CheckedAtUtc");
+
+                    b.HasIndex("CheckedAtUtc");
+
+                    b.HasIndex("Mint");
+
+                    b.HasIndex("PassedV1", "CheckedAtUtc");
+
+                    b.ToTable("v1_security_checks", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }
