@@ -49,13 +49,9 @@ public sealed class V4VelocityService : IV4VelocityService
             var window5m = now.AddMinutes(-5);
             var window1m = now.AddMinutes(-1);
 
-            // 2 paralelni queries na trade repository (5m + 1m windows).
-            var task5m = _tradeRepo.GetWindowMetricsAsync(mint, window5m, ct);
-            var task1m = _tradeRepo.GetWindowMetricsAsync(mint, window1m, ct);
-            await Task.WhenAll(task5m, task1m);
-
-            var m5 = await task5m;
-            var m1 = await task1m;
+            // Sekvenčně — DbContext není thread-safe (jeden scope = jeden context).
+            var m5 = await _tradeRepo.GetWindowMetricsAsync(mint, window5m, ct);
+            var m1 = await _tradeRepo.GetWindowMetricsAsync(mint, window1m, ct);
 
             if (m5.TradeCount == 0)
             {

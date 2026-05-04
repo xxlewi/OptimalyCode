@@ -83,7 +83,9 @@ public sealed class PumpPortalTradeStream : BackgroundService, ITokenTradeStream
         var url = new Uri(Endpoint);
         _client = new WebsocketClient(url)
         {
-            ReconnectTimeout = TimeSpan.FromSeconds(60),
+            // 5 min keep-alive — tokeny s nízkým volume (např. fresh post-bonding) můžou
+            // mít delší period bez trades. Default 60s causal reconnect cascade.
+            ReconnectTimeout = TimeSpan.FromMinutes(5),
             ErrorReconnectTimeout = TimeSpan.FromSeconds(10)
         };
 
