@@ -16,6 +16,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<TokenHolderSnapshotEntity> TokenHolderSnapshots => Set<TokenHolderSnapshotEntity>();
     public DbSet<WalletPerformanceEntity> WalletPerformances => Set<WalletPerformanceEntity>();
     public DbSet<WalletCoBuyerEdgeEntity> WalletCoBuyerEdges => Set<WalletCoBuyerEdgeEntity>();
+    public DbSet<TokenSimilarityEdgeEntity> TokenSimilarityEdges => Set<TokenSimilarityEdgeEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -32,6 +33,7 @@ public sealed class TradingDbContext : DbContext
         ConfigureTokenHolderSnapshots(modelBuilder);
         ConfigureWalletPerformances(modelBuilder);
         ConfigureWalletCoBuyerEdges(modelBuilder);
+        ConfigureTokenSimilarityEdges(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -325,6 +327,31 @@ public sealed class TradingDbContext : DbContext
             b.HasIndex(x => x.WalletB);
             b.HasIndex(x => x.SharedTokensCount);
             b.HasIndex(x => x.SharedWinningTokensCount);
+        });
+    }
+
+    private static void ConfigureTokenSimilarityEdges(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TokenSimilarityEdgeEntity>(b =>
+        {
+            b.ToTable("token_similarity_edges");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.TokenA).HasMaxLength(64).IsRequired();
+            b.Property(x => x.TokenB).HasMaxLength(64).IsRequired();
+            b.Property(x => x.SharedBuyersCount).IsRequired();
+            b.Property(x => x.UnionBuyersCount).IsRequired();
+            b.Property(x => x.JaccardSimilarity).HasColumnType("numeric(5,4)").IsRequired();
+            b.Property(x => x.TokenAOutcome).IsRequired();
+            b.Property(x => x.TokenBOutcome).IsRequired();
+            b.Property(x => x.LastUpdatedAtUtc).HasColumnType("timestamptz").IsRequired();
+
+            b.HasIndex(x => new { x.TokenA, x.TokenB }).IsUnique();
+            b.HasIndex(x => x.TokenA);
+            b.HasIndex(x => x.TokenB);
+            b.HasIndex(x => x.JaccardSimilarity);
+            b.HasIndex(x => new { x.TokenAOutcome, x.TokenBOutcome });
         });
     }
 

@@ -34,6 +34,7 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<ITokenHolderSnapshotRepository, TokenHolderSnapshotRepository>();
         services.AddScoped<IWalletPerformanceRepository, WalletPerformanceRepository>();
         services.AddScoped<IWalletCoBuyerRepository, WalletCoBuyerRepository>();
+        services.AddScoped<ITokenSimilarityRepository, TokenSimilarityRepository>();
         services.AddScoped<ITokenScoreAggregator, TokenScoreAggregator>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
@@ -132,6 +133,8 @@ public static class InfrastructureDependencyInjection
             services.AddHostedService<WalletPerformanceTracker>();
             // Cluster detector: graph edges (organized groups, smart clusters, rug rings).
             services.AddHostedService<WalletClusterDetector>();
+            // Token similarity: follow-the-money detection (overlapping buyer communities).
+            services.AddHostedService<TokenSimilarityDetector>();
         }
 
         services.AddSingleton<MockPipelineDataService>();

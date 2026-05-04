@@ -239,6 +239,58 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("token_holder_snapshots", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.TokenSimilarityEdgeEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("JaccardSimilarity")
+                        .HasColumnType("numeric(5,4)");
+
+                    b.Property<DateTime>("LastUpdatedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("SharedBuyersCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TokenA")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("TokenAOutcome")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TokenB")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("TokenBOutcome")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnionBuyersCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JaccardSimilarity");
+
+                    b.HasIndex("TokenA");
+
+                    b.HasIndex("TokenB");
+
+                    b.HasIndex("TokenA", "TokenB")
+                        .IsUnique();
+
+                    b.HasIndex("TokenAOutcome", "TokenBOutcome");
+
+                    b.ToTable("token_similarity_edges", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.TokenTradeEntity", b =>
                 {
                     b.Property<long>("Id")
