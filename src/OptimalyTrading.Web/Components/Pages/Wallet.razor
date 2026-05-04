@@ -1,0 +1,275 @@
+@page "/wallet/{Address}"
+@rendermode InteractiveServer
+@inject IServiceScopeFactory ScopeFactory
+@inject NavigationManager Nav
+@using OptimalyTrading.Application.Interfaces
+@using OptimalyTrading.Domain.Entities
+@using OptimalyTrading.Domain.Enums
+@using Microsoft.EntityFrameworkCore
+@using OptimalyTrading.Infrastructure.Persistence
+
+<PageTitle>Wallet @Address</PageTitle>
+
+<div class="card pipe-card mt-3 mb-3" style="border: 2px solid var(--tblr-cyan);">
+    <div class="card-header py-2 px-3 d-flex align-items-center">
+        <i class="ti ti-wallet text-cyan me-2 fs-3"></i>
+        <strong class="me-3">Wallet Profile</strong>
+        <span class="font-monospace small text-muted">@Address</span>
+        @if (_smartWallet != null)
+        {
+            <span class="ms-auto">
+                <span class="badge @CategoryBadge(_smartWallet.Category)">@CategoryLabel(_smartWallet.Category)</span>
+            </span>
+        }
+    </div>
+
+    @if (_loading)
+    {
+        <div class="card-body py-4 text-center text-muted">Načítám…</div>
+    }
+    else
+    {
+        <div class="card-body p-3">
+            @if (_smartWallet == null && _performance == null)
+            {
+                <div class="text-muted">Wallet není v naší DB (žádná aktivita zaznamenaná).</div>
+            }
+            else
+            {
+                <div class="row g-3">
+                    <!-- Identity card -->
+                    <div class="col-md-4">
+                        <div class="card bg-dark border-secondary">
+                            <div class="card-header py-2"><strong>Identity</strong></div>
+                            <div class="card-body py-2 small">
+                                @if (_smartWallet != null)
+                                {
+                                    <div><strong>Label:</strong> @_smartWallet.Label</div>
+                                    <div><strong>Category:</strong> @CategoryLabel(_smartWallet.Category)</div>
+                                    <div><strong>Source:</strong> @(_smartWallet.Source ?? "—")</div>
+                                    <div><strong>Added:</strong> @_smartWallet.AddedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
+                                    <div><strong>Last seen:</strong> @(_smartWallet.LastSeenAtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")</div>
+                                    <div><strong>Tokens created:</strong> @_smartWallet.TokensCreatedCount</div>
+                                }
+                                else
+                                {
+                                    <div class="text-muted">Není v smart_wallets (Unknown).</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Performance card -->
+                    <div class="col-md-4">
+                        <div class="card bg-dark border-secondary">
+                            <div class="card-header py-2"><strong>Performance</strong></div>
+                            <div class="card-body py-2 small">
+                                @if (_performance != null)
+                                {
+                                    <div><strong>Score:</strong> <span class="text-cyan">@_performance.PerformanceScore / 100</span></div>
+                                    <div><strong>Win rate:</strong> @(_performance.WinRate.ToString("0.0%"))</div>
+                                    <div><strong>Buys:</strong> @_performance.BuyTxCount (@_performance.DistinctTokensBought distinct)</div>
+                                    <div><strong>Sells:</strong> @_performance.SellTxCount</div>
+                                    <div><strong>Buy SOL:</strong> @_performance.TotalBuySolVolume.ToString("0.00")</div>
+                                    <div><strong>Sell SOL:</strong> @_performance.TotalSellSolVolume.ToString("0.00")</div>
+                                    <div><strong>Realized PnL:</strong>
+                                        <span class="@(_performance.EstimatedRealizedPnLSol >= 0 ? "text-green" : "text-red")">
+                                            @_performance.EstimatedRealizedPnLSol.ToString("+0.00;-0.00") SOL
+                                        </span>
+                                    </div>
+                                    <div><strong>Avg hold:</strong> @_performance.AvgHoldMinutes.ToString("0") min</div>
+                                    <div><strong>Burst windows:</strong> @_performance.BurstWindowsCount @(_performance.BurstWindowsCount >= 5 ? "🤖 bot" : "")</div>
+                                }
+                                else
+                                {
+                                    <div class="text-muted">No performance data yet.</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Behavioral card -->
+                    <div class="col-md-4">
+                        <div class="card bg-dark border-secondary">
+                            <div class="card-header py-2"><strong>Behavior</strong></div>
+                            <div class="card-body py-2 small">
+                                @if (_performance != null)
+                                {
+                                    <div><strong>Wins/Losses/Neutral:</strong>
+                                        <span class="text-green">@_performance.WinningBuysCount</span> /
+                                        <span class="text-red">@_performance.LosingBuysCount</span> /
+                                        <span class="text-muted">@_performance.NeutralBuysCount</span>
+                                    </div>
+                                    <div><strong>Fresh BC buys:</strong> @_performance.FreshBcBuyPct%</div>
+                                    <div><strong>Mature buys:</strong> @_performance.MatureBuyPct%</div>
+                                    <div><strong>Median hour UTC:</strong> @_performance.MedianUtcHour</div>
+                                    <div><strong>Hour spread:</strong> @_performance.HourSpread @(_performance.HourSpread < 2 ? "(low = bot)" : "")</div>
+                                }
+                                @if (_funder != null)
+                                {
+                                    <hr/>
+                                    <div><strong>Funded by:</strong>
+                                        <a href="/wallet/@_funder.FunderWallet" class="font-monospace small">@ShortAddr(_funder.FunderWallet)</a>
+                                    </div>
+                                    <div><strong>Amount:</strong> @_funder.AmountSol.ToString("0.000") SOL</div>
+                                    <div><strong>When:</strong> @(_funder.FundedAtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Connections (co-buyer edges) -->
+                    <div class="col-12">
+                        <div class="card bg-dark border-secondary">
+                            <div class="card-header py-2 d-flex">
+                                <strong>Top Co-buyer Connections (@_edges.Count)</strong>
+                                <span class="ms-auto small text-muted">wallets co kupují stejné tokeny</span>
+                            </div>
+                            <div class="card-body p-0">
+                                @if (_edges.Count == 0)
+                                {
+                                    <div class="text-muted small p-2">Žádné meaningful edges (≥2 shared tokens).</div>
+                                }
+                                else
+                                {
+                                    <table class="table table-sm table-dark mb-0 small">
+                                        <thead>
+                                            <tr>
+                                                <th>Partner</th>
+                                                <th>Shared tokens</th>
+                                                <th>Winning shared</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var e in _edges)
+                                            {
+                                                var partner = e.WalletA == Address ? e.WalletB : e.WalletA;
+                                                <tr>
+                                                    <td><a href="/wallet/@partner" class="font-monospace small">@ShortAddr(partner)</a></td>
+                                                    <td>@e.SharedTokensCount</td>
+                                                    <td class="@(e.SharedWinningTokensCount > 0 ? "text-green" : "")">@e.SharedWinningTokensCount @(e.SharedWinningTokensCount > 0 ? "🚀" : "")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent trades -->
+                    <div class="col-12">
+                        <div class="card bg-dark border-secondary">
+                            <div class="card-header py-2 d-flex">
+                                <strong>Recent Trades (@_recentTrades.Count)</strong>
+                                <span class="ms-auto small text-muted">poslední aktivita</span>
+                            </div>
+                            <div class="card-body p-0">
+                                @if (_recentTrades.Count == 0)
+                                {
+                                    <div class="text-muted small p-2">Žádné trades v naší DB.</div>
+                                }
+                                else
+                                {
+                                    <table class="table table-sm table-dark mb-0 small">
+                                        <thead>
+                                            <tr>
+                                                <th>Time</th>
+                                                <th>Mint</th>
+                                                <th>Type</th>
+                                                <th>SOL</th>
+                                                <th>MC</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var t in _recentTrades)
+                                            {
+                                                <tr>
+                                                    <td>@t.ReceivedAtUtc.ToLocalTime().ToString("HH:mm:ss")</td>
+                                                    <td class="font-monospace small">@ShortAddr(t.Mint)</td>
+                                                    <td class="@(t.TxType == "buy" ? "text-green" : "text-red")">@t.TxType</td>
+                                                    <td>@t.SolAmount.ToString("0.000")</td>
+                                                    <td>@t.MarketCapSol.ToString("0")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<a href="/debug" class="btn btn-secondary btn-sm"><i class="ti ti-arrow-left"></i> Zpět na Debug</a>
+
+@code {
+    [Parameter] public string Address { get; set; } = "";
+
+    private bool _loading = true;
+    private SmartWalletEntity? _smartWallet;
+    private WalletPerformanceEntity? _performance;
+    private WalletFunderEdgeEntity? _funder;
+    private List<WalletCoBuyerEdgeEntity> _edges = new();
+    private List<TokenTradeEntity> _recentTrades = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        StateHasChanged();
+
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+            _smartWallet = await db.SmartWallets.FirstOrDefaultAsync(w => w.Address == Address);
+            _performance = await db.WalletPerformances.FirstOrDefaultAsync(w => w.Address == Address);
+            _funder = await db.WalletFunderEdges.FirstOrDefaultAsync(e => e.FundedWallet == Address);
+
+            _edges = await db.WalletCoBuyerEdges
+                .Where(e => e.WalletA == Address || e.WalletB == Address)
+                .OrderByDescending(e => e.SharedWinningTokensCount)
+                .ThenByDescending(e => e.SharedTokensCount)
+                .Take(20)
+                .ToListAsync();
+
+            _recentTrades = await db.TokenTrades
+                .Where(t => t.TraderPublicKey == Address)
+                .OrderByDescending(t => t.ReceivedAtUtc)
+                .Take(30)
+                .ToListAsync();
+        }
+        catch (Exception)
+        {
+            // Fail silent — UI render empty state.
+        }
+
+        _loading = false;
+    }
+
+    private static string ShortAddr(string a) => a.Length > 8 ? a[..6] + "…" + a[^4..] : a;
+
+    private static string CategoryLabel(int cat) => cat switch
+    {
+        0 => "Unknown",
+        1 => "KOL",
+        2 => "Whale",
+        3 => "SmartMoney",
+        4 => "Sniper",
+        5 => "Developer",
+        _ => "?"
+    };
+
+    private static string CategoryBadge(int cat) => cat switch
+    {
+        1 => "bg-cyan",      // KOL
+        2 => "bg-blue",      // Whale
+        3 => "bg-green",     // SmartMoney
+        4 => "bg-yellow",    // Sniper
+        5 => "bg-red",       // Developer
+        _ => "bg-secondary"
+    };
+}

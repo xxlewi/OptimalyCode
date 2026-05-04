@@ -34,5 +34,19 @@ public enum V5Signal
     NoSmartActivity = 1 << 12,
 
     /// <summary>Exception během DB query.</summary>
-    Exception = 1 << 13
+    Exception = 1 << 13,
+
+    // === Phase D: Network aggregator signals ===
+
+    /// <summary>3+ wallets z meaningful clusters (≥3 shared tokens) koupili tento token (+2).</summary>
+    ClusterBuying = 1 << 14,
+
+    /// <summary>5+ cluster members buying — strong organized signal (+3, replaces ClusterBuying).</summary>
+    StrongClusterBuying = 1 << 15,
+
+    /// <summary>Token similar (jaccard ≥ 0.05) k tokenu s Pump outcome — follow-the-money (+2).</summary>
+    PumpFollowSignal = 1 << 16,
+
+    /// <summary>Dev wallet je v rug ring (3+ devs funded stejným zdrojem) — strong negative (-3).</summary>
+    RugRingMember = 1 << 17
 }

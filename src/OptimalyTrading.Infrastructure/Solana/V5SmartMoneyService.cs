@@ -28,15 +28,24 @@ public sealed class V5SmartMoneyService : IV5SmartMoneyService
 {
     private readonly TradingDbContext _db;
     private readonly ISmartWalletRepository _smartRepo;
+    private readonly IWalletCoBuyerRepository _coBuyerRepo;
+    private readonly ITokenSimilarityRepository _similarityRepo;
+    private readonly IWalletFunderRepository _funderRepo;
     private readonly ILogger<V5SmartMoneyService> _logger;
 
     public V5SmartMoneyService(
         TradingDbContext db,
         ISmartWalletRepository smartRepo,
+        IWalletCoBuyerRepository coBuyerRepo,
+        ITokenSimilarityRepository similarityRepo,
+        IWalletFunderRepository funderRepo,
         ILogger<V5SmartMoneyService> logger)
     {
         _db = db;
         _smartRepo = smartRepo;
+        _coBuyerRepo = coBuyerRepo;
+        _similarityRepo = similarityRepo;
+        _funderRepo = funderRepo;
         _logger = logger;
     }
 
@@ -85,7 +94,50 @@ public sealed class V5SmartMoneyService : IV5SmartMoneyService
 
             var totalSmart = kolBuys + whaleBuys + smartMoneyBuys + sniperBuys; // bez Developer
 
-            var score = CalculateScore(kolBuys, whaleBuys, smartMoneyBuys, sniperBuys, devFlags, ref signal);
+            var baseScore = CalculateScore(kolBuys, whaleBuys, smartMoneyBuys, sniperBuys, devFlags, ref signal);
+
+            // === Phase D: Network signals aggregation ===
+            int clusterMembers = 0, similarPumps = 0, rugRingPenalty = 0;
+
+            // 1. Cluster members buying: kolik buyerů má ≥1 edge s shared >= 3.
+            var clusterMemberSet = (await _coBuyerRepo.GetWalletsInClustersAsync(minSharedTokens: 3, ct)).ToHashSet();
+            clusterMembers = distinctBuyers.Count(b => clusterMemberSet.Contains(b));
+
+            // 2. Similar pumped tokens: lookup token_similarity_edges pro this mint, count Pump outcomes.
+            var similar = await _similarityRepo.GetSimilarAsync(mint, max: 50, ct);
+            similarPumps = similar.Count(e =>
+                (e.TokenA == mint ? e.TokenBOutcome : e.TokenAOutcome) == 1);
+
+            // 3. Rug ring detection: ze smart hits jsou nějací developers v ring?
+            var rings = await _funderRepo.DetectRugRingFundersAsync(minRingSize: 3, ct);
+            if (rings.Count > 0 && devFlags > 0)
+            {
+                // Check pokud nějaký developer buyer je v ring.
+                var devBuyerAddresses = smartHits
+                    .Where(h => h.Category == (int)SmartWalletCategory.Developer)
+                    .Select(h => h.Address)
+                    .ToList();
+
+                foreach (var devAddr in devBuyerAddresses)
+                {
+                    var funder = await _funderRepo.GetFunderForAsync(devAddr, ct);
+                    if (funder != null && rings.ContainsKey(funder.FunderWallet))
+                    {
+                        rugRingPenalty++;
+                        signal |= V5Signal.RugRingMember;
+                        break; // 1 detection enough
+                    }
+                }
+            }
+
+            // === Apply network adjustments ===
+            var adjustedScore = baseScore;
+            if (clusterMembers >= 5) { adjustedScore += 3; signal |= V5Signal.StrongClusterBuying; }
+            else if (clusterMembers >= 3) { adjustedScore += 2; signal |= V5Signal.ClusterBuying; }
+            if (similarPumps > 0) { adjustedScore += 2; signal |= V5Signal.PumpFollowSignal; }
+            if (rugRingPenalty > 0) adjustedScore -= 3;
+
+            var score = Math.Clamp(adjustedScore, 0, 10);
 
             sw.Stop();
 
