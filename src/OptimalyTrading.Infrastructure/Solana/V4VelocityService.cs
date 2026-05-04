@@ -110,7 +110,8 @@ public sealed class V4VelocityService : IV4VelocityService
                 Signal = signal,
                 Notes = notes.Count > 0 ? string.Join("; ", notes) : null,
                 DurationMs = (int)sw.ElapsedMilliseconds,
-                CheckedAtUtc = DateTime.UtcNow
+                CheckedAtUtc = DateTime.UtcNow,
+                MarketCapSolAtCheck = m5.LatestMarketCapSol
             };
         }
         catch (Exception ex)

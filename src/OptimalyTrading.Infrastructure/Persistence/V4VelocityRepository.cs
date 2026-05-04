@@ -51,4 +51,26 @@ public sealed class V4VelocityRepository : IV4VelocityRepository
 
     public Task<int> CountChecksWithDataSinceAsync(string mint, DateTime sinceUtc, CancellationToken ct = default) =>
         _db.V4VelocityChecks.CountAsync(x => x.Mint == mint && x.CheckedAtUtc >= sinceUtc && x.TradeCount5m > 0, ct);
+
+    public async Task<IReadOnlyList<V4AccuracyRow>> GetAccuracyReportAsync(int sinceHours, CancellationToken ct = default)
+    {
+        var since = DateTime.UtcNow.AddHours(-sinceHours);
+        // Materialize do paměti (3 buckets × 4 stati = 12 počtů, malé).
+        var rows = await _db.V4VelocityChecks
+            .Where(x => x.CheckedAtUtc >= since && x.OutcomeStatus1h != 0)
+            .Select(x => new { Bucket = x.Score < 4 ? 0 : x.Score < 7 ? 1 : 2, x.OutcomeStatus1h })
+            .ToListAsync(ct);
+
+        var result = new List<V4AccuracyRow>();
+        for (int b = 0; b <= 2; b++)
+        {
+            var bucketRows = rows.Where(r => r.Bucket == b).ToList();
+            var pump = bucketRows.Count(r => r.OutcomeStatus1h == 1);
+            var neutral = bucketRows.Count(r => r.OutcomeStatus1h == 2);
+            var dump = bucketRows.Count(r => r.OutcomeStatus1h == 3);
+            // Unknown se neukládá s != 0 filtrem — ignored
+            result.Add(new V4AccuracyRow(b, pump, neutral, dump, 0));
+        }
+        return result;
+    }
 }

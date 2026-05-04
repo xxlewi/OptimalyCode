@@ -110,6 +110,8 @@ public static class InfrastructureDependencyInjection
         {
             services.AddHostedService(sp => sp.GetRequiredService<PumpPortalTradeStream>());
             services.AddHostedService<V4VelocityWorker>();
+            // V4 self-backtest — validuje predikce po 1h pro accuracy report.
+            services.AddHostedService<V4BacktestWorker>();
         }
 
         services.AddSingleton<MockPipelineDataService>();

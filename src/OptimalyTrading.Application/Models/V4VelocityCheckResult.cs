@@ -19,6 +19,9 @@ public sealed class V4VelocityCheckResult
     public string? Notes { get; init; }
     public int DurationMs { get; init; }
     public DateTime CheckedAtUtc { get; init; } = DateTime.UtcNow;
+
+    /// <summary>MC (SOL) v době checku — snapshot pro pozdější self-validation.</summary>
+    public decimal MarketCapSolAtCheck { get; init; }
 }
 
 /// <summary>

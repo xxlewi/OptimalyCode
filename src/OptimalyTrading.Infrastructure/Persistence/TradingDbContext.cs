@@ -195,11 +195,17 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.Signal).IsRequired();
             b.Property(x => x.Notes).HasMaxLength(512);
             b.Property(x => x.DurationMs).IsRequired();
+            // Vlna 3 backtest fields
+            b.Property(x => x.MarketCapSolAtCheck).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.OutcomeMcDeltaPct1h).HasColumnType("numeric(10,2)");
+            b.Property(x => x.OutcomeStatus1h).IsRequired();
 
             b.HasIndex(x => x.CheckedAtUtc);
             b.HasIndex(x => x.Mint);
             b.HasIndex(x => new { x.Score, x.CheckedAtUtc });
             b.HasIndex(x => new { x.Mint, x.CheckedAtUtc });
+            // Pro V4BacktestWorker: najít nevalidované checks 60+ min staré.
+            b.HasIndex(x => new { x.OutcomeStatus1h, x.CheckedAtUtc });
         });
     }
 }

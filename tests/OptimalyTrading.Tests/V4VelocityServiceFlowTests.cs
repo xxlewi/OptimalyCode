@@ -147,5 +147,7 @@ public class V4VelocityServiceFlowTests
             Task.FromResult((0, 0, 0));
         public Task<int> CountChecksWithDataSinceAsync(string mint, DateTime sinceUtc, CancellationToken ct = default) =>
             Task.FromResult(_historicalChecks);
+        public Task<IReadOnlyList<V4AccuracyRow>> GetAccuracyReportAsync(int sinceHours, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<V4AccuracyRow>>(new List<V4AccuracyRow>());
     }
 }

@@ -16,4 +16,13 @@ public interface IV4VelocityRepository
     /// Používá se pro ConsistentActivity bonus — token tracked víc checků s reálnými tradami.
     /// </summary>
     Task<int> CountChecksWithDataSinceAsync(string mint, DateTime sinceUtc, CancellationToken ct = default);
+
+    /// <summary>
+    /// Backtest accuracy report — pro každý score bracket (0-3 / 4-6 / 7-10) vrátí
+    /// počty Pump / Neutral / Dump outcomů. Slouží k tuningu thresholdů.
+    /// </summary>
+    Task<IReadOnlyList<V4AccuracyRow>> GetAccuracyReportAsync(int sinceHours, CancellationToken ct = default);
 }
+
+/// <summary>Řádek accuracy reportu per score bracket.</summary>
+public sealed record V4AccuracyRow(int ScoreBucket, int Pump, int Neutral, int Dump, int Unknown);

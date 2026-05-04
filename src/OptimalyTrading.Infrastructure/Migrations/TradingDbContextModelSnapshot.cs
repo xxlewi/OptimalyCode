@@ -401,6 +401,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<int>("DurationMs")
                         .HasColumnType("integer");
 
+                    b.Property<decimal>("MarketCapSolAtCheck")
+                        .HasColumnType("numeric(38,9)");
+
                     b.Property<string>("Mint")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -409,6 +412,12 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
+
+                    b.Property<decimal?>("OutcomeMcDeltaPct1h")
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("OutcomeStatus1h")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Score")
                         .HasColumnType("integer");
@@ -441,6 +450,8 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.HasIndex("Mint");
 
                     b.HasIndex("Mint", "CheckedAtUtc");
+
+                    b.HasIndex("OutcomeStatus1h", "CheckedAtUtc");
 
                     b.HasIndex("Score", "CheckedAtUtc");
 

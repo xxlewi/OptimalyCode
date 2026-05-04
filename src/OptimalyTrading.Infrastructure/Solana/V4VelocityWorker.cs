@@ -167,7 +167,8 @@ public sealed class V4VelocityWorker : BackgroundService
             Score = result.Score,
             Signal = (int)result.Signal,
             Notes = result.Notes,
-            DurationMs = result.DurationMs
+            DurationMs = result.DurationMs,
+            MarketCapSolAtCheck = result.MarketCapSolAtCheck
         };
 
         await repo.AddAsync(entity, ct);

@@ -53,4 +53,23 @@ public sealed class V4VelocityCheckEntity
 
     /// <summary>Doba výpočtu v ms.</summary>
     public int DurationMs { get; set; }
+
+    // === Self-validation (Vlna 3) — V4BacktestWorker plní zpětně po 1h ===
+
+    /// <summary>
+    /// MarketCap (SOL) v době tohoto V4 checku — snapshot pro pozdější delta calc.
+    /// Pochází z TradeWindowMetrics.LatestMarketCapSol.
+    /// </summary>
+    public decimal MarketCapSolAtCheck { get; set; }
+
+    /// <summary>
+    /// Procentní změna MC po 1h od checku (current_mc / mc_at_check - 1) * 100.
+    /// Null = ještě neověřeno (worker plní 60+ min starym checks).
+    /// </summary>
+    public decimal? OutcomeMcDeltaPct1h { get; set; }
+
+    /// <summary>
+    /// Outcome klasifikace po 1h: 0=Unknown (no data), 1=Pump (+30%), 2=Neutral (-30..+30%), 3=Dump (-30%).
+    /// </summary>
+    public int OutcomeStatus1h { get; set; }
 }
