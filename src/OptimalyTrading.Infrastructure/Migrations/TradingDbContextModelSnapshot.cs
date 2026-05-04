@@ -114,6 +114,8 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.HasIndex("Signature", "ReceivedAtUtc")
                         .IsUnique();
 
+                    b.HasIndex("TraderPublicKey", "ReceivedAtUtc");
+
                     b.ToTable("pump_portal_create_events", (string)null);
                 });
 

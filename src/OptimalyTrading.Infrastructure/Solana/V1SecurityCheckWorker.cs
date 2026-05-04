@@ -100,6 +100,18 @@ public sealed class V1SecurityCheckWorker : BackgroundService
 
         await repo.AddAsync(entity, ct);
 
+        // Structured log: per-event V1 outcome (production debugging + analytics).
+        if (result.PassedV1)
+        {
+            _logger.LogInformation("V1 PASS mint={Mint} dur={Dur}ms t2022={T22}",
+                req.Mint, result.DurationMs, result.IsToken2022);
+        }
+        else
+        {
+            _logger.LogInformation("V1 FAIL mint={Mint} reasons={Reasons} dur={Dur}ms",
+                req.Mint, (int)result.FailReasons, result.DurationMs);
+        }
+
         // Phase 2 chain: pokud V1 PASS → enqueue V2 dev wallet check.
         // FAIL preskocime — usetrime RPC volani pro tokeny ktere uz odmitneme.
         if (result.PassedV1 && !string.IsNullOrEmpty(req.DevWallet))

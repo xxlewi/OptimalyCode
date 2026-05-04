@@ -50,6 +50,9 @@ public sealed class TradingDbContext : DbContext
             b.HasIndex(x => x.ReceivedAtUtc);
             b.HasIndex(x => x.Mint);
             b.HasIndex(x => x.TraderPublicKey);
+            // Composite pro V2 burst query: WHERE TraderPublicKey = X AND ReceivedAtUtc >= Y.
+            // Zrychluje CountByDevWalletSinceAsync z full scan na index seek.
+            b.HasIndex(x => new { x.TraderPublicKey, x.ReceivedAtUtc });
             // Composite unique kvůli hypertable — Signature je v praxi unique, partition column je formalita.
             b.HasIndex(x => new { x.Signature, x.ReceivedAtUtc }).IsUnique();
         });

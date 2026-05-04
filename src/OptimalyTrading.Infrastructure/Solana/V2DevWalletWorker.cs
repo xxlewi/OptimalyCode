@@ -89,6 +89,12 @@ public sealed class V2DevWalletWorker : BackgroundService
 
         await repo.AddAsync(entity, ct);
 
+        // Structured log per-event V2 outcome.
+        _logger.LogInformation("V2 score={Score} mint={Mint} dev={Dev} lifetime={Tx} burst24h={B} ageDays={Age} sol={Sol:0.000} reasons={R} dur={Dur}ms",
+            result.Score, req.Mint, req.DevWallet,
+            result.TotalTokensCount, result.RecentTokensCount, result.WalletAgeDays,
+            result.SolBalance, (int)result.FailReasons, result.DurationMs);
+
         // Pokud RPC byl unavailable, povolime retry — jinak zustal by token v dedup setu navzdy
         // a nikdy bychom nezachytili realna data po RPC obnove.
         var rpcFailed = result.FailReasons.HasFlag(Domain.Enums.V2FailReason.SignaturesRpcUnavailable)

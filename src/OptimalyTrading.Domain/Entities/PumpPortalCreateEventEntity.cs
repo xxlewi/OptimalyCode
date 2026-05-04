@@ -60,8 +60,15 @@ public sealed class PumpPortalCreateEventEntity
     public string RawJson { get; set; } = "";
 
     /// <summary>
-    /// Verze parsovaného schématu. 1 = počáteční layout (mint, traderPublicKey, initialBuy, ...).
-    /// Pokud Pump.fun změní pole, zvedneme verzi a re-parsujeme RawJson.
+    /// Verze parsovaného schématu.
+    ///   v1 (current) = počáteční layout: mint, traderPublicKey, initialBuy, solAmount,
+    ///                  bondingCurveKey, vTokens/SolInBondingCurve, marketCapSol, name,
+    ///                  symbol, uri, is_mayhem_mode, pool.
+    /// Upgrade flow: pokud Pump.fun změní/přidá pole:
+    ///   1) Bump SchemaVersion v PumpPortalClient.TryParseCreate (default pro nové eventy)
+    ///   2) Vytvořit re-parse migraci pro staré řádky (RawJson zachován jako jsonb)
+    ///   3) Aktualizovat tento komentář s seznamem polí pro novou verzi
+    /// RawJson sloupec je jsonb = umožňuje retroaktivní extrakci nových polí bez ztráty dat.
     /// </summary>
     public int SchemaVersion { get; set; } = 1;
 }

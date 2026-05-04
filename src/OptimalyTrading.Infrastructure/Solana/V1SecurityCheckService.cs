@@ -200,6 +200,9 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
         if (data[accountTypeIndex] != 1) return ext; // ne-mint, sanity skip
 
         var i = tlvStart;
+        // BUG fix Sprint 2.7: bounds check pro malicious mint s overlong length field.
+        // Bez toho by `i += 4 + length` premerstilo data.Length a dalsi BitConverter
+        // vyhodil IndexOutOfRangeException = crash worker.
         while (i + 4 <= data.Length)
         {
             var type = BitConverter.ToUInt16(data, i);
@@ -207,6 +210,9 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
 
             // Type=Uninitialized (0) = end of TLV stream / padding.
             if (type == 0) break;
+
+            // Bounds check: pokud length tvrdi vic dat nez ma, TLV je broken — opustime parse.
+            if (i + 4 + length > data.Length) break;
 
             switch (type)
             {

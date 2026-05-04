@@ -28,30 +28,45 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IV2DevWalletRepository, V2DevWalletRepository>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
-        // Pokud null/empty → public mainnet.
         services.Configure<SolanaOptions>(configuration.GetSection(SolanaOptions.SectionName));
-        services.AddSingleton<IRpcClient>(sp =>
-        {
-            var opts = configuration.GetSection(SolanaOptions.SectionName).Get<SolanaOptions>();
-            return string.IsNullOrWhiteSpace(opts?.RpcUrl)
+        var solanaOpts = configuration.GetSection(SolanaOptions.SectionName).Get<SolanaOptions>() ?? new SolanaOptions();
+
+        services.AddSingleton<IRpcClient>(_ =>
+            string.IsNullOrWhiteSpace(solanaOpts.RpcUrl)
                 ? ClientFactory.GetClient(Cluster.MainNet)
-                : ClientFactory.GetClient(opts.RpcUrl);
-        });
+                : ClientFactory.GetClient(solanaOpts.RpcUrl));
+
         services.AddSingleton<ISolanaTokenQuery, SolnetTokenQuery>();
         services.AddSingleton<ISolanaWalletQuery, SolnetWalletQuery>();
         services.AddScoped<IV1SecurityCheckService, V1SecurityCheckService>();
         services.AddScoped<IV2DevWalletService, V2DevWalletService>();
 
-        // V1 pipeline: queue (singleton) + worker (samostatny background service).
+        // V1 pipeline (feature flag).
         services.AddSingleton<V1SecurityCheckQueue>();
         services.AddSingleton<IV1SecurityCheckQueue>(sp => sp.GetRequiredService<V1SecurityCheckQueue>());
-        services.AddHostedService<V1SecurityCheckWorker>();
+        if (solanaOpts.V1Enabled)
+        {
+            services.AddHostedService<V1SecurityCheckWorker>();
+        }
 
-        // V2 pipeline: queue + worker + dev wallet cache.
-        services.AddSingleton<DevWalletCache>();
+        // V2 pipeline (feature flag) + dev wallet cache (in-memory or Redis).
+        if (solanaOpts.UseRedisCache)
+        {
+            var redisConn = solanaOpts.RedisConnectionString ?? "localhost:6380";
+            services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(_ =>
+                StackExchange.Redis.ConnectionMultiplexer.Connect(redisConn));
+            services.AddSingleton<IDevWalletCache, RedisDevWalletCache>();
+        }
+        else
+        {
+            services.AddSingleton<IDevWalletCache, DevWalletCache>();
+        }
         services.AddSingleton<V2DevWalletQueue>();
         services.AddSingleton<IV2DevWalletQueue>(sp => sp.GetRequiredService<V2DevWalletQueue>());
-        services.AddHostedService<V2DevWalletWorker>();
+        if (solanaOpts.V2Enabled)
+        {
+            services.AddHostedService<V2DevWalletWorker>();
+        }
 
         services.AddSingleton<MockPipelineDataService>();
         services.AddSingleton<IPipelineDataService>(sp => sp.GetRequiredService<MockPipelineDataService>());

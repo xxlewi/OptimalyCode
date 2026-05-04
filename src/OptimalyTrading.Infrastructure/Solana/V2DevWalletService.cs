@@ -18,19 +18,21 @@ namespace OptimalyTrading.Infrastructure.Solana;
 public sealed class V2DevWalletService : IV2DevWalletService
 {
     private const int SignaturesLimit = 1000;
+    // Lock timeout — pokud worker zemre pred Release, dalsi waiter ceka max 30s, pak fallback.
+    private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(30);
 
     // Per-wallet lock — zabrani 2 paralelnim workerum udelat duplicitni RPC pro stejny dev wallet.
-    // Singleton service drzi staticky lookup, semafor je per-wallet (cleaned po lock release).
+    // Cleanup po Release: pokud nikdo nedrzi lock (CurrentCount==1) a zadny waiter, odstranime z dictionary.
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> WalletLocks = new();
 
     private readonly ISolanaWalletQuery _wallet;
-    private readonly DevWalletCache _cache;
+    private readonly IDevWalletCache _cache;
     private readonly IPumpPortalEventRepository _eventRepo;
     private readonly ILogger<V2DevWalletService> _logger;
 
     public V2DevWalletService(
         ISolanaWalletQuery wallet,
-        DevWalletCache cache,
+        IDevWalletCache cache,
         IPumpPortalEventRepository eventRepo,
         ILogger<V2DevWalletService> logger)
     {
@@ -66,8 +68,13 @@ public sealed class V2DevWalletService : IV2DevWalletService
             {
                 // Per-wallet lock: pokud 2 workery se trefi soubezne stejny wallet,
                 // jen 1 udela RPC; druhy pocka a najde data v cache.
-                await walletLock.WaitAsync(ct);
-                lockAcquired = true;
+                // Timeout fallback — pokud lock je stuck (worker died pred Release), nezablokujeme se forever.
+                lockAcquired = await walletLock.WaitAsync(LockTimeout, ct);
+                if (!lockAcquired)
+                {
+                    _logger.LogWarning("V2 lock timeout (30s) for dev wallet {Wallet} — fallback bez locking", devWallet);
+                    // Pokracujeme bez locku — duplicitni RPC je better than deadlock.
+                }
 
                 // 1b) Re-check cache po acquire — mohl predesly worker uz fillnut.
                 cached = _cache.TryGet(devWallet);
@@ -126,7 +133,7 @@ public sealed class V2DevWalletService : IV2DevWalletService
                     // zustaly v cache 30 min a maskovaly skutecnou identitu walletu.
                     if (sigsOk && balanceOk)
                     {
-                        _cache.Set(devWallet, new DevWalletCache.Entry(totalTokens, walletAge, solBalance, DateTime.UtcNow));
+                        _cache.Set(devWallet, new DevWalletCacheEntry(totalTokens, walletAge, solBalance, DateTime.UtcNow));
                         _cache.RecordMiss();
                     }
                 }
@@ -134,6 +141,7 @@ public sealed class V2DevWalletService : IV2DevWalletService
             if (cacheHit) _cache.RecordHit();
 
             // 2) DB query — burst pattern za 24h od stejného devu (vždy fresh, nikdy cache).
+            // Zahrnuje aktualni token (DB persist je PRED V1 enqueue v PumpPortalClient).
             var since24h = DateTime.UtcNow.AddHours(-24);
             var recent24h = await _eventRepo.CountByDevWalletSinceAsync(devWallet, since24h, ct);
 
@@ -173,7 +181,16 @@ public sealed class V2DevWalletService : IV2DevWalletService
         }
         finally
         {
-            if (lockAcquired) walletLock.Release();
+            if (lockAcquired)
+            {
+                walletLock.Release();
+                // Cleanup: pokud nikdo nedrzi lock A neni waiter, odstranime z dictionary.
+                // Race condition okay — pokud nekdo paralelne GetOrAdd vyrobi novy lock, je benign.
+                if (walletLock.CurrentCount == 1)
+                {
+                    WalletLocks.TryRemove(new KeyValuePair<string, SemaphoreSlim>(devWallet, walletLock));
+                }
+            }
         }
     }
 

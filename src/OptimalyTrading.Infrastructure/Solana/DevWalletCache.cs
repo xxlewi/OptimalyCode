@@ -1,20 +1,19 @@
 using System.Collections.Concurrent;
+using OptimalyTrading.Application.Interfaces;
 
 namespace OptimalyTrading.Infrastructure.Solana;
 
 /// <summary>
-/// In-memory cache pro výsledky `getSignaturesForAddress` a `getBalance` per dev wallet.
+/// In-memory implementace IDevWalletCache.
 /// Pump.fun developer může vytvořit 5 tokenů za hodinu — stejný wallet → stejný RPC výsledek.
 /// TTL 30 min = neurážíme RPC opakovanými dotazy ale data jsou stále čerstvá pro V2 score.
 /// </summary>
-public sealed class DevWalletCache
+public sealed class DevWalletCache : IDevWalletCache
 {
     private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(30);
     private const int MaxEntries = 5_000;
 
-    public sealed record Entry(int TotalTxCount, int WalletAgeDays, decimal SolBalance, DateTime CachedAtUtc);
-
-    private readonly ConcurrentDictionary<string, Entry> _cache = new();
+    private readonly ConcurrentDictionary<string, DevWalletCacheEntry> _cache = new();
     private readonly ConcurrentQueue<string> _order = new();
     private int _hits;
     private int _misses;
@@ -27,7 +26,7 @@ public sealed class DevWalletCache
     public void RecordHit() => Interlocked.Increment(ref _hits);
     public void RecordMiss() => Interlocked.Increment(ref _misses);
 
-    public Entry? TryGet(string wallet)
+    public DevWalletCacheEntry? TryGet(string wallet)
     {
         if (!_cache.TryGetValue(wallet, out var entry)) return null;
         if (DateTime.UtcNow - entry.CachedAtUtc > Ttl)
@@ -38,11 +37,20 @@ public sealed class DevWalletCache
         return entry;
     }
 
-    public void Set(string wallet, Entry entry)
+    public Task<DevWalletCacheEntry?> TryGetAsync(string wallet, CancellationToken ct = default) =>
+        Task.FromResult(TryGet(wallet));
+
+    public void Set(string wallet, DevWalletCacheEntry entry)
     {
         _cache[wallet] = entry;
         _order.Enqueue(wallet);
         Evict();
+    }
+
+    public Task SetAsync(string wallet, DevWalletCacheEntry entry, CancellationToken ct = default)
+    {
+        Set(wallet, entry);
+        return Task.CompletedTask;
     }
 
     private void Evict()
