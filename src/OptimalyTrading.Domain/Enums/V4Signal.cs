@@ -70,5 +70,16 @@ public enum V4Signal
     LowMarketCap = 1 << 19,
 
     /// <summary>Market cap nad maximem (post-viral, &gt; 1000 SOL) — limited upside, žádný bonus.</summary>
-    HighMarketCap = 1 << 20
+    HighMarketCap = 1 << 20,
+
+    // === Phase C: Buyer identity ===
+
+    /// <summary>2+ smart money buyers — strong cluster confirmation (+2).</summary>
+    SmartCluster = 1 << 21,
+
+    /// <summary>Většina buyerů jsou sniper bots — discount momentum (-1, multiplier).</summary>
+    BotDominated = 1 << 22,
+
+    /// <summary>1+ developer buyer (sub-wallet pumping vlastní/cizí token — alarm) (-2).</summary>
+    DeveloperBuying = 1 << 23
 }

@@ -14,4 +14,7 @@ public interface ITokenTradeRepository
 
     /// <summary>Aggregace tradů pro daný mint v time window — vrací metriky pro score calc.</summary>
     Task<TradeWindowMetrics> GetWindowMetricsAsync(string mint, DateTime sinceUtc, CancellationToken ct = default);
+
+    /// <summary>Distinct buyers v daném time window (pro V4 identity breakdown lookup).</summary>
+    Task<IReadOnlyList<string>> GetDistinctBuyersAsync(string mint, DateTime sinceUtc, CancellationToken ct = default);
 }

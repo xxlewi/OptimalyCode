@@ -16,6 +16,7 @@ public class V4VelocityServiceFlowTests
         new V4VelocityService(
             new FakeTradeRepository(m5, m1),
             new FakeV4Repository(historicalChecks),
+            new FakeSmartWalletRepo(),
             NullLogger<V4VelocityService>.Instance,
             Options.Create(new SolanaOptions()));
 
@@ -129,6 +130,19 @@ public class V4VelocityServiceFlowTests
             var diff = DateTime.UtcNow - sinceUtc;
             return Task.FromResult(diff.TotalMinutes > 3 ? _m5 : _m1);
         }
+
+        public Task<IReadOnlyList<string>> GetDistinctBuyersAsync(string mint, DateTime sinceUtc, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>(new List<string>());
+    }
+
+    private sealed class FakeSmartWalletRepo : OptimalyTrading.Application.Interfaces.ISmartWalletRepository
+    {
+        public Task<IReadOnlyDictionary<string, OptimalyTrading.Domain.Entities.SmartWalletEntity>> GetActiveMapAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, OptimalyTrading.Domain.Entities.SmartWalletEntity>>(
+                new Dictionary<string, OptimalyTrading.Domain.Entities.SmartWalletEntity>());
+        public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(0);
+        public Task AddAsync(OptimalyTrading.Domain.Entities.SmartWalletEntity entity, CancellationToken ct = default) => Task.CompletedTask;
+        public Task UpdateLastSeenAsync(string address, DateTime seenAtUtc, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class FakeV4Repository : IV4VelocityRepository

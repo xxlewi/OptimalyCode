@@ -72,4 +72,18 @@ public sealed class V4VelocityCheckEntity
     /// Outcome klasifikace po 1h: 0=Unknown (no data), 1=Pump (+30%), 2=Neutral (-30..+30%), 3=Dump (-30%).
     /// </summary>
     public int OutcomeStatus1h { get; set; }
+
+    // === Phase C: Buyer identity breakdown (z smart_wallets lookup) ===
+
+    /// <summary>Počet smart money buyerů v 5m okně.</summary>
+    public int SmartBuyersCount5m { get; set; }
+
+    /// <summary>Počet whale buyerů.</summary>
+    public int WhaleBuyersCount5m { get; set; }
+
+    /// <summary>Počet sniper bot buyerů (bots = penalizováno).</summary>
+    public int SniperBuyersCount5m { get; set; }
+
+    /// <summary>Počet developer buyerů (rugger sub-wallets nakupující — alarm).</summary>
+    public int DeveloperBuyersCount5m { get; set; }
 }

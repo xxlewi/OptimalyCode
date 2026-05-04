@@ -22,6 +22,12 @@ public sealed class V4VelocityCheckResult
 
     /// <summary>MC (SOL) v době checku — snapshot pro pozdější self-validation.</summary>
     public decimal MarketCapSolAtCheck { get; init; }
+
+    // === Phase C: Buyer identity breakdown ===
+    public int SmartBuyersCount5m { get; init; }
+    public int WhaleBuysCount5m { get; init; }
+    public int SniperBuyersCount5m { get; init; }
+    public int DeveloperBuyersCount5m { get; init; }
 }
 
 /// <summary>

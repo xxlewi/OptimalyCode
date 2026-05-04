@@ -25,17 +25,20 @@ public sealed class V4VelocityService : IV4VelocityService
 {
     private readonly ITokenTradeRepository _tradeRepo;
     private readonly IV4VelocityRepository _v4Repo;
+    private readonly ISmartWalletRepository _smartWalletRepo;
     private readonly ILogger<V4VelocityService> _logger;
     private readonly V4ScoreThresholds _thresholds;
 
     public V4VelocityService(
         ITokenTradeRepository tradeRepo,
         IV4VelocityRepository v4Repo,
+        ISmartWalletRepository smartWalletRepo,
         ILogger<V4VelocityService> logger,
         IOptions<SolanaOptions> options)
     {
         _tradeRepo = tradeRepo;
         _v4Repo = v4Repo;
+        _smartWalletRepo = smartWalletRepo;
         _logger = logger;
         _thresholds = options.Value.V4Thresholds;
     }
@@ -80,6 +83,30 @@ public sealed class V4VelocityService : IV4VelocityService
             var historicalChecks = await _v4Repo.CountChecksWithDataSinceAsync(mint, consistencyWindow, ct);
             var consistentActivity = historicalChecks >= _thresholds.ConsistencyMinChecks;
 
+            // Phase C: Buyer identity breakdown — kdo kupuje?
+            int smartCount = 0, whaleCount = 0, sniperCount = 0, devCount = 0;
+            if (m5.UniqueBuyers > 0)
+            {
+                var buyers = await _tradeRepo.GetDistinctBuyersAsync(mint, window5m, ct);
+                if (buyers.Count > 0)
+                {
+                    var smartMap = await _smartWalletRepo.GetActiveMapAsync(ct);
+                    foreach (var addr in buyers)
+                    {
+                        if (smartMap.TryGetValue(addr, out var smartWallet))
+                        {
+                            switch ((SmartWalletCategory)smartWallet.Category)
+                            {
+                                case SmartWalletCategory.SmartMoney: smartCount++; break;
+                                case SmartWalletCategory.Whale: whaleCount++; break;
+                                case SmartWalletCategory.Sniper: sniperCount++; break;
+                                case SmartWalletCategory.Developer: devCount++; break;
+                            }
+                        }
+                    }
+                }
+            }
+
             var score = CalculateScore(
                 buySellRatio: buySellRatio,
                 tradesPerMin: tradesPerMin,
@@ -91,6 +118,18 @@ public sealed class V4VelocityService : IV4VelocityService
                 marketCapSol: m5.LatestMarketCapSol,
                 ref signal,
                 _thresholds);
+
+            // Phase C: identity adjustments + signal flags.
+            var adjustedScore = score;
+            if (smartCount >= 2) { adjustedScore += 2; signal |= V4Signal.SmartCluster; }
+            if (devCount > 0) { adjustedScore -= 2; signal |= V4Signal.DeveloperBuying; }
+            // Bot-dominated: pokud > 50% buyerů jsou snipers, discount momentum (-1).
+            if (m5.UniqueBuyers > 0 && sniperCount * 2 > m5.UniqueBuyers)
+            {
+                adjustedScore -= 1;
+                signal |= V4Signal.BotDominated;
+            }
+            adjustedScore = Math.Clamp(adjustedScore, 0, 10);
 
             sw.Stop();
 
@@ -106,12 +145,16 @@ public sealed class V4VelocityService : IV4VelocityService
                 TradesPerMinute5m = tradesPerMin,
                 BuyerAcceleration = buyerAcceleration,
                 SolInflowTrend = solInflowTrend,
-                Score = score,
+                Score = adjustedScore,
                 Signal = signal,
                 Notes = notes.Count > 0 ? string.Join("; ", notes) : null,
                 DurationMs = (int)sw.ElapsedMilliseconds,
                 CheckedAtUtc = DateTime.UtcNow,
-                MarketCapSolAtCheck = m5.LatestMarketCapSol
+                MarketCapSolAtCheck = m5.LatestMarketCapSol,
+                SmartBuyersCount5m = smartCount,
+                WhaleBuysCount5m = whaleCount,
+                SniperBuyersCount5m = sniperCount,
+                DeveloperBuyersCount5m = devCount
             };
         }
         catch (Exception ex)

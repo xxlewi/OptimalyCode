@@ -211,6 +211,11 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.MarketCapSolAtCheck).HasColumnType("numeric(38,9)").IsRequired();
             b.Property(x => x.OutcomeMcDeltaPct1h).HasColumnType("numeric(10,2)");
             b.Property(x => x.OutcomeStatus1h).IsRequired();
+            // Phase C: Buyer identity counts
+            b.Property(x => x.SmartBuyersCount5m).IsRequired();
+            b.Property(x => x.WhaleBuyersCount5m).IsRequired();
+            b.Property(x => x.SniperBuyersCount5m).IsRequired();
+            b.Property(x => x.DeveloperBuyersCount5m).IsRequired();
 
             b.HasIndex(x => x.CheckedAtUtc);
             b.HasIndex(x => x.Mint);

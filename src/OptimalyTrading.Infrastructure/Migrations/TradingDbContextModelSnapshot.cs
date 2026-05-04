@@ -570,6 +570,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<decimal>("BuyerAcceleration")
                         .HasColumnType("numeric(38,9)");
 
+                    b.Property<int>("DeveloperBuyersCount5m")
+                        .HasColumnType("integer");
+
                     b.Property<int>("DurationMs")
                         .HasColumnType("integer");
 
@@ -600,6 +603,12 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<int>("Signal")
                         .HasColumnType("integer");
 
+                    b.Property<int>("SmartBuyersCount5m")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SniperBuyersCount5m")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("SolInflowTrend")
                         .HasColumnType("numeric(38,9)");
 
@@ -613,6 +622,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("UniqueSellers5m")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WhaleBuyersCount5m")
                         .HasColumnType("integer");
 
                     b.HasKey("Id", "CheckedAtUtc");

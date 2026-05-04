@@ -71,4 +71,11 @@ public sealed class TokenTradeRepository : ITokenTradeRepository
             LatestMarketCapSol: latestMc
         );
     }
+
+    public async Task<IReadOnlyList<string>> GetDistinctBuyersAsync(string mint, DateTime sinceUtc, CancellationToken ct = default) =>
+        await _db.TokenTrades
+            .Where(t => t.Mint == mint && t.ReceivedAtUtc >= sinceUtc && t.TxType == "buy")
+            .Select(t => t.TraderPublicKey)
+            .Distinct()
+            .ToListAsync(ct);
 }
