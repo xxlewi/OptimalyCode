@@ -28,7 +28,6 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IV2DevWalletRepository, V2DevWalletRepository>();
         services.AddScoped<IV3HoldersRepository, V3HoldersRepository>();
         services.AddScoped<ITokenScoreAggregator, TokenScoreAggregator>();
-        services.AddSingleton<IMintHoldersCache, MintHoldersCache>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
         services.Configure<SolanaOptions>(configuration.GetSection(SolanaOptions.SectionName));
@@ -54,17 +53,19 @@ public static class InfrastructureDependencyInjection
             services.AddHostedService<V1SecurityCheckWorker>();
         }
 
-        // V2 pipeline (feature flag) + dev wallet cache (in-memory or Redis).
+        // Caches (V2 dev wallet + V3 holders) — in-memory nebo Redis dle config flag.
         if (solanaOpts.UseRedisCache)
         {
             var redisConn = solanaOpts.RedisConnectionString ?? "localhost:6380";
             services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(_ =>
                 StackExchange.Redis.ConnectionMultiplexer.Connect(redisConn));
             services.AddSingleton<IDevWalletCache, RedisDevWalletCache>();
+            services.AddSingleton<IMintHoldersCache, RedisMintHoldersCache>();
         }
         else
         {
             services.AddSingleton<IDevWalletCache, DevWalletCache>();
+            services.AddSingleton<IMintHoldersCache, MintHoldersCache>();
         }
         services.AddSingleton<V2DevWalletQueue>();
         services.AddSingleton<IV2DevWalletQueue>(sp => sp.GetRequiredService<V2DevWalletQueue>());

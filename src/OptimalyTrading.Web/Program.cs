@@ -30,6 +30,7 @@ app.MapGet("/health", async (
     IPumpPortalClient pump,
     IV1SecurityCheckQueue v1Queue,
     IV2DevWalletQueue v2Queue,
+    IV3HoldersQueue v3Queue,
     TradingDbContext db,
     CancellationToken ct) =>
 {
@@ -67,7 +68,11 @@ app.MapGet("/health", async (
     var v2Healthy = v2Queue.OverflowCount == 0 && v2Pending < 1600;
     checks["v2_queue"] = new { pending = v2Pending, overflow = v2Queue.OverflowCount, healthy = v2Healthy };
 
-    var ok = pumpHealthy && dbHealthy && v1Healthy && v2Healthy;
+    var v3Pending = v3Queue.PendingCount;
+    var v3Healthy = v3Queue.OverflowCount == 0 && v3Pending < 1600;
+    checks["v3_queue"] = new { pending = v3Pending, overflow = v3Queue.OverflowCount, healthy = v3Healthy };
+
+    var ok = pumpHealthy && dbHealthy && v1Healthy && v2Healthy && v3Healthy;
     return Results.Json(new { ok, checks }, statusCode: ok ? 200 : 503);
 });
 

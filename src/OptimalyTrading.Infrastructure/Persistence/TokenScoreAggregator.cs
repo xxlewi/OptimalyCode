@@ -57,40 +57,42 @@ public sealed class TokenScoreAggregator : ITokenScoreAggregator
     }
 
     /// <summary>
-    /// Batch query: 3 single queries (1 per phase) s WHERE Mint IN (...) + per-mint latest.
+    /// Batch query: 3 single queries (1 per phase) s WHERE Mint IN (...) + client-side groupby.
     /// Pro 100 mints = 3 round-trips (vs single GetScoreSheetAsync 100x = 300 round-trips).
+    /// Fetch all matching → group by mint → take latest. Postgres ✅, InMemory ✅.
     /// </summary>
     public async Task<IReadOnlyDictionary<string, TokenScoreSheet>> GetScoreSheetsBatchAsync(IReadOnlyList<string> mints, CancellationToken ct = default)
     {
         if (mints.Count == 0) return new Dictionary<string, TokenScoreSheet>();
 
-        // Query 1: V1 latest per mint
-        var v1Latest = await _db.V1SecurityChecks
+        // Per-fáze: fetch records pro všechny mints, groupby + take latest v memory.
+        // Acceptable pro reasonable batch sizes (100-1000 mints × ~10 checks each = 1000-10000 records).
+        var v1All = await _db.V1SecurityChecks
             .Where(x => mints.Contains(x.Mint))
-            .GroupBy(x => x.Mint)
-            .Select(g => g.OrderByDescending(x => x.CheckedAtUtc).First())
             .Select(x => new { x.Mint, x.PassedV1, x.FailReasons, x.CheckedAtUtc })
             .ToListAsync(ct);
-
-        // Query 2: V2 latest per mint
-        var v2Latest = await _db.V2DevWalletChecks
-            .Where(x => mints.Contains(x.Mint))
+        var v1Map = v1All
             .GroupBy(x => x.Mint)
             .Select(g => g.OrderByDescending(x => x.CheckedAtUtc).First())
+            .ToDictionary(x => x.Mint);
+
+        var v2All = await _db.V2DevWalletChecks
+            .Where(x => mints.Contains(x.Mint))
             .Select(x => new { x.Mint, x.Score, x.FailReasons, x.CheckedAtUtc, x.DevWallet })
             .ToListAsync(ct);
-
-        // Query 3: V3 latest per mint
-        var v3Latest = await _db.V3HoldersChecks
-            .Where(x => mints.Contains(x.Mint))
+        var v2Map = v2All
             .GroupBy(x => x.Mint)
             .Select(g => g.OrderByDescending(x => x.CheckedAtUtc).First())
+            .ToDictionary(x => x.Mint);
+
+        var v3All = await _db.V3HoldersChecks
+            .Where(x => mints.Contains(x.Mint))
             .Select(x => new { x.Mint, x.Score, x.FailReasons, x.CheckedAtUtc, x.DevWallet })
             .ToListAsync(ct);
-
-        var v1Map = v1Latest.ToDictionary(x => x.Mint);
-        var v2Map = v2Latest.ToDictionary(x => x.Mint);
-        var v3Map = v3Latest.ToDictionary(x => x.Mint);
+        var v3Map = v3All
+            .GroupBy(x => x.Mint)
+            .Select(g => g.OrderByDescending(x => x.CheckedAtUtc).First())
+            .ToDictionary(x => x.Mint);
 
         var result = new Dictionary<string, TokenScoreSheet>();
         foreach (var mint in mints)
