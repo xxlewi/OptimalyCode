@@ -565,6 +565,90 @@ tr.rating-missed-gem { background: rgba(234, 179, 8, 0.06); }
     background: rgba(234, 179, 8, 0.06);
 }
 
+/* ===== Debug stream ===== */
+.h-debug-stream {
+    height: 600px;
+}
+
+.raw-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.raw-head,
+.raw-row {
+    display: grid;
+    grid-template-columns: 110px 100px 1fr;
+    gap: 12px;
+    padding: 5px 12px;
+    align-items: center;
+    font-size: 0.78rem;
+}
+
+.raw-head {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 7px;
+    padding-bottom: 7px;
+    position: sticky;
+    top: 0;
+    background: var(--tblr-body-bg);
+    z-index: 5;
+}
+
+.raw-row {
+    cursor: pointer;
+    transition: background-color 0.15s;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.raw-row:hover {
+    background: rgba(255, 165, 0, 0.06);
+}
+
+.raw-row-selected {
+    background: rgba(77, 171, 247, 0.12) !important;
+    border-left: 3px solid #4dabf7;
+}
+
+.raw-time {
+    color: rgba(255, 255, 255, 0.5);
+    font-family: "SF Mono", "Monaco", "Consolas", monospace;
+    font-size: 0.72rem;
+}
+
+.raw-source {
+    color: rgba(255, 165, 0, 0.85);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+
+.raw-preview {
+    color: rgba(255, 255, 255, 0.7);
+    font-family: "SF Mono", "Monaco", "Consolas", monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.72rem;
+}
+
+.json-pretty {
+    margin: 0;
+    padding: 16px 20px;
+    background: #0f1116;
+    color: #d4f5dd;
+    font-family: "SF Mono", "Monaco", "Consolas", monospace;
+    font-size: 0.78rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    max-height: 500px;
+}
+
 /* ===== Detail page heights ===== */
 .h-detail-chart {
     height: 360px;

@@ -1,0 +1,225 @@
+@page "/debug"
+@rendermode InteractiveServer
+@inject IPumpPortalClient PumpPortal
+@inject IServiceScopeFactory ScopeFactory
+@implements IDisposable
+@using OptimalyTrading.Application.Interfaces
+@using OptimalyTrading.Web.Helpers
+
+<PageTitle>Debug — PumpPortal Stream</PageTitle>
+
+<!-- ===== DB STATS BAR ===== -->
+<div class="card stats-bar mt-3 mb-2">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">DB total</div>
+                <div class="h3 mb-0 text-green">@_dbTotal</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Posledních 24h</div>
+                <div class="h3 mb-0 text-lime">@_dbLast24h</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Posledních 1h</div>
+                <div class="h3 mb-0 text-cyan">@_dbLast1h</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">DB</div>
+                <div class="h6 mb-0 mt-2 font-monospace small">timescaledb pg17 :5436</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== STATS BAR ===== -->
+<div class="card stats-bar mb-3">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">Stav</div>
+                <div class="h3 mb-0">
+                    <span class="badge @StateBadgeClass() fs-5">@PumpPortal.ConnectionState</span>
+                </div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Připojeno od</div>
+                <div class="h3 mb-0 text-cyan">
+                    @(PumpPortal.ConnectedSinceUtc?.LocalDateTime.ToString("HH:mm:ss") ?? "—")
+                </div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Total messages</div>
+                <div class="h3 mb-0 text-green">@PumpPortal.TotalMessagesReceived</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Persisted (session)</div>
+                <div class="h3 mb-0 text-lime">@PumpPortal.TotalMessagesPersisted</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Poslední</div>
+                <div class="h3 mb-0">
+                    @(PumpPortal.LastMessageAtUtc?.LocalDateTime.ToString("HH:mm:ss") ?? "—")
+                </div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V buffer</div>
+                <div class="h3 mb-0 text-azure">@_messages.Count / 200</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-terminal text-orange me-2"></i>PumpPortal raw stream
+            <HelpIcon Text="Real-time stream raw JSON zpráv z PumpPortal WebSocket. Subscribe na 'subscribeNewToken' = každý nově vytvořený Pump.fun token přijde sem. Klikni na řádek pro pretty-print JSON." />
+        </h3>
+
+        <div class="card pipe-card h-debug-stream">
+            <div class="card-header py-2 px-2">
+                <strong>Last @_messages.Count messages</strong>
+                <span class="badge bg-cyan ms-2">subscribeNewToken</span>
+                <button class="btn btn-sm btn-outline-secondary ms-auto" @onclick="ClearSelection">
+                    <i class="ti ti-x"></i> Clear selection
+                </button>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="raw-grid">
+                    <div class="raw-head">
+                        <span>Čas</span>
+                        <span>Zdroj</span>
+                        <span>Preview JSON</span>
+                    </div>
+                    @if (_messages.Count == 0)
+                    {
+                        <div class="text-center text-muted py-4 small">
+                            <i class="ti ti-loader-2 fs-1 d-block mb-2"></i>
+                            Čekám na zprávy z PumpPortal... (může trvat několik sekund po startu)
+                        </div>
+                    }
+                    @foreach (var msg in _messages.Take(100))
+                    {
+                        var isSelected = _selected?.ReceivedAtUtc == msg.ReceivedAtUtc;
+                        <div class="raw-row @(isSelected ? "raw-row-selected" : "")"
+                             @onclick="() => Select(msg)">
+                            <span class="raw-time">@msg.ReceivedAtUtc.LocalDateTime.ToString("HH:mm:ss.fff")</span>
+                            <span class="raw-source">@msg.Source</span>
+                            <span class="raw-preview">@TrimJson(msg.Json)</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (_selected is not null)
+    {
+        <div class="col-12">
+            <h3 class="m-0 mb-2">
+                <i class="ti ti-file-text text-cyan me-2"></i>Pretty JSON
+                <span class="small text-muted ms-2">@_selected.ReceivedAtUtc.LocalDateTime.ToString("HH:mm:ss.fff")</span>
+            </h3>
+            <div class="card pipe-card">
+                <div class="card-body p-0">
+                    <pre class="json-pretty">@PrettyJson(_selected.Json)</pre>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<RawMessageDto> _messages = new();
+    private RawMessageDto? _selected;
+    private int _dbTotal;
+    private int _dbLast24h;
+    private int _dbLast1h;
+    private DateTime _lastDbRefreshUtc = DateTime.MinValue;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Refresh();
+        await RefreshDbStatsAsync();
+        PumpPortal.OnMessage += OnNew;
+        PumpPortal.OnConnectionStateChanged += OnState;
+    }
+
+    private async void OnNew(RawMessageDto msg)
+    {
+        Refresh();
+        // DB stats refresh max 1× za 5s — net snížení na DB
+        if ((DateTime.UtcNow - _lastDbRefreshUtc).TotalSeconds > 5)
+        {
+            await RefreshDbStatsAsync();
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async void OnState(string state)
+    {
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void Refresh()
+    {
+        _messages = PumpPortal.GetRecentMessages(200).ToList();
+    }
+
+    private async Task RefreshDbStatsAsync()
+    {
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var repo = scope.ServiceProvider.GetRequiredService<IPumpPortalEventRepository>();
+            var now = DateTime.UtcNow;
+            _dbTotal = await repo.CountAsync();
+            _dbLast24h = await repo.CountSinceAsync(now.AddHours(-24));
+            _dbLast1h = await repo.CountSinceAsync(now.AddHours(-1));
+            _lastDbRefreshUtc = now;
+        }
+        catch
+        {
+            // DB nedostupná — zachovej poslední hodnoty
+        }
+    }
+
+    private void Select(RawMessageDto msg) => _selected = msg;
+    private void ClearSelection() => _selected = null;
+
+    private string StateBadgeClass() => PumpPortal.ConnectionState switch
+    {
+        var s when s.StartsWith("Connected") => "bg-green",
+        var s when s.StartsWith("Disconnected") => "bg-red",
+        _ => "bg-yellow"
+    };
+
+    private static string TrimJson(string json)
+    {
+        var single = json.Replace("\n", " ").Replace("\r", " ");
+        return single.Length > 220 ? single[..220] + "..." : single;
+    }
+
+    private static string PrettyJson(string json)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            return System.Text.Json.JsonSerializer.Serialize(doc, new System.Text.Json.JsonSerializerOptions
+            {
+                WriteIndented = true
+            });
+        }
+        catch
+        {
+            return json;
+        }
+    }
+
+    public void Dispose()
+    {
+        PumpPortal.OnMessage -= OnNew;
+        PumpPortal.OnConnectionStateChanged -= OnState;
+    }
+}
