@@ -154,8 +154,12 @@
                 <div class="h3 mb-0 text-green">@_v4Strong</div>
             </div>
             <div class="col">
-                <div class="text-muted small">V4 weak (&lt;5)</div>
-                <div class="h3 mb-0 text-red">@_v4Weak</div>
+                <div class="text-muted small">V4 no-data</div>
+                <div class="h3 mb-0 text-muted">@_v4NoData</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V4 weak (1-4)</div>
+                <div class="h3 mb-0 text-red">@(_v4Weak - _v4NoData)</div>
             </div>
             <div class="col">
                 <div class="text-muted small">Tracked mints</div>
@@ -648,15 +652,25 @@
                     }
                     @foreach (var c in _v4Recent)
                     {
+                        var isNoData = ((V4Signal)c.Signal).HasFlag(V4Signal.NoData);
                         <div class="v4-row">
                             <span class="raw-time">@c.CheckedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span>
                             <span class="raw-source font-monospace small" title="@c.Mint">@(c.Mint.Length > 8 ? c.Mint[..4] + "…" + c.Mint[^4..] : c.Mint)</span>
-                            <span>@c.TradeCount5m</span>
-                            <span class="font-monospace small">@FormatRatio(c.BuySellRatio5m)</span>
-                            <span class="font-monospace small">@c.TradesPerMinute5m.ToString("0.0")</span>
-                            <span class="font-monospace small">@c.BuyerAcceleration.ToString("0.00")</span>
-                            <span class="font-monospace small">@c.SolInflowTrend.ToString("0.00")</span>
-                            <span><span class="badge @ScoreBadgeClass(c.Score)">@c.Score</span></span>
+                            <span class="@(isNoData ? "text-muted" : "")">@c.TradeCount5m</span>
+                            <span class="font-monospace small @(isNoData ? "text-muted" : "")">@(isNoData ? "—" : FormatRatio(c.BuySellRatio5m))</span>
+                            <span class="font-monospace small @(isNoData ? "text-muted" : "")">@(isNoData ? "—" : c.TradesPerMinute5m.ToString("0.0"))</span>
+                            <span class="font-monospace small @(isNoData ? "text-muted" : "")">@(isNoData ? "—" : c.BuyerAcceleration.ToString("0.00"))</span>
+                            <span class="font-monospace small @(isNoData ? "text-muted" : "")">@(isNoData ? "—" : c.SolInflowTrend.ToString("0.00"))</span>
+                            <span>
+                                @if (isNoData)
+                                {
+                                    <span class="badge bg-secondary" title="Žádné trades v 5m okně — token tracked, čekáme na aktivitu">—</span>
+                                }
+                                else
+                                {
+                                    <span class="badge @ScoreBadgeClass(c.Score)">@c.Score</span>
+                                }
+                            </span>
                             <span class="text-muted small" title="@c.Notes">@FormatV4Signal((V4Signal)c.Signal)</span>
                             <span class="text-muted small">@c.DurationMs ms</span>
                         </div>
@@ -693,6 +707,7 @@
     private int _v4Total;
     private int _v4Strong;
     private int _v4Weak;
+    private int _v4NoData;
     private int _v4Last1h;
     private (int Low, int Mid, int High) _v4Buckets;
     private List<V4VelocityCheckEntity> _v4Recent = new();
@@ -771,6 +786,9 @@
             _v4Last1h = await v4Repo.CountSinceAsync(now.AddHours(-1));
             _v4Buckets = await v4Repo.GetScoreBucketsAsync(24);
             _v4Recent = (await v4Repo.GetRecentAsync(50)).ToList();
+            // NoData = signal flag 4096 (1<<12). V _v4Recent počítáme — odhad pro stat panel.
+            const int noDataFlag = 1 << 12;
+            _v4NoData = _v4Recent.Count(r => (r.Signal & noDataFlag) != 0);
 
             _lastDbRefreshUtc = now;
         }
