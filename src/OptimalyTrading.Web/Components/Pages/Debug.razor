@@ -4,6 +4,7 @@
 @inject IServiceScopeFactory ScopeFactory
 @inject IV1SecurityCheckQueue V1Queue
 @inject IV2DevWalletQueue V2Queue
+@inject IV3HoldersQueue V3Queue
 @inject IDevWalletCache DevCache
 @implements IDisposable
 @using OptimalyTrading.Application.Interfaces
@@ -100,6 +101,38 @@
             <div class="col">
                 <div class="text-muted small">V2 za 1h</div>
                 <div class="h3 mb-0 text-cyan">@_v2Last1h</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== V3 HOLDERS STATS ===== -->
+<div class="card stats-bar mb-2">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">V3 checks total</div>
+                <div class="h3 mb-0 text-pink">@_v3Total</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V3 good (≥7)</div>
+                <div class="h3 mb-0 text-green">@_v3Good</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V3 risky (&lt;5)</div>
+                <div class="h3 mb-0 text-red">@_v3Risky</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V3 ve frontě</div>
+                <div class="h3 mb-0 text-yellow">@V3Queue.PendingCount</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V3 overflow</div>
+                <div class="h3 mb-0 text-orange">@V3Queue.OverflowCount</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">V3 za 1h</div>
+                <div class="h3 mb-0 text-cyan">@_v3Last1h</div>
             </div>
         </div>
     </div>
@@ -398,6 +431,104 @@
             </div>
         </div>
     </div>
+
+    <!-- ===== PHASE 3: V3 HOLDERS DISTRIBUTION ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-chart-donut text-pink me-2"></i>V3 Score buckets (24h)
+            <HelpIcon Text="Distribuce score 0-10 holders distribuce. 7-10 = healthy spread, 4-6 = neutral, 0-3 = whale concentration / dev dump risk." />
+        </h3>
+        <div class="card pipe-card mb-3">
+            <div class="card-body py-2">
+                @if (_v3Buckets.High + _v3Buckets.Mid + _v3Buckets.Low == 0)
+                {
+                    <div class="text-muted small text-center py-2">Čekám na V3 výsledky...</div>
+                }
+                else
+                {
+                    var v3Total = _v3Buckets.High + _v3Buckets.Mid + _v3Buckets.Low;
+                    <div class="reason-bars">
+                        <div class="reason-row">
+                            <span class="reason-label">7-10 (healthy)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-pass" style="width:@((100.0*_v3Buckets.High/v3Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v3Buckets.High</span>
+                            <span class="reason-pct text-muted">@((100.0*_v3Buckets.High/v3Total).ToString("0.0"))%</span>
+                        </div>
+                        <div class="reason-row">
+                            <span class="reason-label">4-6 (neutral)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-warn" style="width:@((100.0*_v3Buckets.Mid/v3Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v3Buckets.Mid</span>
+                            <span class="reason-pct text-muted">@((100.0*_v3Buckets.Mid/v3Total).ToString("0.0"))%</span>
+                        </div>
+                        <div class="reason-row">
+                            <span class="reason-label">0-3 (whale risk)</span>
+                            <div class="reason-bar-track">
+                                <div class="reason-bar-fill bar-fail" style="width:@((100.0*_v3Buckets.Low/v3Total).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                            <span class="reason-count">@_v3Buckets.Low</span>
+                            <span class="reason-pct text-muted">@((100.0*_v3Buckets.Low/v3Total).ToString("0.0"))%</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== PHASE 3: V3 HOLDERS RECENT CHECKS ===== -->
+    <div class="col-12">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-users text-pink me-2"></i>Phase 3: V3 Holders checks
+            <HelpIcon Text="Top 20 holders distribuce. Top10% = koncentrace mimo BC. Dev% = dev wallet holding (>20% = dump risk). BC% = bonding curve still holds (>80% = stuck, <5% = migrating). Whale% = top 1 mimo dev/BC." />
+        </h3>
+        <div class="card pipe-card h-debug-stream">
+            <div class="card-header py-2 px-2">
+                <strong>Posledních @_v3Recent.Count checků</strong>
+                <span class="badge bg-pink ms-2">getTokenLargestAccounts + getTokenSupply</span>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="v3-grid">
+                    <div class="v3-head">
+                        <span>Čas</span>
+                        <span>Mint</span>
+                        <span>Top10%</span>
+                        <span>Dev%</span>
+                        <span>BC%</span>
+                        <span>Whale%</span>
+                        <span>N</span>
+                        <span>Score</span>
+                        <span>Reasons</span>
+                        <span>Doba</span>
+                    </div>
+                    @if (_v3Recent.Count == 0)
+                    {
+                        <div class="text-center text-muted py-4 small">
+                            <i class="ti ti-loader-2 fs-1 d-block mb-2"></i>
+                            Čekám na první V3 check (jen pro V1 PASS tokeny, ~5s settle delay)
+                        </div>
+                    }
+                    @foreach (var c in _v3Recent)
+                    {
+                        <div class="v3-row">
+                            <span class="raw-time">@c.CheckedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span>
+                            <span class="raw-source font-monospace small" title="@c.Mint">@(c.Mint.Length > 8 ? c.Mint[..4] + "…" + c.Mint[^4..] : c.Mint)</span>
+                            <span class="font-monospace small">@c.Top10ConcentrationPct.ToString("0.0")</span>
+                            <span class="font-monospace small">@c.DevHoldingPct.ToString("0.0")</span>
+                            <span class="font-monospace small">@c.BondingCurvePct.ToString("0.0")</span>
+                            <span class="font-monospace small">@c.TopHolderPct.ToString("0.0")</span>
+                            <span>@c.HoldersTopN</span>
+                            <span><span class="badge @ScoreBadgeClass(c.Score)">@c.Score</span></span>
+                            <span class="text-muted small" title="@c.Notes">@FormatV3Reasons((V3FailReason)c.FailReasons)</span>
+                            <span class="text-muted small">@c.DurationMs ms</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @code {
@@ -417,6 +548,12 @@
     private int _v2Last1h;
     private (int Low, int Mid, int High) _v2Buckets;
     private List<V2DevWalletCheckEntity> _v2Recent = new();
+    private int _v3Total;
+    private int _v3Good;
+    private int _v3Risky;
+    private int _v3Last1h;
+    private (int Low, int Mid, int High) _v3Buckets;
+    private List<V3HoldersCheckEntity> _v3Recent = new();
     private DateTime _lastDbRefreshUtc = DateTime.MinValue;
 
     protected override async Task OnInitializedAsync()
@@ -473,6 +610,15 @@
             _v2Last1h = await v2Repo.CountSinceAsync(now.AddHours(-1));
             _v2Buckets = await v2Repo.GetScoreBucketsAsync(24);
             _v2Recent = (await v2Repo.GetRecentAsync(50)).ToList();
+
+            var v3Repo = scope.ServiceProvider.GetRequiredService<IV3HoldersRepository>();
+            _v3Total = await v3Repo.CountAsync();
+            _v3Good = await v3Repo.CountByScoreSinceAsync(now.AddHours(-24), 7);
+            _v3Risky = (await v3Repo.CountSinceAsync(now.AddHours(-24)))
+                       - await v3Repo.CountByScoreSinceAsync(now.AddHours(-24), 5);
+            _v3Last1h = await v3Repo.CountSinceAsync(now.AddHours(-1));
+            _v3Buckets = await v3Repo.GetScoreBucketsAsync(24);
+            _v3Recent = (await v3Repo.GetRecentAsync(50)).ToList();
 
             _lastDbRefreshUtc = now;
         }
@@ -563,6 +709,23 @@
         if (sol < 1m) return sol.ToString("0.000");
         if (sol < 100m) return sol.ToString("0.00");
         return sol.ToString("0.0");
+    }
+
+    private static string FormatV3Reasons(V3FailReason reasons)
+    {
+        if (reasons == V3FailReason.None) return "—";
+        var parts = new List<string>();
+        if (reasons.HasFlag(V3FailReason.Top10ConcentrationExtreme)) parts.Add("top10>70");
+        if (reasons.HasFlag(V3FailReason.Top10ConcentrationHigh)) parts.Add("top10>50");
+        if (reasons.HasFlag(V3FailReason.Top10ConcentrationMedium)) parts.Add("top10>30");
+        if (reasons.HasFlag(V3FailReason.DevHoldingHigh)) parts.Add("dev>20");
+        if (reasons.HasFlag(V3FailReason.DevHoldingMedium)) parts.Add("dev>10");
+        if (reasons.HasFlag(V3FailReason.BondingCurveStuck)) parts.Add("bc-stuck");
+        if (reasons.HasFlag(V3FailReason.SingleWhaleDetected)) parts.Add("whale>30");
+        if (reasons.HasFlag(V3FailReason.HoldersRpcUnavailable)) parts.Add("rpc-holders");
+        if (reasons.HasFlag(V3FailReason.SupplyRpcUnavailable)) parts.Add("rpc-supply");
+        if (reasons.HasFlag(V3FailReason.Exception)) parts.Add("ex");
+        return string.Join(" ", parts);
     }
 
     private static string FormatV2Reasons(V2FailReason reasons)

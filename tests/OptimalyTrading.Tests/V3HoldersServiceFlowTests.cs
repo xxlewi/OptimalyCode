@@ -1,0 +1,104 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using OptimalyTrading.Application.Interfaces;
+using OptimalyTrading.Domain.Enums;
+using OptimalyTrading.Infrastructure.Solana;
+
+namespace OptimalyTrading.Tests;
+
+public class V3HoldersServiceFlowTests
+{
+    private const string Mint = "TestMint000000000000000000000000000000000000";
+    private const string DevWallet = "TestDev0000000000000000000000000000000000000";
+    private const string BcKey = "TestBC0000000000000000000000000000000000000";
+
+    private static V3HoldersService CreateService(IReadOnlyList<TokenHolder>? holders, TokenSupplyInfo? supply) =>
+        new V3HoldersService(
+            new FakeHoldersQuery(holders, supply),
+            NullLogger<V3HoldersService>.Instance,
+            Options.Create(new SolanaOptions()));
+
+    [Fact]
+    public async Task FreshPumpFunToken_BondingCurveDominates_LowScore()
+    {
+        // Fresh token: BC drží 95%, dev má 1%, ostatní rozprostřeno → BondingCurveStuck = -2
+        var holders = new List<TokenHolder>
+        {
+            new(BcKey, BcKey, 950_000_000m),     // 95% supply
+            new(DevWallet, DevWallet, 10_000_000m), // 1%
+            new("holder1", "holder1", 5_000_000m),
+            new("holder2", "holder2", 5_000_000m),
+        };
+        var supply = new TokenSupplyInfo(1_000_000_000m, 6);
+
+        var service = CreateService(holders, supply);
+        var result = await service.CheckAsync(Mint, DevWallet, BcKey);
+
+        Assert.True(result.BondingCurvePct > 90m);
+        Assert.True(result.FailReasons.HasFlag(V3FailReason.BondingCurveStuck));
+        // 10 - 2 (BC stuck) + 1 (top10 organic <20% diversified) = 9
+        Assert.Equal(9, result.Score);
+    }
+
+    [Fact]
+    public async Task DevDumpRisk_HighScorePenalty()
+    {
+        // Dev drží 25% supply → DevHoldingHigh penalty
+        var holders = new List<TokenHolder>
+        {
+            new(DevWallet, DevWallet, 250_000_000m), // 25% — extreme dump risk
+            new(BcKey, BcKey, 400_000_000m),
+            new("holder1", "holder1", 100_000_000m),
+            new("holder2", "holder2", 50_000_000m),
+        };
+        var supply = new TokenSupplyInfo(1_000_000_000m, 6);
+
+        var service = CreateService(holders, supply);
+        var result = await service.CheckAsync(Mint, DevWallet, BcKey);
+
+        Assert.True(result.DevHoldingPct >= 20m);
+        Assert.True(result.FailReasons.HasFlag(V3FailReason.DevHoldingHigh));
+    }
+
+    [Fact]
+    public async Task HoldersRpcFails_GuardsScore()
+    {
+        var service = CreateService(holders: null, supply: new TokenSupplyInfo(1_000_000_000m, 6));
+        var result = await service.CheckAsync(Mint, DevWallet, BcKey);
+
+        Assert.True(result.FailReasons.HasFlag(V3FailReason.HoldersRpcUnavailable));
+        // Žádné penalty z koncentrace pri RPC fail
+        Assert.False(result.FailReasons.HasFlag(V3FailReason.Top10ConcentrationExtreme));
+        Assert.Equal(10, result.Score); // base, no penalty
+    }
+
+    [Fact]
+    public async Task SupplyZeroOrFails_NoCalculation()
+    {
+        var holders = new List<TokenHolder> { new("a", "a", 100m) };
+        var service = CreateService(holders, new TokenSupplyInfo(UiAmount: 0m, Decimals: 6));
+        var result = await service.CheckAsync(Mint, DevWallet, BcKey);
+
+        Assert.True(result.FailReasons.HasFlag(V3FailReason.SupplyRpcUnavailable));
+        Assert.Equal(0m, result.Top10ConcentrationPct);
+    }
+
+    /// <summary>Mock ISolanaHoldersQuery.</summary>
+    private sealed class FakeHoldersQuery : ISolanaHoldersQuery
+    {
+        private readonly IReadOnlyList<TokenHolder>? _holders;
+        private readonly TokenSupplyInfo? _supply;
+
+        public FakeHoldersQuery(IReadOnlyList<TokenHolder>? holders, TokenSupplyInfo? supply)
+        {
+            _holders = holders;
+            _supply = supply;
+        }
+
+        public Task<IReadOnlyList<TokenHolder>?> GetLargestHoldersAsync(string mint, CancellationToken ct = default) =>
+            Task.FromResult(_holders);
+
+        public Task<TokenSupplyInfo?> GetSupplyAsync(string mint, CancellationToken ct = default) =>
+            Task.FromResult(_supply);
+    }
+}

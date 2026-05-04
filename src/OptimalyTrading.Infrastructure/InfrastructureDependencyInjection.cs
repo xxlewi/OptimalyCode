@@ -26,6 +26,7 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IPumpPortalEventRepository, PumpPortalEventRepository>();
         services.AddScoped<IV1SecurityCheckRepository, V1SecurityCheckRepository>();
         services.AddScoped<IV2DevWalletRepository, V2DevWalletRepository>();
+        services.AddScoped<IV3HoldersRepository, V3HoldersRepository>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
         services.Configure<SolanaOptions>(configuration.GetSection(SolanaOptions.SectionName));
@@ -38,8 +39,10 @@ public static class InfrastructureDependencyInjection
 
         services.AddSingleton<ISolanaTokenQuery, SolnetTokenQuery>();
         services.AddSingleton<ISolanaWalletQuery, SolnetWalletQuery>();
+        services.AddSingleton<ISolanaHoldersQuery, SolnetHoldersQuery>();
         services.AddScoped<IV1SecurityCheckService, V1SecurityCheckService>();
         services.AddScoped<IV2DevWalletService, V2DevWalletService>();
+        services.AddScoped<IV3HoldersService, V3HoldersService>();
 
         // V1 pipeline (feature flag).
         services.AddSingleton<V1SecurityCheckQueue>();
@@ -66,6 +69,14 @@ public static class InfrastructureDependencyInjection
         if (solanaOpts.V2Enabled)
         {
             services.AddHostedService<V2DevWalletWorker>();
+        }
+
+        // V3 Holders pipeline (paralel s V2 — nezavisle factor).
+        services.AddSingleton<V3HoldersQueue>();
+        services.AddSingleton<IV3HoldersQueue>(sp => sp.GetRequiredService<V3HoldersQueue>());
+        if (solanaOpts.V3Enabled)
+        {
+            services.AddHostedService<V3HoldersWorker>();
         }
 
         services.AddSingleton<MockPipelineDataService>();

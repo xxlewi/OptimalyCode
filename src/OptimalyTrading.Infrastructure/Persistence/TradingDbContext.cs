@@ -8,6 +8,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<PumpPortalCreateEventEntity> PumpPortalCreateEvents => Set<PumpPortalCreateEventEntity>();
     public DbSet<V1SecurityCheckEntity> V1SecurityChecks => Set<V1SecurityCheckEntity>();
     public DbSet<V2DevWalletCheckEntity> V2DevWalletChecks => Set<V2DevWalletCheckEntity>();
+    public DbSet<V3HoldersCheckEntity> V3HoldersChecks => Set<V3HoldersCheckEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -16,6 +17,7 @@ public sealed class TradingDbContext : DbContext
         ConfigurePumpPortalEvents(modelBuilder);
         ConfigureV1SecurityChecks(modelBuilder);
         ConfigureV2DevWalletChecks(modelBuilder);
+        ConfigureV3HoldersChecks(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -94,6 +96,33 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
             b.Property(x => x.DevWallet).HasMaxLength(64).IsRequired();
             b.Property(x => x.SolBalance).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(512);
+            b.Property(x => x.Score).IsRequired();
+            b.Property(x => x.FailReasons).IsRequired();
+
+            b.HasIndex(x => x.CheckedAtUtc);
+            b.HasIndex(x => x.Mint);
+            b.HasIndex(x => x.DevWallet);
+            b.HasIndex(x => new { x.Score, x.CheckedAtUtc });
+            b.HasIndex(x => new { x.FailReasons, x.CheckedAtUtc });
+        });
+    }
+
+    private static void ConfigureV3HoldersChecks(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<V3HoldersCheckEntity>(b =>
+        {
+            b.ToTable("v3_holders_checks");
+            b.HasKey(x => new { x.Id, x.CheckedAtUtc });
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.CheckedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.DevWallet).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Top10ConcentrationPct).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.DevHoldingPct).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.BondingCurvePct).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.TopHolderPct).HasColumnType("numeric(5,2)").IsRequired();
             b.Property(x => x.Notes).HasMaxLength(512);
             b.Property(x => x.Score).IsRequired();
             b.Property(x => x.FailReasons).IsRequired();

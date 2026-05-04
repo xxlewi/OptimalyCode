@@ -16,6 +16,9 @@ public sealed class SolanaOptions
     /// <summary>true = zapnout V2 Dev Wallet worker (default true).</summary>
     public bool V2Enabled { get; set; } = true;
 
+    /// <summary>true = zapnout V3 Holders worker (default true).</summary>
+    public bool V3Enabled { get; set; } = true;
+
     /// <summary>true = použít Redis pro DevWalletCache (perzistentní mezi restarty).</summary>
     public bool UseRedisCache { get; set; }
 
@@ -27,6 +30,27 @@ public sealed class SolanaOptions
 
     /// <summary>V2 thresholdy pro score calculator — tunitelné bez recompile.</summary>
     public V2ScoreThresholds V2Thresholds { get; set; } = new();
+
+    /// <summary>V3 thresholdy pro holders score — tunitelné bez recompile.</summary>
+    public V3ScoreThresholds V3Thresholds { get; set; } = new();
+}
+
+/// <summary>V3 holders score thresholdy — tunitelné přes appsettings → Solana:V3Thresholds:*.</summary>
+public sealed class V3ScoreThresholds
+{
+    public decimal Top10ConcentrationExtremePct { get; set; } = 70m;
+    public decimal Top10ConcentrationHighPct { get; set; } = 50m;
+    public decimal Top10ConcentrationMediumPct { get; set; } = 30m;
+    public decimal Top10ConcentrationGoodPct { get; set; } = 20m;
+
+    public decimal DevHoldingHighPct { get; set; } = 20m;
+    public decimal DevHoldingMediumPct { get; set; } = 10m;
+    public decimal DevHoldingGoodPct { get; set; } = 1m;
+
+    public decimal BondingCurveStuckPct { get; set; } = 80m;
+    public decimal BondingCurveMigratingPct { get; set; } = 5m;
+
+    public decimal SingleWhalePct { get; set; } = 30m;
 }
 
 /// <summary>

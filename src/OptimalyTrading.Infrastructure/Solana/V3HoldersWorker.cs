@@ -1,0 +1,109 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using OptimalyTrading.Application.Interfaces;
+using OptimalyTrading.Domain.Entities;
+using OptimalyTrading.Domain.Enums;
+
+namespace OptimalyTrading.Infrastructure.Solana;
+
+/// <summary>
+/// V3 holders worker — 4 paralelni konzumenti z fronty.
+/// Settle delay 5s — holders se aktualizují rychleji než dev wallet stats,
+/// ale RPC stejně potřebuje propagaci po fresh tokenu.
+/// </summary>
+public sealed class V3HoldersWorker : BackgroundService
+{
+    private const int ParallelWorkers = 4;
+    private static readonly TimeSpan PerWorkerDelay = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(5);
+
+    private readonly V3HoldersQueue _queue;
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<V3HoldersWorker> _logger;
+
+    public V3HoldersWorker(
+        V3HoldersQueue queue,
+        IServiceScopeFactory scopeFactory,
+        ILogger<V3HoldersWorker> logger)
+    {
+        _queue = queue;
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        _logger.LogInformation("V3HoldersWorker starting with {N} parallel workers", ParallelWorkers);
+
+        var workers = Enumerable.Range(0, ParallelWorkers)
+            .Select(i => Task.Run(() => RunWorkerAsync(i, stoppingToken), stoppingToken))
+            .ToArray();
+
+        await Task.WhenAll(workers);
+        _logger.LogInformation("V3HoldersWorker stopping");
+    }
+
+    private async Task RunWorkerAsync(int workerIndex, CancellationToken ct)
+    {
+        await foreach (var req in _queue.Reader.ReadAllAsync(ct))
+        {
+            _queue.DecrementPending();
+
+            try
+            {
+                await ProcessAsync(req, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "V3 worker {Idx}: pipeline failed for {Mint}", workerIndex, req.Mint);
+            }
+
+            try { await Task.Delay(PerWorkerDelay, ct); }
+            catch (OperationCanceledException) { break; }
+        }
+    }
+
+    private async Task ProcessAsync(V3CheckRequest req, CancellationToken ct)
+    {
+        try { await Task.Delay(SettleDelay, ct); }
+        catch (OperationCanceledException) { return; }
+
+        using var scope = _scopeFactory.CreateScope();
+        var checker = scope.ServiceProvider.GetRequiredService<IV3HoldersService>();
+        var repo = scope.ServiceProvider.GetRequiredService<IV3HoldersRepository>();
+
+        var result = await checker.CheckAsync(req.Mint, req.DevWallet, req.BondingCurveKey, ct);
+
+        var entity = new V3HoldersCheckEntity
+        {
+            Mint = result.Mint,
+            DevWallet = result.DevWallet,
+            CheckedAtUtc = result.CheckedAtUtc,
+            Top10ConcentrationPct = result.Top10ConcentrationPct,
+            DevHoldingPct = result.DevHoldingPct,
+            BondingCurvePct = result.BondingCurvePct,
+            TopHolderPct = result.TopHolderPct,
+            HoldersTopN = result.HoldersTopN,
+            Score = result.Score,
+            FailReasons = (int)result.FailReasons,
+            Notes = result.Notes,
+            DurationMs = result.DurationMs
+        };
+
+        await repo.AddAsync(entity, ct);
+
+        _logger.LogInformation("V3 score={Score} mint={Mint} top10={T:0.0}% dev={D:0.0}% bc={B:0.0}% whale={W:0.0}% holders={N} reasons={R} dur={Dur}ms",
+            result.Score, req.Mint,
+            result.Top10ConcentrationPct, result.DevHoldingPct, result.BondingCurvePct, result.TopHolderPct,
+            result.HoldersTopN, (int)result.FailReasons, result.DurationMs);
+
+        // Retry po RPC failure
+        var rpcFailed = result.FailReasons.HasFlag(V3FailReason.HoldersRpcUnavailable)
+            || result.FailReasons.HasFlag(V3FailReason.SupplyRpcUnavailable);
+        if (rpcFailed)
+        {
+            _queue.Forget(req.Mint);
+        }
+    }
+}
