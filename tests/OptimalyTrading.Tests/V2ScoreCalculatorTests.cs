@@ -113,4 +113,49 @@ public class V2ScoreCalculatorTests
         var score = Score(0, 0, 365, 100m, out _);
         Assert.Equal(10, score);
     }
+
+    // ===== Combo tests (multi-penalty) =====
+
+    [Fact]
+    public void Combo_SerialHigh_BurstMild_Young_AllFlagged()
+    {
+        // 25 lifetime (-3), 3 recent (-1), 5 days (-1), 1 SOL (no change) = 5
+        var score = Score(25, 3, 5, 1m, out var fail);
+        Assert.Equal(5, score);
+        Assert.True(fail.HasFlag(V2FailReason.SerialCreatorHigh));
+        Assert.True(fail.HasFlag(V2FailReason.BurstCreatorMild));
+        Assert.True(fail.HasFlag(V2FailReason.YoungWallet));
+    }
+
+    [Fact]
+    public void Combo_SerialExtreme_BurstExtreme_BrandNew_AllFlagged()
+    {
+        // 75 lifetime (-5), 8 recent (-3), 0 days (-3), 0.05 SOL (-1, drained) = -2 → clamp 0
+        var score = Score(75, 8, 0, 0.05m, out var fail);
+        Assert.Equal(0, score);
+        Assert.True(fail.HasFlag(V2FailReason.SerialCreatorExtreme));
+        Assert.True(fail.HasFlag(V2FailReason.BurstCreatorExtreme));
+        Assert.True(fail.HasFlag(V2FailReason.BrandNewWallet));
+        Assert.True(fail.HasFlag(V2FailReason.DrainedWallet));
+    }
+
+    [Fact]
+    public void Combo_OldExperienced_HighSol_NoBurst_BonusesStack()
+    {
+        // 0 lifetime, 0 recent, 90 days (+1), 50 SOL (+1) = 12 → clamp 10
+        var score = Score(0, 0, 90, 50m, out var fail);
+        Assert.Equal(10, score);
+        Assert.Equal(V2FailReason.None, fail);
+    }
+
+    [Fact]
+    public void Combo_PartialPenalty_PreservedScore()
+    {
+        // Only 1 mild penalty: 11 lifetime tokens = -1 (no flag), zero burst, 30 days, 1 SOL = 9
+        var score = Score(11, 0, 30, 1m, out var fail);
+        Assert.Equal(9, score);
+        // 11 > 10 ale ne > 20 → -1 ale BEZ SerialHigh flag (jen mild reduction)
+        Assert.False(fail.HasFlag(V2FailReason.SerialCreatorHigh));
+        Assert.False(fail.HasFlag(V2FailReason.SerialCreatorExtreme));
+    }
 }

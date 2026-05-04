@@ -89,6 +89,13 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
                             if (ext.HasDefaultAccountStateFrozen) { fail |= V1FailReason.DefaultFrozenStateActive; notes.Add("default-frozen-state"); }
                             if (ext.HasNonTransferable) { fail |= V1FailReason.NonTransferableActive; notes.Add("non-transferable"); }
                             if (ext.HasConfidentialTransferMint) { fail |= V1FailReason.ConfidentialTransferActive; notes.Add("confidential-transfer"); }
+                            // Forward-compat: log neznáme typy pro pozdější analýzu (Pump.fun může v budoucnu používat nové extensions).
+                            if (ext.UnknownTypes != null && ext.UnknownTypes.Count > 0)
+                            {
+                                _logger.LogWarning("V1: mint {Mint} ma neznáme Token-2022 extensions: {Types}",
+                                    mint, string.Join(",", ext.UnknownTypes));
+                                notes.Add($"unknown-ext:{string.Join(",", ext.UnknownTypes)}");
+                            }
                         }
                     }
                     else
@@ -171,7 +178,7 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
     ///  46-49: freeze_authority_option (u32)
     /// Token-2022 ma stejny prefix, takze parser funguje pro oba.
     /// </summary>
-    private static bool TryParseMint(byte[] data, out bool hasMintAuthority, out bool hasFreezeAuthority)
+    internal static bool TryParseMint(byte[] data, out bool hasMintAuthority, out bool hasFreezeAuthority)
     {
         hasMintAuthority = false;
         hasFreezeAuthority = false;
@@ -188,30 +195,26 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
     ///   82..165: padding pro size symmetry s Account
     ///   165:     account_type byte (1 = Mint, 2 = Account)
     ///   166..:   TLV extensions [type:u16 LE][length:u16 LE][data:length B]
-    /// Disambiguation kvuli Multisig (taky 355B).
+    ///
+    /// Detekované dangerous typy (Sprint 2.6/2.7): 1, 3, 4, 6, 9, 12, 14.
+    /// Token-2022 spec ma 30+ types, my pokryvame jen ty ktere mohou indikovat honeypot/rugpull.
+    /// Forward compat: neznáme typy se logují (UnknownTypes prop) pro pozdejsi analyzu.
     /// </summary>
     internal static Token2022Extensions ScanToken2022Extensions(byte[] data)
     {
-        var ext = new Token2022Extensions();
+        var ext = new Token2022Extensions { UnknownTypes = new List<ushort>() };
         const int accountTypeIndex = 165;
         const int tlvStart = 166;
 
         if (data.Length <= tlvStart) return ext;
-        if (data[accountTypeIndex] != 1) return ext; // ne-mint, sanity skip
+        if (data[accountTypeIndex] != 1) return ext;
 
         var i = tlvStart;
-        // BUG fix Sprint 2.7: bounds check pro malicious mint s overlong length field.
-        // Bez toho by `i += 4 + length` premerstilo data.Length a dalsi BitConverter
-        // vyhodil IndexOutOfRangeException = crash worker.
         while (i + 4 <= data.Length)
         {
             var type = BitConverter.ToUInt16(data, i);
             var length = BitConverter.ToUInt16(data, i + 2);
-
-            // Type=Uninitialized (0) = end of TLV stream / padding.
             if (type == 0) break;
-
-            // Bounds check: pokud length tvrdi vic dat nez ma, TLV je broken — opustime parse.
             if (i + 4 + length > data.Length) break;
 
             switch (type)
@@ -223,10 +226,21 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
                 case 9: ext.HasNonTransferable = true; break;
                 case 12: ext.HasPermanentDelegate = true; break;
                 case 14: ext.HasTransferHook = true; break;
+                // Known-safe typy (info pro skip):
+                //   2 = TransferFeeAmount (account-only, neaplikovatelny na mint)
+                //   7 = ImmutableOwner (account-only)
+                //   8 = MemoTransfer (account-only)
+                //   11 = CpiGuard (account-only)
+                //   16-23 = Metadata pointer/value, Group pointer/value (info, ne risk)
+                case 2 or 7 or 8 or 11 or 16 or 17 or 18 or 19 or 20 or 21 or 22 or 23:
+                    break; // explicitly known-safe
+                default:
+                    ext.UnknownTypes.Add(type); // forward-compat: log + analyze later
+                    break;
             }
 
             i += 4 + length;
-            if (length == 0 && type != 0) i += 1; // safety proti zacykleni na zero-length
+            if (length == 0 && type != 0) i += 1;
         }
 
         return ext;
@@ -251,6 +265,8 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
         public bool HasDefaultAccountStateFrozen;
         public bool HasNonTransferable;
         public bool HasConfidentialTransferMint;
+        /// <summary>Neznáme extension typy — forward-compat log pro pozdější analýzu.</summary>
+        public List<ushort> UnknownTypes;
     }
 
     /// <summary>
@@ -263,7 +279,7 @@ public sealed class V1SecurityCheckService : IV1SecurityCheckService
     ///  40-47: tokenTotalSupply (u64)
     ///  48:    complete (bool)
     /// </summary>
-    private static bool TryParseBondingCurve(byte[] data, out bool complete, out ulong virtualSolReserves)
+    internal static bool TryParseBondingCurve(byte[] data, out bool complete, out ulong virtualSolReserves)
     {
         complete = false;
         virtualSolReserves = 0;

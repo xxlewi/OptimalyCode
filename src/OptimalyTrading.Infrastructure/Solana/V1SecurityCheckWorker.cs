@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Domain.Entities;
 
@@ -19,24 +20,26 @@ public sealed class V1SecurityCheckWorker : BackgroundService
     private const int ParallelWorkers = 4;
     // Throttle PER worker (ne globalni) — bezpecny default pro public RPC.
     private static readonly TimeSpan PerWorkerDelay = TimeSpan.FromMilliseconds(250);
-    // Public mainnet RPC (api.mainnet-beta) ma lag az ~5-8s. Pro Helius lze snizit.
-    private static readonly TimeSpan SettleDelay = TimeSpan.FromSeconds(8);
 
     private readonly V1SecurityCheckQueue _queue;
     private readonly IV2DevWalletQueue _v2Queue;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<V1SecurityCheckWorker> _logger;
+    private readonly TimeSpan _settleDelay;
 
     public V1SecurityCheckWorker(
         V1SecurityCheckQueue queue,
         IV2DevWalletQueue v2Queue,
         IServiceScopeFactory scopeFactory,
-        ILogger<V1SecurityCheckWorker> logger)
+        ILogger<V1SecurityCheckWorker> logger,
+        IOptions<SolanaOptions> options)
     {
         _queue = queue;
         _v2Queue = v2Queue;
         _scopeFactory = scopeFactory;
         _logger = logger;
+        // Public mainnet RPC ma lag 5-8s. Pro Helius lze snizit na 2s pres config.
+        _settleDelay = TimeSpan.FromSeconds(Math.Max(0, options.Value.V1SettleDelaySeconds));
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -74,7 +77,7 @@ public sealed class V1SecurityCheckWorker : BackgroundService
 
     private async Task ProcessAsync(V1CheckRequest req, CancellationToken ct)
     {
-        try { await Task.Delay(SettleDelay, ct); }
+        try { await Task.Delay(_settleDelay, ct); }
         catch (OperationCanceledException) { return; }
 
         using var scope = _scopeFactory.CreateScope();

@@ -23,7 +23,8 @@ public class V2DevWalletServiceFlowTests
         var cache = new DevWalletCache();
         var eventRepo = new FakeEventRepo(0);
 
-        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance);
+        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new SolanaOptions()));
         var result = await service.CheckAsync(Mint, DevWallet);
 
         Assert.Equal(5, result.TotalTokensCount);
@@ -41,7 +42,8 @@ public class V2DevWalletServiceFlowTests
         var query = new FakeWalletQuery(SuccessSignatures(5, 90), 5_000_000_000UL);
         var cache = new DevWalletCache();
         var eventRepo = new FakeEventRepo(0);
-        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance);
+        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new SolanaOptions()));
 
         await service.CheckAsync(Mint, DevWallet);
         query.ResetCounters();
@@ -60,7 +62,8 @@ public class V2DevWalletServiceFlowTests
         var query = new FakeWalletQuery(sigs: null, balance: 2_000_000_000UL);
         var cache = new DevWalletCache();
         var eventRepo = new FakeEventRepo(0);
-        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance);
+        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new SolanaOptions()));
 
         var result = await service.CheckAsync(Mint, DevWallet);
 
@@ -76,7 +79,8 @@ public class V2DevWalletServiceFlowTests
         var query = new FakeWalletQuery(sigs: null, balance: null);
         var cache = new DevWalletCache();
         var eventRepo = new FakeEventRepo(recent24h: 4);
-        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance);
+        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new SolanaOptions()));
 
         var result = await service.CheckAsync(Mint, DevWallet);
 
@@ -98,7 +102,8 @@ public class V2DevWalletServiceFlowTests
         var query = new FakeWalletQuery(SuccessSignatures(5, 90), balance: null);
         var cache = new DevWalletCache();
         var eventRepo = new FakeEventRepo(0);
-        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance);
+        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new SolanaOptions()));
 
         var result = await service.CheckAsync(Mint, DevWallet);
 
@@ -118,7 +123,8 @@ public class V2DevWalletServiceFlowTests
         var query = new FakeWalletQuery(sigsAtLimit, 1_000_000_000UL);
         var cache = new DevWalletCache();
         var eventRepo = new FakeEventRepo(0);
-        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance);
+        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new SolanaOptions()));
 
         var result = await service.CheckAsync(Mint, DevWallet);
 
@@ -138,7 +144,8 @@ public class V2DevWalletServiceFlowTests
         var query = new FakeWalletQuery(SuccessSignatures(5, 90), 5_000_000_000UL, simulateDelayMs: 100);
         var cache = new DevWalletCache();
         var eventRepo = new FakeEventRepo(0);
-        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance);
+        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new SolanaOptions()));
 
         var tasks = Enumerable.Range(0, 4)
             .Select(i => service.CheckAsync($"Mint{i}", DevWallet))
@@ -156,7 +163,8 @@ public class V2DevWalletServiceFlowTests
         var query = new FakeWalletQuery(SuccessSignatures(75, 5), 50_000_000UL); // young, drained
         var cache = new DevWalletCache();
         var eventRepo = new FakeEventRepo(recent24h: 8);
-        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance);
+        var service = new V2DevWalletService(query, cache, eventRepo, NullLogger<V2DevWalletService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(new SolanaOptions()));
 
         var result = await service.CheckAsync(Mint, DevWallet);
 

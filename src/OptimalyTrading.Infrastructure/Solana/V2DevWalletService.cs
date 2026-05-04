@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Application.Models;
 using OptimalyTrading.Domain.Enums;
@@ -29,17 +30,20 @@ public sealed class V2DevWalletService : IV2DevWalletService
     private readonly IDevWalletCache _cache;
     private readonly IPumpPortalEventRepository _eventRepo;
     private readonly ILogger<V2DevWalletService> _logger;
+    private readonly V2ScoreThresholds _thresholds;
 
     public V2DevWalletService(
         ISolanaWalletQuery wallet,
         IDevWalletCache cache,
         IPumpPortalEventRepository eventRepo,
-        ILogger<V2DevWalletService> logger)
+        ILogger<V2DevWalletService> logger,
+        IOptions<SolanaOptions> options)
     {
         _wallet = wallet;
         _cache = cache;
         _eventRepo = eventRepo;
         _logger = logger;
+        _thresholds = options.Value.V2Thresholds;
     }
 
     public async Task<V2DevWalletCheckResult> CheckAsync(string mint, string devWallet, CancellationToken ct = default)
@@ -145,8 +149,8 @@ public sealed class V2DevWalletService : IV2DevWalletService
             var since24h = DateTime.UtcNow.AddHours(-24);
             var recent24h = await _eventRepo.CountByDevWalletSinceAsync(devWallet, since24h, ct);
 
-            // 3) Score calculation.
-            var score = CalculateScore(totalTokens, recent24h, walletAge, solBalance, ref fail);
+            // 3) Score calculation s tunitelnymi thresholds.
+            var score = CalculateScore(totalTokens, recent24h, walletAge, solBalance, ref fail, _thresholds);
 
             sw.Stop();
 
@@ -195,42 +199,48 @@ public sealed class V2DevWalletService : IV2DevWalletService
     }
 
     /// <summary>
-    /// Pure score logic — testovatelne. Vraci 0-10 a setuje fail flagy podle penalt.
+    /// Pure score logic s defaultními thresholds (backward compat pro existující testy).
+    /// </summary>
+    internal static int CalculateScore(int totalTokens, int recent24h, int walletAgeDays, decimal solBalance, ref V2FailReason fail) =>
+        CalculateScore(totalTokens, recent24h, walletAgeDays, solBalance, ref fail, new V2ScoreThresholds());
+
+    /// <summary>
+    /// Pure score logic s tunitelnými thresholds — testovatelne. Vraci 0-10 a setuje fail flagy.
     /// Guards: pokud RPC pro signatures/balance selhal, neaplikujeme appropriate penalty
     /// (jinak bychom signalizovali falesny "drained" / "brand new" pro RPC outage).
     /// </summary>
-    internal static int CalculateScore(int totalTokens, int recent24h, int walletAgeDays, decimal solBalance, ref V2FailReason fail)
+    internal static int CalculateScore(int totalTokens, int recent24h, int walletAgeDays, decimal solBalance, ref V2FailReason fail, V2ScoreThresholds t)
     {
         var score = 10;
         var sigsAvailable = !fail.HasFlag(V2FailReason.SignaturesRpcUnavailable);
         var balanceAvailable = !fail.HasFlag(V2FailReason.BalanceRpcUnavailable);
         var ageReliable = sigsAvailable && !fail.HasFlag(V2FailReason.WalletDataIncomplete);
 
-        // Lifetime token count penalty — jen pokud RPC OK (jinak totalTokens=0 = false innocent)
+        // Lifetime token count penalty — jen pokud RPC OK
         if (sigsAvailable)
         {
-            if (totalTokens > 50) { score -= 5; fail |= V2FailReason.SerialCreatorExtreme; }
-            else if (totalTokens > 20) { score -= 3; fail |= V2FailReason.SerialCreatorHigh; }
-            else if (totalTokens > 10) { score -= 1; }
+            if (totalTokens > t.SerialExtremeTokens) { score -= 5; fail |= V2FailReason.SerialCreatorExtreme; }
+            else if (totalTokens > t.SerialHighTokens) { score -= 3; fail |= V2FailReason.SerialCreatorHigh; }
+            else if (totalTokens > t.SerialMildTokens) { score -= 1; }
         }
 
-        // Burst pattern (DB-based, vždy reliable kdyz aplikace bezi)
-        if (recent24h > 5) { score -= 3; fail |= V2FailReason.BurstCreatorExtreme; }
-        else if (recent24h > 2) { score -= 1; fail |= V2FailReason.BurstCreatorMild; }
+        // Burst pattern (DB-based, vždy reliable)
+        if (recent24h > t.BurstExtremeTokens) { score -= 3; fail |= V2FailReason.BurstCreatorExtreme; }
+        else if (recent24h > t.BurstMildTokens) { score -= 1; fail |= V2FailReason.BurstCreatorMild; }
 
-        // Wallet age — jen pokud sigs RPC OK A nemáme limit-reached (incomplete data)
+        // Wallet age
         if (ageReliable && walletAgeDays >= 0)
         {
-            if (walletAgeDays < 1) { score -= 3; fail |= V2FailReason.BrandNewWallet; }
-            else if (walletAgeDays < 7) { score -= 1; fail |= V2FailReason.YoungWallet; }
-            else if (walletAgeDays > 60) { score += 1; }
+            if (walletAgeDays < t.BrandNewMaxDays) { score -= 3; fail |= V2FailReason.BrandNewWallet; }
+            else if (walletAgeDays < t.YoungMaxDays) { score -= 1; fail |= V2FailReason.YoungWallet; }
+            else if (walletAgeDays > t.ExperiencedMinDays) { score += 1; }
         }
 
-        // SOL balance — jen pokud balance RPC OK (jinak solBalance=0 = false drained)
+        // SOL balance
         if (balanceAvailable)
         {
-            if (solBalance > 5m) { score += 1; }
-            else if (solBalance < 0.1m) { score -= 1; fail |= V2FailReason.DrainedWallet; }
+            if (solBalance > t.HighSolBalance) { score += 1; }
+            else if (solBalance < t.DrainedSolBalance) { score -= 1; fail |= V2FailReason.DrainedWallet; }
         }
 
         return Math.Clamp(score, 0, 10);

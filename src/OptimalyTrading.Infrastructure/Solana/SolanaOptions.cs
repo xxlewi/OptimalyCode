@@ -21,4 +21,47 @@ public sealed class SolanaOptions
 
     /// <summary>Redis connection string (pokud UseRedisCache=true). Default: localhost:6379.</summary>
     public string? RedisConnectionString { get; set; }
+
+    /// <summary>V1 worker settle delay — počká před prvním RPC voláním aby Solana RPC mělo čas na propagaci po Pump.fun create eventu.</summary>
+    public int V1SettleDelaySeconds { get; set; } = 8;
+
+    /// <summary>V2 thresholdy pro score calculator — tunitelné bez recompile.</summary>
+    public V2ScoreThresholds V2Thresholds { get; set; } = new();
+}
+
+/// <summary>
+/// V2 dev wallet score thresholdy. Defaults vychazi z empirickeho pozorovani Pump.fun ekosystemu 2026.
+/// Lze tunit přes appsettings → Solana:V2Thresholds:* (calibration backtest).
+/// </summary>
+public sealed class V2ScoreThresholds
+{
+    /// <summary>Lifetime tx count pro SerialCreatorExtreme penalty (-5).</summary>
+    public int SerialExtremeTokens { get; set; } = 50;
+
+    /// <summary>Lifetime tx count pro SerialCreatorHigh penalty (-3).</summary>
+    public int SerialHighTokens { get; set; } = 20;
+
+    /// <summary>Lifetime tx count pro mild penalty (-1).</summary>
+    public int SerialMildTokens { get; set; } = 10;
+
+    /// <summary>24h burst pro BurstCreatorExtreme penalty (-3).</summary>
+    public int BurstExtremeTokens { get; set; } = 5;
+
+    /// <summary>24h burst pro BurstCreatorMild penalty (-1).</summary>
+    public int BurstMildTokens { get; set; } = 2;
+
+    /// <summary>Wallet age dní pro BrandNew penalty (-3).</summary>
+    public int BrandNewMaxDays { get; set; } = 1;
+
+    /// <summary>Wallet age dní pro Young penalty (-1).</summary>
+    public int YoungMaxDays { get; set; } = 7;
+
+    /// <summary>Wallet age dní pro experienced bonus (+1).</summary>
+    public int ExperiencedMinDays { get; set; } = 60;
+
+    /// <summary>SOL balance pro high-balance bonus (+1).</summary>
+    public decimal HighSolBalance { get; set; } = 5m;
+
+    /// <summary>SOL balance pro DrainedWallet penalty (-1).</summary>
+    public decimal DrainedSolBalance { get; set; } = 0.1m;
 }

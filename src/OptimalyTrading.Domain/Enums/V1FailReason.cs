@@ -3,6 +3,14 @@ namespace OptimalyTrading.Domain.Enums;
 /// <summary>
 /// Důvody proč V1 check selhal. Flags = může být víc důvodů zároveň.
 /// Pomáhá s analytikou: "z X failů kolik kvůli RPC vs reálně rizikový token?".
+///
+/// Forward-compat poznámka:
+/// - Token-2022 specifikace má 30+ extension typů. Detekujeme jen subset (TransferHook,
+///   PermanentDelegate, TransferFeeConfig, MintCloseAuthority, DefaultAccountStateFrozen,
+///   NonTransferable, ConfidentialTransferMint).
+/// - Neznáme extension typy se logují přes ILogger.LogWarning + Notes — analyzovat a přidat
+///   detekci pokud Pump.fun začne používat (např. Group/Member pointers).
+/// - Nový flag = bumknout SchemaVersion, dodat migraci pro re-parse historických řádků.
 /// </summary>
 [Flags]
 public enum V1FailReason
