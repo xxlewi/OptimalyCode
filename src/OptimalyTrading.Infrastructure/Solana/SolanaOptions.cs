@@ -41,6 +41,21 @@ public sealed class SolanaOptions
     /// <summary>true = zapnout V3 Holders worker (default true).</summary>
     public bool V3Enabled { get; set; } = true;
 
+    /// <summary>true = zapnout V4 Velocity worker + trade stream (default true).</summary>
+    public bool V4Enabled { get; set; } = true;
+
+    /// <summary>V3 score threshold pro enqueue V4 velocity tracking (default 7 = high quality).</summary>
+    public int V4MinV3Score { get; set; } = 7;
+
+    /// <summary>Maximum sledovaných mintů v LRU pool (default 50).</summary>
+    public int V4MaxTrackedMints { get; set; } = 50;
+
+    /// <summary>V4 worker interval check sec (default 30).</summary>
+    public int V4WorkerIntervalSeconds { get; set; } = 30;
+
+    /// <summary>Po kolika minutách auto-unsubscribe sledovaný mint (default 60).</summary>
+    public int V4TrackingWindowMinutes { get; set; } = 60;
+
     /// <summary>true = použít Redis pro DevWalletCache (perzistentní mezi restarty).</summary>
     public bool UseRedisCache { get; set; }
 
@@ -58,6 +73,41 @@ public sealed class SolanaOptions
 
     /// <summary>V3 thresholdy pro holders score — tunitelné bez recompile.</summary>
     public V3ScoreThresholds V3Thresholds { get; set; } = new();
+
+    /// <summary>V4 thresholdy pro velocity score — tunitelné bez recompile.</summary>
+    public V4ScoreThresholds V4Thresholds { get; set; } = new();
+}
+
+/// <summary>V4 velocity score thresholdy — tunitelné přes appsettings → Solana:V4Thresholds:*.</summary>
+public sealed class V4ScoreThresholds
+{
+    /// <summary>Buy/sell SOL ratio pro ExtremeBuyingPressure (+3).</summary>
+    public decimal RatioExtreme { get; set; } = 5m;
+    /// <summary>Buy/sell ratio pro StrongBuying (+2).</summary>
+    public decimal RatioStrong { get; set; } = 2m;
+    /// <summary>Buy/sell ratio pro MildBuying (+1).</summary>
+    public decimal RatioMild { get; set; } = 1.2m;
+    /// <summary>Buy/sell ratio pro SellingPressure (-2).</summary>
+    public decimal RatioSelling { get; set; } = 0.5m;
+
+    /// <summary>Trades/min pro VeryActive (+2).</summary>
+    public decimal TradesPerMinVeryActive { get; set; } = 20m;
+    /// <summary>Trades/min pro Active (+1).</summary>
+    public decimal TradesPerMinActive { get; set; } = 10m;
+    /// <summary>Trades/min pro Dying (-2).</summary>
+    public decimal TradesPerMinDying { get; set; } = 1m;
+
+    /// <summary>Buyer acceleration (1m × 5 / 5m unique) pro AcceleratingMomentum (+2).</summary>
+    public decimal AccelerationStrong { get; set; } = 1.5m;
+    /// <summary>Buyer acceleration pro GrowingMomentum (+1).</summary>
+    public decimal AccelerationGrowing { get; set; } = 1.0m;
+    /// <summary>Buyer acceleration pro Decelerating (-2).</summary>
+    public decimal AccelerationDecelerating { get; set; } = 0.5m;
+
+    /// <summary>SOL inflow trend pro AcceleratingInflow (+2).</summary>
+    public decimal InflowTrendStrong { get; set; } = 2m;
+    /// <summary>SOL inflow trend pro DecreasingInflow (-2).</summary>
+    public decimal InflowTrendWeak { get; set; } = 0.5m;
 }
 
 /// <summary>V3 holders score thresholdy — tunitelné přes appsettings → Solana:V3Thresholds:*.</summary>

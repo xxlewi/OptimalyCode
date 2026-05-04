@@ -9,6 +9,8 @@ public sealed class TradingDbContext : DbContext
     public DbSet<V1SecurityCheckEntity> V1SecurityChecks => Set<V1SecurityCheckEntity>();
     public DbSet<V2DevWalletCheckEntity> V2DevWalletChecks => Set<V2DevWalletCheckEntity>();
     public DbSet<V3HoldersCheckEntity> V3HoldersChecks => Set<V3HoldersCheckEntity>();
+    public DbSet<TokenTradeEntity> TokenTrades => Set<TokenTradeEntity>();
+    public DbSet<V4VelocityCheckEntity> V4VelocityChecks => Set<V4VelocityCheckEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -18,6 +20,8 @@ public sealed class TradingDbContext : DbContext
         ConfigureV1SecurityChecks(modelBuilder);
         ConfigureV2DevWalletChecks(modelBuilder);
         ConfigureV3HoldersChecks(modelBuilder);
+        ConfigureTokenTrades(modelBuilder);
+        ConfigureV4VelocityChecks(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -132,6 +136,70 @@ public sealed class TradingDbContext : DbContext
             b.HasIndex(x => x.DevWallet);
             b.HasIndex(x => new { x.Score, x.CheckedAtUtc });
             b.HasIndex(x => new { x.FailReasons, x.CheckedAtUtc });
+        });
+    }
+
+    private static void ConfigureTokenTrades(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TokenTradeEntity>(b =>
+        {
+            b.ToTable("token_trades");
+            // Composite PK kvůli hypertable (ReceivedAtUtc partition column).
+            b.HasKey(x => new { x.Id, x.ReceivedAtUtc });
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.ReceivedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Signature).HasMaxLength(120).IsRequired();
+            b.Property(x => x.TraderPublicKey).HasMaxLength(64).IsRequired();
+            b.Property(x => x.TxType).HasMaxLength(8).IsRequired();
+            b.Property(x => x.SolAmount).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.TokenAmount).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.NewTokenBalance).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.VSolInBondingCurve).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.VTokensInBondingCurve).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.MarketCapSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.Pool).HasMaxLength(32).IsRequired();
+            b.Property(x => x.RawJson).HasColumnType("jsonb").IsRequired();
+            b.Property(x => x.SchemaVersion).IsRequired();
+
+            b.HasIndex(x => x.ReceivedAtUtc);
+            // Composite pro V4 window queries: WHERE Mint = X AND ReceivedAtUtc >= Y.
+            b.HasIndex(x => new { x.Mint, x.ReceivedAtUtc });
+            b.HasIndex(x => x.TraderPublicKey);
+            // Idempotence — INSERT ON CONFLICT (Signature, ReceivedAtUtc) DO NOTHING.
+            b.HasIndex(x => new { x.Signature, x.ReceivedAtUtc }).IsUnique();
+        });
+    }
+
+    private static void ConfigureV4VelocityChecks(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<V4VelocityCheckEntity>(b =>
+        {
+            b.ToTable("v4_velocity_checks");
+            b.HasKey(x => new { x.Id, x.CheckedAtUtc });
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.CheckedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.TradeCount5m).IsRequired();
+            b.Property(x => x.BuySol5m).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.SellSol5m).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.BuySellRatio5m).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.UniqueBuyers5m).IsRequired();
+            b.Property(x => x.UniqueSellers5m).IsRequired();
+            b.Property(x => x.TradesPerMinute5m).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.BuyerAcceleration).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.SolInflowTrend).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.Score).IsRequired();
+            b.Property(x => x.Signal).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(512);
+            b.Property(x => x.DurationMs).IsRequired();
+
+            b.HasIndex(x => x.CheckedAtUtc);
+            b.HasIndex(x => x.Mint);
+            b.HasIndex(x => new { x.Score, x.CheckedAtUtc });
+            b.HasIndex(x => new { x.Mint, x.CheckedAtUtc });
         });
     }
 }

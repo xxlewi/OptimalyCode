@@ -27,6 +27,8 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IV1SecurityCheckRepository, V1SecurityCheckRepository>();
         services.AddScoped<IV2DevWalletRepository, V2DevWalletRepository>();
         services.AddScoped<IV3HoldersRepository, V3HoldersRepository>();
+        services.AddScoped<ITokenTradeRepository, TokenTradeRepository>();
+        services.AddScoped<IV4VelocityRepository, V4VelocityRepository>();
         services.AddScoped<ITokenScoreAggregator, TokenScoreAggregator>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
@@ -58,6 +60,7 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IV1SecurityCheckService, V1SecurityCheckService>();
         services.AddScoped<IV2DevWalletService, V2DevWalletService>();
         services.AddScoped<IV3HoldersService, V3HoldersService>();
+        services.AddScoped<IV4VelocityService, V4VelocityService>();
 
         // V1 pipeline (feature flag).
         services.AddSingleton<V1SecurityCheckQueue>();
@@ -94,6 +97,19 @@ public static class InfrastructureDependencyInjection
         if (solanaOpts.V3Enabled)
         {
             services.AddHostedService<V3HoldersWorker>();
+        }
+
+        // V4 Velocity pipeline — kontinuální monitoring tracked mintů.
+        // PumpPortalTradeStream = singleton WebSocket (subscribeTokenTrade).
+        // V4SubscriptionManager = LRU pool 50 mintů.
+        // V4VelocityWorker = periodic 30s loop (compute score + persist snapshot).
+        services.AddSingleton<PumpPortalTradeStream>();
+        services.AddSingleton<ITokenTradeStream>(sp => sp.GetRequiredService<PumpPortalTradeStream>());
+        services.AddSingleton<IV4SubscriptionManager, V4SubscriptionManager>();
+        if (solanaOpts.V4Enabled)
+        {
+            services.AddHostedService(sp => sp.GetRequiredService<PumpPortalTradeStream>());
+            services.AddHostedService<V4VelocityWorker>();
         }
 
         services.AddSingleton<MockPipelineDataService>();

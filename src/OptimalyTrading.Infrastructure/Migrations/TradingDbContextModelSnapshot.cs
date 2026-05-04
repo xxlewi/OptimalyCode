@@ -119,6 +119,81 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("pump_portal_create_events", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.TokenTradeEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<decimal>("MarketCapSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal>("NewTokenBalance")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<string>("Pool")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("RawJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Signature")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<decimal>("SolAmount")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("TokenAmount")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<string>("TraderPublicKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TxType")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<decimal>("VSolInBondingCurve")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("VTokensInBondingCurve")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.HasKey("Id", "ReceivedAtUtc");
+
+                    b.HasIndex("ReceivedAtUtc");
+
+                    b.HasIndex("TraderPublicKey");
+
+                    b.HasIndex("Mint", "ReceivedAtUtc");
+
+                    b.HasIndex("Signature", "ReceivedAtUtc")
+                        .IsUnique();
+
+                    b.ToTable("token_trades", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.V1SecurityCheckEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -301,6 +376,75 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.HasIndex("Score", "CheckedAtUtc");
 
                     b.ToTable("v3_holders_checks", (string)null);
+                });
+
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.V4VelocityCheckEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CheckedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<decimal>("BuySellRatio5m")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("BuySol5m")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("BuyerAcceleration")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("SellSol5m")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<int>("Signal")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("SolInflowTrend")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<int>("TradeCount5m")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TradesPerMinute5m")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<int>("UniqueBuyers5m")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UniqueSellers5m")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id", "CheckedAtUtc");
+
+                    b.HasIndex("CheckedAtUtc");
+
+                    b.HasIndex("Mint");
+
+                    b.HasIndex("Mint", "CheckedAtUtc");
+
+                    b.HasIndex("Score", "CheckedAtUtc");
+
+                    b.ToTable("v4_velocity_checks", (string)null);
                 });
 #pragma warning restore 612, 618
         }

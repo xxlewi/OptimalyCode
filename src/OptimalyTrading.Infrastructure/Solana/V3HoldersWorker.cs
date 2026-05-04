@@ -22,17 +22,24 @@ public sealed class V3HoldersWorker : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<V3HoldersWorker> _logger;
     private readonly TimeSpan _settleDelay;
+    private readonly bool _v4Enabled;
+    private readonly int _v4MinV3Score;
+    private readonly IV4SubscriptionManager _v4SubscriptionManager;
 
     public V3HoldersWorker(
         V3HoldersQueue queue,
         IServiceScopeFactory scopeFactory,
         ILogger<V3HoldersWorker> logger,
-        IOptions<SolanaOptions> options)
+        IOptions<SolanaOptions> options,
+        IV4SubscriptionManager v4SubscriptionManager)
     {
         _queue = queue;
         _scopeFactory = scopeFactory;
         _logger = logger;
         _settleDelay = TimeSpan.FromSeconds(Math.Max(0, options.Value.V3SettleDelaySeconds));
+        _v4Enabled = options.Value.V4Enabled;
+        _v4MinV3Score = options.Value.V4MinV3Score;
+        _v4SubscriptionManager = v4SubscriptionManager;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -100,6 +107,19 @@ public sealed class V3HoldersWorker : BackgroundService
             result.Score, req.Mint,
             result.Top10ConcentrationPct, result.DevHoldingPct, result.BondingCurvePct, result.TopHolderPct,
             result.HoldersTopN, (int)result.FailReasons, result.DurationMs);
+
+        // V3 → V4 chain: high quality tokens (score ≥ V4MinV3Score) → start velocity tracking.
+        if (_v4Enabled && result.Score >= _v4MinV3Score)
+        {
+            try
+            {
+                await _v4SubscriptionManager.SubscribeAsync(req.Mint, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "V4 subscribe failed for mint {Mint}", req.Mint);
+            }
+        }
 
         // Retry po RPC failure
         var rpcFailed = result.FailReasons.HasFlag(V3FailReason.HoldersRpcUnavailable)

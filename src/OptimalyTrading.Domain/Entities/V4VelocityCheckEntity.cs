@@ -1,0 +1,56 @@
+namespace OptimalyTrading.Domain.Entities;
+
+/// <summary>
+/// V4 Velocity check — periodicky snapshot momentum metrik per token.
+/// Score 0-10 = vic = lepsi momentum (opacne nez V1-V3).
+/// Worker spousti every 30s pro tracked mints (top 50 LRU pool).
+/// </summary>
+public sealed class V4VelocityCheckEntity
+{
+    public long Id { get; set; }
+
+    /// <summary>Token mint pro ktery V4 pocitame.</summary>
+    public string Mint { get; set; } = "";
+
+    /// <summary>Čas dokončení V4 checku (UTC). Partition column pro budoucí hypertable.</summary>
+    public DateTime CheckedAtUtc { get; set; }
+
+    /// <summary>Count tradů v 5min okně.</summary>
+    public int TradeCount5m { get; set; }
+
+    /// <summary>SOL inflow z buys v 5min.</summary>
+    public decimal BuySol5m { get; set; }
+
+    /// <summary>SOL outflow z sells v 5min.</summary>
+    public decimal SellSol5m { get; set; }
+
+    /// <summary>Buy/sell ratio (BuySol / SellSol). 0 pokud SellSol == 0.</summary>
+    public decimal BuySellRatio5m { get; set; }
+
+    /// <summary>Unique buyers v 5min.</summary>
+    public int UniqueBuyers5m { get; set; }
+
+    /// <summary>Unique sellers v 5min.</summary>
+    public int UniqueSellers5m { get; set; }
+
+    /// <summary>Trades per minute v 5min okně.</summary>
+    public decimal TradesPerMinute5m { get; set; }
+
+    /// <summary>Acceleration faktor: unique buyers 1m / unique buyers 5m × 5 (normalized).</summary>
+    public decimal BuyerAcceleration { get; set; }
+
+    /// <summary>SOL inflow trend: BuySol 1m × 5 / BuySol 5m. > 1 = acceleration.</summary>
+    public decimal SolInflowTrend { get; set; }
+
+    /// <summary>Velocity score 0-10. Vyšší = lepší momentum.</summary>
+    public int Score { get; set; }
+
+    /// <summary>Bitmaska V4Signal flagů.</summary>
+    public int Signal { get; set; }
+
+    /// <summary>Volitelná nota pro debugging.</summary>
+    public string? Notes { get; set; }
+
+    /// <summary>Doba výpočtu v ms.</summary>
+    public int DurationMs { get; set; }
+}
