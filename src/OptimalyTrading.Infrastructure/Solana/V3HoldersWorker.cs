@@ -102,10 +102,38 @@ public sealed class V3HoldersWorker : BackgroundService
 
         await repo.AddAsync(entity, ct);
 
-        _logger.LogInformation("V3 score={Score} mint={Mint} top10={T:0.0}% dev={D:0.0}% bc={B:0.0}% whale={W:0.0}% holders={N} reasons={R} dur={Dur}ms",
+        // Phase B: Persist top 20 holders snapshot s identity tagy.
+        if (result.TopHolders.Count > 0)
+        {
+            var snapshotRepo = scope.ServiceProvider.GetRequiredService<ITokenHolderSnapshotRepository>();
+            var snapshots = result.TopHolders.Select(h => new Domain.Entities.TokenHolderSnapshotEntity
+            {
+                SnapshotAtUtc = result.CheckedAtUtc,
+                Mint = req.Mint,
+                Rank = h.Rank,
+                TokenAccountAddress = h.TokenAccountAddress,
+                OwnerAddress = h.OwnerAddress,
+                UiAmount = h.UiAmount,
+                PercentOfSupply = h.PercentOfSupply,
+                HolderCategory = (int)h.Category,
+                IsDeveloperWallet = h.IsDeveloperWallet,
+                IsBondingCurve = h.IsBondingCurve
+            });
+            try
+            {
+                await snapshotRepo.AddBatchAsync(snapshots, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Snapshot persist failed for {Mint}", req.Mint);
+            }
+        }
+
+        _logger.LogInformation("V3 score={Score} mint={Mint} top10={T:0.0}% dev={D:0.0}% bc={B:0.0}% whale={W:0.0}% holders={N} smart={SM} sniper={Sn} devSub={DS} reasons={R} dur={Dur}ms",
             result.Score, req.Mint,
             result.Top10ConcentrationPct, result.DevHoldingPct, result.BondingCurvePct, result.TopHolderPct,
-            result.HoldersTopN, (int)result.FailReasons, result.DurationMs);
+            result.HoldersTopN, result.SmartMoneyHoldersCount, result.SniperHoldersCount, result.DeveloperSubWalletsCount,
+            (int)result.FailReasons, result.DurationMs);
 
         // V3 → V4 chain: high quality tokens (score ≥ V4MinV3Score) → start velocity tracking.
         if (_v4Enabled && result.Score >= _v4MinV3Score)

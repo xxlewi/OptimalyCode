@@ -25,17 +25,20 @@ public sealed class V3HoldersService : IV3HoldersService
 
     private readonly ISolanaHoldersQuery _holdersQuery;
     private readonly IMintHoldersCache _cache;
+    private readonly ISmartWalletRepository _smartWalletRepo;
     private readonly ILogger<V3HoldersService> _logger;
     private readonly V3ScoreThresholds _thresholds;
 
     public V3HoldersService(
         ISolanaHoldersQuery holdersQuery,
         IMintHoldersCache cache,
+        ISmartWalletRepository smartWalletRepo,
         ILogger<V3HoldersService> logger,
         IOptions<SolanaOptions> options)
     {
         _holdersQuery = holdersQuery;
         _cache = cache;
+        _smartWalletRepo = smartWalletRepo;
         _logger = logger;
         _thresholds = options.Value.V3Thresholds;
     }
@@ -47,6 +50,8 @@ public sealed class V3HoldersService : IV3HoldersService
         var notes = new List<string>();
         decimal top10Pct = 0, devPct = 0, bcPct = 0, topNonDevBcPct = 0;
         int holdersTopN = 0;
+        IReadOnlyList<TokenHolder> resolvedHoldersForSnapshot = Array.Empty<TokenHolder>();
+        decimal totalSupplyForSnapshot = 0m;
 
         var lockAcquired = false;
         var mintLock = MintLocks.GetOrAdd(mint, _ => new SemaphoreSlim(1, 1));
@@ -124,6 +129,10 @@ public sealed class V3HoldersService : IV3HoldersService
                         ComputePercentages(resolvedHolders, supply.UiAmount, devWallet, bondingCurveKey,
                             out top10Pct, out devPct, out bcPct, out topNonDevBcPct);
 
+                        // Sprint network B — zachovat pro snapshot enrichment.
+                        resolvedHoldersForSnapshot = resolvedHolders;
+                        totalSupplyForSnapshot = supply.UiAmount;
+
                         // Cache jen pri full success (oba RPC OK).
                         _cache.Set(mint, new MintHoldersCacheEntry(top10Pct, devPct, bcPct, topNonDevBcPct, holdersTopN, DateTime.UtcNow));
                         _cache.RecordMiss();
@@ -131,7 +140,37 @@ public sealed class V3HoldersService : IV3HoldersService
                 }
             }
 
-            var score = CalculateScore(top10Pct, devPct, bcPct, topNonDevBcPct, ref fail, _thresholds);
+            var baseScore = CalculateScore(top10Pct, devPct, bcPct, topNonDevBcPct, ref fail, _thresholds);
+
+            // === Phase B: Enrich snapshot s wallet identity + score adjustments ===
+            var topHolders = await BuildEnrichedSnapshotAsync(
+                resolvedHoldersForSnapshot, totalSupplyForSnapshot, devWallet, bondingCurveKey, ct);
+
+            var smartCount = topHolders.Count(h => h.Category == SmartWalletCategory.SmartMoney);
+            var whaleCount = topHolders.Count(h => h.Category == SmartWalletCategory.Whale);
+            var sniperCount = topHolders.Count(h => h.Category == SmartWalletCategory.Sniper);
+            // Dev sub-wallet = Developer category, ALE NE the actual dev creator (creator != "sub-wallet").
+            // "Sub-wallet" = jiný developer holder, často součást rug ringu (sneaky preload).
+            var devSubWalletCount = topHolders.Count(h =>
+                h.Category == SmartWalletCategory.Developer && !h.IsDeveloperWallet && !h.IsBondingCurve);
+
+            // Network identity adjustments (jen pokud máme holders data — guard).
+            var holdersDataAvailable = topHolders.Count > 0
+                && !fail.HasFlag(V3FailReason.HoldersRpcUnavailable)
+                && !fail.HasFlag(V3FailReason.SupplyRpcUnavailable);
+
+            var adjustedScore = baseScore;
+            if (holdersDataAvailable)
+            {
+                // Smart money holds → bullish bonus (max +2)
+                if (smartCount > 0) adjustedScore += Math.Min(smartCount, 2);
+                // Sniper bot holds → expected dump (-1 each, max -2)
+                if (sniperCount > 0) adjustedScore -= Math.Min(sniperCount, 2);
+                // Dev sub-wallet (sneaky preload — STRONG penalty -3 each, max -5)
+                if (devSubWalletCount > 0) adjustedScore -= Math.Min(devSubWalletCount * 3, 5);
+            }
+            adjustedScore = Math.Clamp(adjustedScore, 0, 10);
+
             sw.Stop();
 
             return new V3HoldersCheckResult
@@ -143,11 +182,16 @@ public sealed class V3HoldersService : IV3HoldersService
                 BondingCurvePct = bcPct,
                 TopHolderPct = topNonDevBcPct,
                 HoldersTopN = holdersTopN,
-                Score = score,
+                Score = adjustedScore,
                 FailReasons = fail,
                 Notes = notes.Count > 0 ? string.Join("; ", notes) : null,
                 DurationMs = (int)sw.ElapsedMilliseconds,
-                CheckedAtUtc = DateTime.UtcNow
+                CheckedAtUtc = DateTime.UtcNow,
+                TopHolders = topHolders,
+                SmartMoneyHoldersCount = smartCount,
+                WhaleHoldersCount = whaleCount,
+                SniperHoldersCount = sniperCount,
+                DeveloperSubWalletsCount = devSubWalletCount
             };
         }
         catch (Exception ex)
@@ -175,6 +219,53 @@ public sealed class V3HoldersService : IV3HoldersService
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Build enriched holder snapshot s identity tagy z WalletNetworkBuilder.
+    /// Pro každý top 20 holder zjistí kategorii (SmartMoney/Whale/Sniper/Developer/Unknown).
+    /// </summary>
+    private async Task<IReadOnlyList<HolderSnapshotItem>> BuildEnrichedSnapshotAsync(
+        IReadOnlyList<TokenHolder> holders,
+        decimal totalSupply,
+        string devWallet,
+        string bondingCurveKey,
+        CancellationToken ct)
+    {
+        if (holders.Count == 0 || totalSupply <= 0m)
+            return Array.Empty<HolderSnapshotItem>();
+
+        // Bulk lookup smart wallets (35-1000 entries v cached map).
+        var smartMap = await _smartWalletRepo.GetActiveMapAsync(ct);
+
+        var result = new List<HolderSnapshotItem>(holders.Count);
+        int rank = 1;
+        foreach (var h in holders.OrderByDescending(x => x.UiAmount))
+        {
+            var pct = totalSupply > 0 ? Math.Round(100m * h.UiAmount / totalSupply, 2) : 0m;
+            var isDev = h.TokenAccountAddress == devWallet || h.OwnerAddress == devWallet;
+            var isBc = h.TokenAccountAddress == bondingCurveKey || h.OwnerAddress == bondingCurveKey;
+
+            // Identity lookup — preferuj OwnerAddress, fallback na TokenAccountAddress.
+            var lookupKey = !string.IsNullOrEmpty(h.OwnerAddress) ? h.OwnerAddress : h.TokenAccountAddress;
+            var category = SmartWalletCategory.Unknown;
+            if (!isBc && smartMap.TryGetValue(lookupKey, out var sw))
+            {
+                category = (SmartWalletCategory)sw.Category;
+            }
+
+            result.Add(new HolderSnapshotItem(
+                Rank: rank++,
+                TokenAccountAddress: h.TokenAccountAddress,
+                OwnerAddress: h.OwnerAddress,
+                UiAmount: h.UiAmount,
+                PercentOfSupply: pct,
+                Category: category,
+                IsDeveloperWallet: isDev,
+                IsBondingCurve: isBc));
+        }
+
+        return result;
     }
 
     /// <summary>

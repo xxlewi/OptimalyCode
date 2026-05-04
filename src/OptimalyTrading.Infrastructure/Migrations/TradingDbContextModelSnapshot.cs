@@ -182,6 +182,63 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("smart_wallets", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.TokenHolderSnapshotEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("SnapshotAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("HolderCategory")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsBondingCurve")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeveloperWallet")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("OwnerAddress")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal>("PercentOfSupply")
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TokenAccountAddress")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal>("UiAmount")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.HasKey("Id", "SnapshotAtUtc");
+
+                    b.HasIndex("SnapshotAtUtc");
+
+                    b.HasIndex("HolderCategory", "SnapshotAtUtc");
+
+                    b.HasIndex("Mint", "SnapshotAtUtc");
+
+                    b.HasIndex("OwnerAddress", "SnapshotAtUtc");
+
+                    b.ToTable("token_holder_snapshots", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.TokenTradeEntity", b =>
                 {
                     b.Property<long>("Id")

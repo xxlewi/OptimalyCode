@@ -13,6 +13,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<V4VelocityCheckEntity> V4VelocityChecks => Set<V4VelocityCheckEntity>();
     public DbSet<SmartWalletEntity> SmartWallets => Set<SmartWalletEntity>();
     public DbSet<V5SmartMoneyCheckEntity> V5SmartMoneyChecks => Set<V5SmartMoneyCheckEntity>();
+    public DbSet<TokenHolderSnapshotEntity> TokenHolderSnapshots => Set<TokenHolderSnapshotEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -26,6 +27,7 @@ public sealed class TradingDbContext : DbContext
         ConfigureV4VelocityChecks(modelBuilder);
         ConfigureSmartWallets(modelBuilder);
         ConfigureV5SmartMoneyChecks(modelBuilder);
+        ConfigureTokenHolderSnapshots(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -236,6 +238,32 @@ public sealed class TradingDbContext : DbContext
 
             b.HasIndex(x => x.Address).IsUnique();
             b.HasIndex(x => new { x.IsActive, x.Category });
+        });
+    }
+
+    private static void ConfigureTokenHolderSnapshots(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TokenHolderSnapshotEntity>(b =>
+        {
+            b.ToTable("token_holder_snapshots");
+            b.HasKey(x => new { x.Id, x.SnapshotAtUtc });
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.SnapshotAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Rank).IsRequired();
+            b.Property(x => x.TokenAccountAddress).HasMaxLength(64).IsRequired();
+            b.Property(x => x.OwnerAddress).HasMaxLength(64).IsRequired();
+            b.Property(x => x.UiAmount).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.PercentOfSupply).HasColumnType("numeric(5,2)").IsRequired();
+            b.Property(x => x.HolderCategory).IsRequired();
+            b.Property(x => x.IsDeveloperWallet).IsRequired();
+            b.Property(x => x.IsBondingCurve).IsRequired();
+
+            b.HasIndex(x => x.SnapshotAtUtc);
+            b.HasIndex(x => new { x.Mint, x.SnapshotAtUtc });
+            b.HasIndex(x => new { x.OwnerAddress, x.SnapshotAtUtc });
+            b.HasIndex(x => new { x.HolderCategory, x.SnapshotAtUtc });
         });
     }
 

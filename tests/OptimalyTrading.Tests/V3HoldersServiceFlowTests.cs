@@ -16,6 +16,7 @@ public class V3HoldersServiceFlowTests
         new V3HoldersService(
             new FakeHoldersQuery(holders, supply),
             new MintHoldersCache(),
+            new FakeSmartWalletRepository(),
             NullLogger<V3HoldersService>.Instance,
             Options.Create(new SolanaOptions()));
 
@@ -105,6 +106,7 @@ public class V3HoldersServiceFlowTests
         public Task<TokenSupplyInfo?> GetSupplyAsync(string mint, CancellationToken ct = default) =>
             Task.FromResult(_supply);
 
+        // (FakeHoldersQuery only — fake smart wallet repo defined below)
         public Task<IReadOnlyDictionary<string, string>?> GetTokenAccountOwnersAsync(IReadOnlyList<string> tokenAccountAddresses, CancellationToken ct = default)
         {
             // Pro testy: vratime OwnerAddress z _holders pokud TokenHolder uz mel owner naplneny.
@@ -121,5 +123,16 @@ public class V3HoldersServiceFlowTests
             }
             return Task.FromResult<IReadOnlyDictionary<string, string>?>(map);
         }
+    }
+
+    private sealed class FakeSmartWalletRepository : ISmartWalletRepository
+    {
+        public Task<IReadOnlyDictionary<string, OptimalyTrading.Domain.Entities.SmartWalletEntity>> GetActiveMapAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, OptimalyTrading.Domain.Entities.SmartWalletEntity>>(
+                new Dictionary<string, OptimalyTrading.Domain.Entities.SmartWalletEntity>());
+
+        public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(0);
+        public Task AddAsync(OptimalyTrading.Domain.Entities.SmartWalletEntity entity, CancellationToken ct = default) => Task.CompletedTask;
+        public Task UpdateLastSeenAsync(string address, DateTime seenAtUtc, CancellationToken ct = default) => Task.CompletedTask;
     }
 }
