@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Domain.Entities;
 
@@ -18,17 +19,26 @@ public sealed class V2DevWalletWorker : BackgroundService
     private static readonly TimeSpan PerWorkerDelay = TimeSpan.FromMilliseconds(250);
 
     private readonly V2DevWalletQueue _queue;
+    private readonly IV3HoldersQueue _v3Queue;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<V2DevWalletWorker> _logger;
+    private readonly int _v3MinScore;
+    private readonly double _v3SamplingRate;
+    private readonly Random _sampleRng = new();
 
     public V2DevWalletWorker(
         V2DevWalletQueue queue,
+        IV3HoldersQueue v3Queue,
         IServiceScopeFactory scopeFactory,
-        ILogger<V2DevWalletWorker> logger)
+        ILogger<V2DevWalletWorker> logger,
+        IOptions<SolanaOptions> options)
     {
         _queue = queue;
+        _v3Queue = v3Queue;
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _v3MinScore = options.Value.V3MinV2Score;
+        _v3SamplingRate = Math.Clamp(options.Value.V3SamplingRate, 0.0, 1.0);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -102,6 +112,14 @@ public sealed class V2DevWalletWorker : BackgroundService
         if (rpcFailed)
         {
             _queue.Forget(req.Mint, req.DevWallet);
+        }
+
+        // Phase 3 chain: V2 score >= threshold AND sampling pass → enqueue V3 holders.
+        // Sampling sniži V3 RPC zatez (Helius free tier ma 1M req/měsíc) — pro full
+        // production nastavit V3SamplingRate=1.0 nebo placena tier.
+        if (!rpcFailed && result.Score >= _v3MinScore && _sampleRng.NextDouble() < _v3SamplingRate)
+        {
+            _v3Queue.Enqueue(new V3CheckRequest(req.Mint, req.DevWallet, req.BondingCurveKey));
         }
     }
 }

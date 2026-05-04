@@ -23,7 +23,6 @@ public sealed class V1SecurityCheckWorker : BackgroundService
 
     private readonly V1SecurityCheckQueue _queue;
     private readonly IV2DevWalletQueue _v2Queue;
-    private readonly IV3HoldersQueue _v3Queue;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<V1SecurityCheckWorker> _logger;
     private readonly TimeSpan _settleDelay;
@@ -31,14 +30,12 @@ public sealed class V1SecurityCheckWorker : BackgroundService
     public V1SecurityCheckWorker(
         V1SecurityCheckQueue queue,
         IV2DevWalletQueue v2Queue,
-        IV3HoldersQueue v3Queue,
         IServiceScopeFactory scopeFactory,
         ILogger<V1SecurityCheckWorker> logger,
         IOptions<SolanaOptions> options)
     {
         _queue = queue;
         _v2Queue = v2Queue;
-        _v3Queue = v3Queue;
         _scopeFactory = scopeFactory;
         _logger = logger;
         // Public mainnet RPC ma lag 5-8s. Pro Helius lze snizit na 2s pres config.
@@ -118,15 +115,12 @@ public sealed class V1SecurityCheckWorker : BackgroundService
                 req.Mint, (int)result.FailReasons, result.DurationMs);
         }
 
-        // Phase 2+3 chain: pokud V1 PASS → enqueue V2 dev wallet check + V3 holders (paralelne).
-        // FAIL preskocime — usetrime RPC volani pro tokeny ktere uz odmitneme.
-        if (result.PassedV1)
+        // Phase 2 chain: pokud V1 PASS → enqueue V2 dev wallet check.
+        // V3 enqueue dela az V2 worker po splneni V3MinV2Score threshold + sampling rate
+        // (setrime Helius free tier limit pri full firehose).
+        if (result.PassedV1 && !string.IsNullOrEmpty(req.DevWallet))
         {
-            if (!string.IsNullOrEmpty(req.DevWallet))
-            {
-                _v2Queue.Enqueue(new V2CheckRequest(req.Mint, req.DevWallet));
-            }
-            _v3Queue.Enqueue(new V3CheckRequest(req.Mint, req.DevWallet, req.BondingCurveKey));
+            _v2Queue.Enqueue(new V2CheckRequest(req.Mint, req.DevWallet, req.BondingCurveKey));
         }
     }
 }

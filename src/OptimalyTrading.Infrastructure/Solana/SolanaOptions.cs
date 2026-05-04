@@ -5,10 +5,32 @@ public sealed class SolanaOptions
     public const string SectionName = "Solana";
 
     /// <summary>
-    /// Custom RPC URL. Pokud null/empty, použije se public mainnet (api.mainnet-beta.solana.com).
-    /// Pro produkci doporučeno: https://mainnet.helius-rpc.com/?api-key=...
+    /// Default RPC URL pro V1 + V2 (getAccountInfo, getSignaturesForAddress, getBalance).
+    /// Public mainnet (null) tolerates tyto metody dobře — žádný placený tier potřeba.
     /// </summary>
     public string? RpcUrl { get; set; }
+
+    /// <summary>
+    /// V3 holders RPC override (getTokenLargestAccounts + getMultipleAccounts).
+    /// Public mainnet blokuje getTokenLargestAccounts (HTTP 429), nutno přejít na Helius/QuickNode.
+    /// Helius free tier (signup, no card): https://mainnet.helius-rpc.com/?api-key=YOUR_KEY
+    /// Pokud null, použije se RpcUrl (i pokud je default public mainnet → V3 fail).
+    /// </summary>
+    public string? V3RpcUrl { get; set; }
+
+    /// <summary>
+    /// V2 score threshold pro enqueue do V3 holders queue.
+    /// Default 5 = jen "promising" tokens (V2 score ≥ 5) jdou do V3.
+    /// Šetří V3 RPC calls (drahé na public/free tier) — neutrácíme za rizikové dev wallety.
+    /// </summary>
+    public int V3MinV2Score { get; set; } = 5;
+
+    /// <summary>
+    /// V3 sampling rate (0.0-1.0). Default 1.0 = každý token co prošel V3MinV2Score → V3.
+    /// Pro free tier (Helius 1M req/měsíc): 0.1 = 10% sample = ~50k V3 calls/měsíc dev usage.
+    /// Pro produkci nastavit 1.0 nebo zvyšit Helius tier.
+    /// </summary>
+    public double V3SamplingRate { get; set; } = 1.0;
 
     /// <summary>true = zapnout V1 Bezpečnost worker (default true). False = užitečné pro local dev bez RPC.</summary>
     public bool V1Enabled { get; set; } = true;

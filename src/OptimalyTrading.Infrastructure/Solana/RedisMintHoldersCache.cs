@@ -13,7 +13,7 @@ namespace OptimalyTrading.Infrastructure.Solana;
 public sealed class RedisMintHoldersCache : IMintHoldersCache
 {
     private const string KeyPrefix = "v3:mh:";
-    private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(5);
 
     private readonly IConnectionMultiplexer _redis;
     private readonly ILogger<RedisMintHoldersCache> _logger;

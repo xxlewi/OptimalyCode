@@ -30,8 +30,8 @@ public class MintHoldersCacheTests
     public void TryGet_AfterTtl_ReturnsNull()
     {
         var cache = new MintHoldersCache();
-        // 61 sekund stara — nad TTL 60s
-        var stale = new MintHoldersCacheEntry(50m, 5m, 60m, 30m, 12, DateTime.UtcNow.AddSeconds(-61));
+        // 6 minut stara — nad TTL 5 min (Sprint 3.8 free tier optimization)
+        var stale = new MintHoldersCacheEntry(50m, 5m, 60m, 30m, 12, DateTime.UtcNow.AddMinutes(-6));
         cache.Set("stale", stale);
         Assert.Null(cache.TryGet("stale"));
     }
@@ -40,7 +40,8 @@ public class MintHoldersCacheTests
     public void TryGet_FreshEntry_StillHit()
     {
         var cache = new MintHoldersCache();
-        var fresh = new MintHoldersCacheEntry(50m, 5m, 60m, 30m, 12, DateTime.UtcNow.AddSeconds(-30));
+        // 4 min stará = stále fresh (TTL 5 min)
+        var fresh = new MintHoldersCacheEntry(50m, 5m, 60m, 30m, 12, DateTime.UtcNow.AddMinutes(-4));
         cache.Set("fresh", fresh);
         Assert.NotNull(cache.TryGet("fresh"));
     }

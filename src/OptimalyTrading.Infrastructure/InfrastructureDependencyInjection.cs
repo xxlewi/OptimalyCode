@@ -33,6 +33,8 @@ public static class InfrastructureDependencyInjection
         services.Configure<SolanaOptions>(configuration.GetSection(SolanaOptions.SectionName));
         var solanaOpts = configuration.GetSection(SolanaOptions.SectionName).Get<SolanaOptions>() ?? new SolanaOptions();
 
+        // Default IRpcClient (pro V1 ISolanaTokenQuery + V2 ISolanaWalletQuery).
+        // Public mainnet tolerates getAccountInfo / getSignaturesForAddress / getBalance.
         services.AddSingleton<IRpcClient>(_ =>
             string.IsNullOrWhiteSpace(solanaOpts.RpcUrl)
                 ? ClientFactory.GetClient(Cluster.MainNet)
@@ -40,7 +42,19 @@ public static class InfrastructureDependencyInjection
 
         services.AddSingleton<ISolanaTokenQuery, SolnetTokenQuery>();
         services.AddSingleton<ISolanaWalletQuery, SolnetWalletQuery>();
-        services.AddSingleton<ISolanaHoldersQuery, SolnetHoldersQuery>();
+
+        // V3 holders má vlastní IRpcClient — typicky Helius (getTokenLargestAccounts blokované na public).
+        // Pokud V3RpcUrl není nastaven, fallback na default RpcUrl (= public mainnet → V3 fail).
+        services.AddSingleton<ISolanaHoldersQuery>(_ =>
+        {
+            var url = !string.IsNullOrWhiteSpace(solanaOpts.V3RpcUrl) ? solanaOpts.V3RpcUrl
+                    : !string.IsNullOrWhiteSpace(solanaOpts.RpcUrl) ? solanaOpts.RpcUrl
+                    : null;
+            var rpc = string.IsNullOrWhiteSpace(url)
+                ? ClientFactory.GetClient(Cluster.MainNet)
+                : ClientFactory.GetClient(url);
+            return new SolnetHoldersQuery(rpc);
+        });
         services.AddScoped<IV1SecurityCheckService, V1SecurityCheckService>();
         services.AddScoped<IV2DevWalletService, V2DevWalletService>();
         services.AddScoped<IV3HoldersService, V3HoldersService>();

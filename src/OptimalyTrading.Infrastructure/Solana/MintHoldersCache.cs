@@ -10,7 +10,9 @@ namespace OptimalyTrading.Infrastructure.Solana;
 /// </summary>
 public sealed class MintHoldersCache : IMintHoldersCache
 {
-    private static readonly TimeSpan Ttl = TimeSpan.FromSeconds(60);
+    // 5 min TTL — pro free tier optimalizace. Holders se sice mění s každým buy,
+    // ale 5min cache pro paralelni workers + retry savings = velky efekt na Helius limit.
+    private static readonly TimeSpan Ttl = TimeSpan.FromMinutes(5);
     private const int MaxEntries = 5_000;
 
     private readonly ConcurrentDictionary<string, MintHoldersCacheEntry> _cache = new();
