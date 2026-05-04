@@ -19,6 +19,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<TokenSimilarityEdgeEntity> TokenSimilarityEdges => Set<TokenSimilarityEdgeEntity>();
     public DbSet<TokenProfileEntity> TokenProfiles => Set<TokenProfileEntity>();
     public DbSet<WalletFunderEdgeEntity> WalletFunderEdges => Set<WalletFunderEdgeEntity>();
+    public DbSet<V6SocialCheckEntity> V6SocialChecks => Set<V6SocialCheckEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -38,7 +39,35 @@ public sealed class TradingDbContext : DbContext
         ConfigureTokenSimilarityEdges(modelBuilder);
         ConfigureTokenProfiles(modelBuilder);
         ConfigureWalletFunderEdges(modelBuilder);
+        ConfigureV6SocialChecks(modelBuilder);
         base.OnModelCreating(modelBuilder);
+    }
+
+    private static void ConfigureV6SocialChecks(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<V6SocialCheckEntity>(b =>
+        {
+            b.ToTable("v6_social_checks");
+            b.HasKey(x => new { x.Id, x.CheckedAtUtc });
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.CheckedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.TwitterUrl).HasMaxLength(256);
+            b.Property(x => x.TelegramUrl).HasMaxLength(256);
+            b.Property(x => x.WebsiteUrl).HasMaxLength(256);
+            b.Property(x => x.Labels).HasMaxLength(256);
+            b.Property(x => x.HasDexScreenerPair).IsRequired();
+            b.Property(x => x.Volume24hUsd).HasColumnType("numeric(38,2)");
+            b.Property(x => x.Score).IsRequired();
+            b.Property(x => x.Signal).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(512);
+            b.Property(x => x.DurationMs).IsRequired();
+
+            b.HasIndex(x => x.Mint);
+            b.HasIndex(x => x.Score);
+            b.HasIndex(x => new { x.Mint, x.CheckedAtUtc });
+        });
     }
 
     private static void ConfigureWalletFunderEdges(ModelBuilder modelBuilder)

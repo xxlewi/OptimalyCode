@@ -37,6 +37,10 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<ITokenSimilarityRepository, TokenSimilarityRepository>();
         services.AddScoped<ITokenProfileRepository, TokenProfileRepository>();
         services.AddScoped<IWalletFunderRepository, WalletFunderRepository>();
+        services.AddScoped<IV6SocialRepository, V6SocialRepository>();
+        // DexScreener client — singleton HttpClient (free tier, no auth, low concurrent load).
+        services.AddSingleton<DexScreenerClient>(sp =>
+            new DexScreenerClient(new HttpClient(), sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DexScreenerClient>>()));
         services.AddScoped<ITokenScoreAggregator, TokenScoreAggregator>();
 
         // Solana RPC: konfigurovatelná URL přes appsettings.json (Solana:RpcUrl).
@@ -141,6 +145,8 @@ public static class InfrastructureDependencyInjection
             services.AddHostedService<TokenProfileAggregator>();
             // Funder tracker (Phase J): Solana RPC SOL transfers → rug ring proof.
             services.AddHostedService<WalletFunderTracker>();
+            // V6 Social (Phase 6): DexScreener API social presence detection.
+            services.AddHostedService<V6SocialWorker>();
         }
 
         services.AddSingleton<MockPipelineDataService>();

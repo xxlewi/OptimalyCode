@@ -842,6 +842,68 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("v5_smart_money_checks", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.V6SocialCheckEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CheckedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("HasDexScreenerPair")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Labels")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Signal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TelegramUrl")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("TwitterUrl")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<decimal?>("Volume24hUsd")
+                        .HasColumnType("numeric(38,2)");
+
+                    b.Property<string>("WebsiteUrl")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id", "CheckedAtUtc");
+
+                    b.HasIndex("Mint");
+
+                    b.HasIndex("Score");
+
+                    b.HasIndex("Mint", "CheckedAtUtc");
+
+                    b.ToTable("v6_social_checks", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.WalletCoBuyerEdgeEntity", b =>
                 {
                     b.Property<long>("Id")
