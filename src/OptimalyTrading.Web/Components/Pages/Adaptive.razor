@@ -12,6 +12,45 @@
 
 <PageTitle>Adaptivní — OptimalyTrading</PageTitle>
 
+<!-- ===== HELIUS API BUDGET (Phase 8.0) ===== -->
+<div class="card pipe-card mt-3 mb-3" style="border:1px solid rgba(99,102,241,0.4)">
+    <div class="card-header py-2 d-flex flex-wrap align-items-center gap-2">
+        <strong>📡 Helius API Budget</strong>
+        <HelpIcon Text="Sledování Helius RPC quoty (Developer plan: 10M req/měsíc). Per-source breakdown ukazuje které workers žerou kolik quoty. Alert badge se rozsvítí při 80% a 95% spotřebě měsíčního limitu." />
+        @{
+            var monthlyLimit = 10_000_000L;
+            var monthPct = _heliusMonthlyTotal * 100.0 / monthlyLimit;
+        }
+        <span class="ms-auto small">
+            Dnes: <strong class="font-monospace">@_heliusTodayTotal.ToString("N0")</strong>
+            · Měsíc: <strong class="font-monospace @(monthPct >= 95 ? "text-red" : monthPct >= 80 ? "text-yellow" : "text-cyan")">@_heliusMonthlyTotal.ToString("N0") / 10M</strong>
+            <span class="badge ms-1 @(monthPct >= 95 ? "bg-red" : monthPct >= 80 ? "bg-yellow" : "bg-green")">@monthPct.ToString("0.0")%</span>
+        </span>
+    </div>
+    <div class="card-body py-2">
+        <div class="progress mb-2" style="height:8px">
+            <div class="progress-bar @(monthPct >= 95 ? "bg-red" : monthPct >= 80 ? "bg-yellow" : "bg-green")"
+                 style="width:@(Math.Min(100, monthPct).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+        </div>
+        <div class="row small">
+            @if (_heliusBreakdown.Count == 0)
+            {
+                <div class="col text-muted text-center">Zatím žádná Helius volání tento měsíc.</div>
+            }
+            else
+            {
+                @foreach (var (source, count) in _heliusBreakdown)
+                {
+                    <div class="col-md-3 col-6 mb-1">
+                        <span class="text-muted">@source:</span>
+                        <strong class="font-monospace ms-1">@count.ToString("N0")</strong>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
 <!-- ===== HEADER ===== -->
 <div class="d-flex align-items-center mt-3 mb-3 gap-3">
     <h2 class="m-0">⚙️ Adaptivní kalibrace</h2>
@@ -241,6 +280,9 @@
     private List<AdaptiveSettingHistoryEntity> _history = new();
     private bool _autoApplyEnabled;
     private bool _showPreview;
+    private long _heliusTodayTotal;
+    private long _heliusMonthlyTotal;
+    private List<(string Source, long Count)> _heliusBreakdown = new();
 
     private static bool IsBoundsOk(AdaptiveSettingHistoryEntity s)
     {
@@ -279,6 +321,12 @@
                 .ToList();
 
             _history = allHistory.Take(50).ToList();
+
+            // Helius API budget data (Phase 8.0).
+            var usageTracker = scope.ServiceProvider.GetRequiredService<IHeliusUsageTracker>();
+            _heliusTodayTotal = await usageTracker.GetTodayUsageAsync();
+            _heliusMonthlyTotal = await usageTracker.GetThisMonthUsageAsync();
+            _heliusBreakdown = (await usageTracker.GetBreakdownAsync(24)).ToList();
         }
         catch (Exception ex) { Console.Error.WriteLine($"[Adaptive] Load failed: {ex.Message}"); }
     }

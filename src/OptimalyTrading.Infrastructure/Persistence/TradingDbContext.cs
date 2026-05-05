@@ -26,6 +26,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<MarketRegimeSnapshotEntity> MarketRegimeSnapshots => Set<MarketRegimeSnapshotEntity>();
     public DbSet<AdaptiveSettingEntity> AdaptiveSettings => Set<AdaptiveSettingEntity>();
     public DbSet<AdaptiveSettingHistoryEntity> AdaptiveSettingHistory => Set<AdaptiveSettingHistoryEntity>();
+    public DbSet<HeliusApiUsageEntity> HeliusApiUsage => Set<HeliusApiUsageEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -51,7 +52,20 @@ public sealed class TradingDbContext : DbContext
         ConfigurePositions(modelBuilder);
         ConfigureMarketRegimeSnapshots(modelBuilder);
         ConfigureAdaptiveSettings(modelBuilder);
+        ConfigureHeliusApiUsage(modelBuilder);
         base.OnModelCreating(modelBuilder);
+    }
+
+    private static void ConfigureHeliusApiUsage(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<HeliusApiUsageEntity>(b =>
+        {
+            b.ToTable("helius_api_usage");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.BucketAtUtc).IsRequired();
+            b.Property(x => x.Source).HasMaxLength(40).IsRequired();
+            b.HasIndex(x => new { x.BucketAtUtc, x.Source }).IsUnique();
+        });
     }
 
     private static void ConfigureAdaptiveSettings(ModelBuilder modelBuilder)

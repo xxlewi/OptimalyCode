@@ -197,6 +197,36 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("decision_logs", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.HeliusApiUsageEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("BucketAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CallCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ErrorCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BucketAtUtc", "Source")
+                        .IsUnique();
+
+                    b.ToTable("helius_api_usage", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.MarketRegimeSnapshotEntity", b =>
                 {
                     b.Property<long>("Id")

@@ -43,6 +43,9 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IMarketRegimeRepository, MarketRegimeRepository>();
         // Adaptive settings = singleton in-memory cache + DB read-through (Phase 2).
         services.AddSingleton<IAdaptiveSettingsService, AdaptiveSettingsService>();
+        // Helius API budget tracker — singleton counter, flushuje do DB každých 60s (Phase 8.0).
+        services.AddSingleton<IHeliusUsageTracker, HeliusUsageTracker>();
+        services.AddTransient<HeliusUsageHandler>();
         // Default executor = DryRun (žádný real trade). Real implementation TBD (PumpPortal Lightning).
         services.AddScoped<IExecutionService, DryRunExecutionService>();
 
@@ -79,7 +82,7 @@ public static class InfrastructureDependencyInjection
 
         // V3 holders má vlastní IRpcClient — typicky Helius (getTokenLargestAccounts blokované na public).
         // Pokud V3RpcUrl není nastaven, fallback na default RpcUrl (= public mainnet → V3 fail).
-        services.AddSingleton<ISolanaHoldersQuery>(_ =>
+        services.AddSingleton<ISolanaHoldersQuery>(sp =>
         {
             var url = !string.IsNullOrWhiteSpace(solanaOpts.V3RpcUrl) ? solanaOpts.V3RpcUrl
                     : !string.IsNullOrWhiteSpace(solanaOpts.RpcUrl) ? solanaOpts.RpcUrl
@@ -87,7 +90,7 @@ public static class InfrastructureDependencyInjection
             var rpc = string.IsNullOrWhiteSpace(url)
                 ? ClientFactory.GetClient(Cluster.MainNet)
                 : ClientFactory.GetClient(url);
-            return new SolnetHoldersQuery(rpc);
+            return new SolnetHoldersQuery(rpc, sp.GetRequiredService<Application.Interfaces.IHeliusUsageTracker>());
         });
         services.AddScoped<IV1SecurityCheckService, V1SecurityCheckService>();
         services.AddScoped<IV2DevWalletService, V2DevWalletService>();
@@ -189,6 +192,9 @@ public static class InfrastructureDependencyInjection
         // Cache warmer pro AdaptiveSettings (Phase 2 audit fix): pre-load při startu
         // + 60s refresh, aby workers nikdy nepoužívali default kvůli cache miss.
         services.AddHostedService<AdaptiveSettingsCacheWarmer>();
+
+        // Helius usage flusher (Phase 8.0): in-memory tracker → DB každých 60s.
+        services.AddHostedService<HeliusUsageFlusher>();
 
         // Adaptive calibrator (Phase 3): hodinová auto-kalibrace prahů z Market Regime
         // + Performance dat. Default: suggest-only mode (loguje doporučení, neaplikuje).

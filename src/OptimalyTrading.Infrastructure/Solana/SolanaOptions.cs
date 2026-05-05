@@ -18,6 +18,24 @@ public sealed class SolanaOptions
     /// </summary>
     public string? V3RpcUrl { get; set; }
 
+    // === Helius multi-endpoint config (Phase 8.0) ===
+
+    /// <summary>Standard Helius mainnet RPC s API key — používá se pro WebSocket subscriptions
+    /// (Phase 8.2 SmartMoneyWatcher). WS nepodporuje secure/gatekeeper endpointy.</summary>
+    public string? HeliusMainnetRpcUrl { get; set; }
+
+    /// <summary>Secure (geo-distributed dedikovaný) endpoint pro běžné RPC queries (V1/V2/V3/V5).
+    /// Žádný downside oproti mainnet, jen rychlejší. Ve výchozím použít pro non-WS calls.</summary>
+    public string? HeliusSecureRpcUrl { get; set; }
+
+    /// <summary>Gatekeeper RPC endpoint (beta) — MEV protection + post-trade rebates.
+    /// Použít POUZE pro real BUY/SELL (Phase 8.5). Zbytečné pro queries (vyšší cost).</summary>
+    public string? HeliusGatekeeperRpcUrl { get; set; }
+
+    /// <summary>Enhanced Solana API base URL — parsed transactions/history (Phase 8.2 funder tracker).
+    /// Šetří 2× quotu vs raw RPC parsování.</summary>
+    public string? HeliusEnhancedApiUrl { get; set; }
+
     /// <summary>
     /// V2 score threshold pro enqueue do V3 holders queue.
     /// Default 5 = jen "promising" tokens (V2 score ≥ 5) jdou do V3.

@@ -21,15 +21,18 @@ public sealed class SolnetHoldersQuery : ISolanaHoldersQuery
     ];
 
     private readonly IRpcClient _rpc;
+    private readonly Application.Interfaces.IHeliusUsageTracker _usage;
 
-    public SolnetHoldersQuery(IRpcClient rpc)
+    public SolnetHoldersQuery(IRpcClient rpc, Application.Interfaces.IHeliusUsageTracker usage)
     {
         _rpc = rpc;
+        _usage = usage;
     }
 
     public async Task<IReadOnlyList<TokenHolder>?> GetLargestHoldersAsync(string mint, CancellationToken ct = default)
     {
         var attempt = await _rpc.GetTokenLargestAccountsAsync(mint, Commitment.Confirmed);
+        _usage.Track(Application.Interfaces.HeliusUsageSource.V3, isError: !attempt.WasSuccessful);
         // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
         if (attempt.WasSuccessful && attempt.Result?.Value != null) return Map(attempt.Result.Value);
 
@@ -39,6 +42,7 @@ public sealed class SolnetHoldersQuery : ISolanaHoldersQuery
             catch (OperationCanceledException) { return null; }
 
             attempt = await _rpc.GetTokenLargestAccountsAsync(mint, Commitment.Confirmed);
+            _usage.Track(Application.Interfaces.HeliusUsageSource.V3, isError: !attempt.WasSuccessful);
             // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
             if (attempt.WasSuccessful && attempt.Result?.Value != null) return Map(attempt.Result.Value);
         }
@@ -48,6 +52,7 @@ public sealed class SolnetHoldersQuery : ISolanaHoldersQuery
     public async Task<TokenSupplyInfo?> GetSupplyAsync(string mint, CancellationToken ct = default)
     {
         var attempt = await _rpc.GetTokenSupplyAsync(mint, Commitment.Confirmed);
+        _usage.Track(Application.Interfaces.HeliusUsageSource.V3, isError: !attempt.WasSuccessful);
         // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
         if (attempt.WasSuccessful && attempt.Result?.Value != null) return MapSupply(attempt.Result.Value);
 
@@ -57,6 +62,7 @@ public sealed class SolnetHoldersQuery : ISolanaHoldersQuery
             catch (OperationCanceledException) { return null; }
 
             attempt = await _rpc.GetTokenSupplyAsync(mint, Commitment.Confirmed);
+            _usage.Track(Application.Interfaces.HeliusUsageSource.V3, isError: !attempt.WasSuccessful);
             // suppress-ASY001: Solnet RequestResult.Result je property (ne Task.Result)
             if (attempt.WasSuccessful && attempt.Result?.Value != null) return MapSupply(attempt.Result.Value);
         }
