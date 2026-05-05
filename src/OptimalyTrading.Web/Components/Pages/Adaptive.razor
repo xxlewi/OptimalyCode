@@ -1,0 +1,244 @@
+@page "/adaptive"
+@rendermode InteractiveServer
+@inject IServiceScopeFactory ScopeFactory
+@inject NavigationManager Nav
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.DependencyInjection
+@using OptimalyTrading.Application.Interfaces
+@using OptimalyTrading.Domain.Entities
+@using OptimalyTrading.Infrastructure.Persistence
+@using OptimalyTrading.Web.Helpers
+
+<PageTitle>Adaptivní — OptimalyTrading</PageTitle>
+
+<!-- ===== HEADER ===== -->
+<div class="d-flex align-items-center mt-3 mb-3 gap-3">
+    <h2 class="m-0">⚙️ Adaptivní kalibrace</h2>
+    <HelpIcon Text="Adaptivní prahy se přepočítávají každou hodinu z Market Regime. Auto-apply mode = aplikují se rovnou (s safeguards). Suggest-only mode = jen logují doporučení k manuálnímu schválení. V suggest mode můžeš schválit/odmítnout kliknutím na navrhovanou hodnotu." />
+    <span class="ms-auto small">
+        Auto-apply:
+        <span class="badge @(_autoApplyEnabled ? "bg-green" : "bg-yellow")">
+            @(_autoApplyEnabled ? "ZAPNUTO" : "SUGGEST-ONLY")
+        </span>
+    </span>
+</div>
+
+<!-- ===== CURRENT SETTINGS ===== -->
+<div class="card pipe-card mb-3">
+    <div class="card-header py-2">
+        <strong>📌 Aktuální adaptivní hodnoty</strong>
+        <span class="ms-3 small text-muted">Klíče, které mají override v DB. Ostatní používají hardcoded defaulty.</span>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-sm table-vcenter mb-0 small">
+            <thead>
+                <tr class="text-muted">
+                    <th>Klíč</th>
+                    <th class="text-end">Hodnota</th>
+                    <th>Zdroj</th>
+                    <th class="text-end" title="Velikost vzorku použitého pro výpočet">Sample</th>
+                    <th class="text-end" title="Rolling window v hodinách">Window</th>
+                    <th class="text-end" title="Kdy nastavena">Set v</th>
+                    <th>Note</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (_currentSettings.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center text-muted py-3">Žádné adaptivní override — všechny prahy = defaulty.</td></tr>
+                }
+                @foreach (var s in _currentSettings)
+                {
+                    <tr>
+                        <td><code class="small">@s.Key</code></td>
+                        <td class="text-end font-monospace fw-bold">@s.Value.ToString("0.0##")</td>
+                        <td>
+                            <span class="badge @SourceBadge(s.Source)">@s.Source</span>
+                        </td>
+                        <td class="text-end font-monospace small">@(s.SampleSize?.ToString() ?? "—")</td>
+                        <td class="text-end small">@(s.RollingWindowHours.HasValue ? $"{s.RollingWindowHours}h" : "—")</td>
+                        <td class="text-end small text-muted">@s.ComputedAtUtc.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                        <td class="small text-muted" style="max-width:300px;overflow:hidden;text-overflow:ellipsis" title="@s.Notes">@s.Notes</td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="@(() => ClearSetting(s.Key))" title="Reset na default">↻</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ===== PENDING SUGGESTIONS ===== -->
+<div class="card pipe-card mb-3" style="border:1px solid rgba(245,158,11,0.4)">
+    <div class="card-header py-2">
+        <strong>💡 Pending Suggestions (suggest-only mode)</strong>
+        <span class="ms-3 small text-muted">AdaptiveCalibrator navrhuje. Schvaluj/odmítej manuálně. Po schválení se uloží jako "manual" override.</span>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-sm table-vcenter mb-0 small">
+            <thead>
+                <tr class="text-muted">
+                    <th>Kdy</th>
+                    <th>Klíč</th>
+                    <th class="text-end">Současná</th>
+                    <th class="text-end">Navrhovaná</th>
+                    <th class="text-end">Změna</th>
+                    <th>Důvod</th>
+                    <th class="text-end" style="width:160px">Akce</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (_pendingSuggestions.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-3">Žádná pending suggestion. Calibrator tikne každou hodinu.</td></tr>
+                }
+                @foreach (var s in _pendingSuggestions)
+                {
+                    var changePct = s.OldValue.HasValue && s.OldValue.Value != 0
+                        ? Math.Round((s.NewValue - s.OldValue.Value) / s.OldValue.Value * 100, 1)
+                        : 0m;
+                    <tr>
+                        <td class="small text-muted">@s.ChangedAtUtc.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                        <td><code class="small">@s.Key</code></td>
+                        <td class="text-end font-monospace small">@(s.OldValue?.ToString("0.0##") ?? "—")</td>
+                        <td class="text-end font-monospace fw-bold">@s.NewValue.ToString("0.0##")</td>
+                        <td class="text-end small @(changePct > 0 ? "text-green" : changePct < 0 ? "text-red" : "text-muted")">
+                            @(changePct >= 0 ? "+" : "")@changePct.ToString("0.0")%
+                        </td>
+                        <td class="small text-muted" style="max-width:400px">@s.Rationale</td>
+                        <td class="text-end">
+                            <button class="btn btn-sm btn-success me-1" @onclick="@(() => ApproveSuggestion(s))" title="Aplikovat">✓ Aplikuj</button>
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="@(() => DismissSuggestion(s.Id))" title="Zamítnout">✗</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ===== HISTORY ===== -->
+<div class="card pipe-card mb-3">
+    <div class="card-header py-2">
+        <strong>📜 Historie změn</strong>
+        <span class="ms-3 small text-muted">Posledních 50 změn napříč všemi klíči.</span>
+    </div>
+    <div class="card-body p-0 pipe-scroll" style="max-height:500px">
+        <table class="table table-sm table-vcenter mb-0 small">
+            <thead class="sticky-top" style="background:var(--tblr-body-bg)">
+                <tr class="text-muted">
+                    <th>Kdy</th>
+                    <th>Klíč</th>
+                    <th class="text-end">Old</th>
+                    <th class="text-end">New</th>
+                    <th>Source</th>
+                    <th>Rationale</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var h in _history)
+                {
+                    <tr>
+                        <td class="small text-muted">@h.ChangedAtUtc.ToLocalTime().ToString("dd.MM HH:mm:ss")</td>
+                        <td><code class="small">@h.Key</code></td>
+                        <td class="text-end font-monospace small">@(h.OldValue?.ToString("0.0##") ?? "—")</td>
+                        <td class="text-end font-monospace small">@h.NewValue.ToString("0.0##")</td>
+                        <td><span class="badge @SourceBadge(h.Source)">@h.Source</span></td>
+                        <td class="small text-muted" style="max-width:500px">@h.Rationale</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<AdaptiveSettingEntity> _currentSettings = new();
+    private List<AdaptiveSettingHistoryEntity> _pendingSuggestions = new();
+    private List<AdaptiveSettingHistoryEntity> _history = new();
+    private bool _autoApplyEnabled;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+            var settingsSvc = scope.ServiceProvider.GetRequiredService<IAdaptiveSettingsService>();
+            var options = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<OptimalyTrading.Infrastructure.Solana.SolanaOptions>>();
+            _autoApplyEnabled = options.Value.AdaptiveAutoApplyEnabled;
+
+            _currentSettings = (await settingsSvc.GetAllAsync()).ToList();
+
+            // Pending = nejnovější suggested per klíč, který nemá novější apply.
+            var allHistory = await db.AdaptiveSettingHistory
+                .OrderByDescending(h => h.ChangedAtUtc)
+                .Take(200)
+                .ToListAsync();
+            // Kontext klíče: poslední event (apply / suggest) per Key
+            var latestPerKey = allHistory.GroupBy(h => h.Key)
+                .Select(g => g.First())
+                .ToDictionary(g => g.Key, g => g);
+            _pendingSuggestions = allHistory
+                .Where(h => h.Source == "suggested"
+                         && latestPerKey.TryGetValue(h.Key, out var latest)
+                         && latest.Id == h.Id)
+                .OrderByDescending(h => h.ChangedAtUtc)
+                .ToList();
+
+            _history = allHistory.Take(50).ToList();
+        }
+        catch (Exception ex) { Console.Error.WriteLine($"[Adaptive] Load failed: {ex.Message}"); }
+    }
+
+    private async Task ApproveSuggestion(AdaptiveSettingHistoryEntity s)
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var settingsSvc = scope.ServiceProvider.GetRequiredService<IAdaptiveSettingsService>();
+        await settingsSvc.SetAsync(s.Key, s.NewValue, "manual",
+            rationale: $"approved suggestion: {s.Rationale}",
+            regimeSnapshotId: s.MarketRegimeSnapshotId);
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task DismissSuggestion(long id)
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        var rec = await db.AdaptiveSettingHistory.FirstOrDefaultAsync(x => x.Id == id);
+        if (rec != null)
+        {
+            // Marker že suggestion byla zamítnuta — přepíšeme source na "dismissed".
+            rec.Source = "dismissed";
+            rec.Rationale = (rec.Rationale ?? "") + " [dismissed by user]";
+            await db.SaveChangesAsync();
+        }
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task ClearSetting(string key)
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var settingsSvc = scope.ServiceProvider.GetRequiredService<IAdaptiveSettingsService>();
+        await settingsSvc.ClearAsync(key);
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private static string SourceBadge(string source) => source switch
+    {
+        "auto" => "bg-green",
+        "manual" => "bg-blue",
+        "suggested" => "bg-yellow-lt",
+        "rejected" => "bg-red",
+        "dismissed" => "bg-secondary",
+        "cleared" => "bg-secondary",
+        _ => "bg-secondary"
+    };
+}
