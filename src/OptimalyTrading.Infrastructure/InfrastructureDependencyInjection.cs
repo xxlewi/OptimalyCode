@@ -40,6 +40,7 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<INarrativeRepository, NarrativeRepository>();
         services.AddScoped<IDecisionLogRepository, DecisionLogRepository>();
         services.AddScoped<IPositionRepository, PositionRepository>();
+        services.AddScoped<IMarketRegimeRepository, MarketRegimeRepository>();
         // Default executor = DryRun (žádný real trade). Real implementation TBD (PumpPortal Lightning).
         services.AddScoped<IExecutionService, DryRunExecutionService>();
 
@@ -178,6 +179,10 @@ public static class InfrastructureDependencyInjection
         {
             services.AddHostedService<ExecutionWorker>();
         }
+
+        // Market regime aggregator (Phase 1.1): periodicky snapshotuje "stav trhu"
+        // — peak distribution, pump rate, win rate — pro adaptivní kalibraci + UI dashboardy.
+        services.AddHostedService<MarketRegimeAggregator>();
 
         // Real pipeline data service — čte z DB (PumpPortal, V1, TokenProfile, V4 sub mgr)
         // a poskytuje UI snapshot DTO. 5s tick refresh.

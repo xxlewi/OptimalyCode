@@ -2,7 +2,12 @@
 @rendermode InteractiveServer
 @inject IPipelineDataService PipelineService
 @inject NavigationManager Nav
+@inject IServiceScopeFactory ScopeFactory
 @implements IDisposable
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.DependencyInjection
+@using OptimalyTrading.Domain.Entities
+@using OptimalyTrading.Infrastructure.Persistence
 @using OptimalyTrading.Web.Helpers
 
 <PageTitle>Prodej — OptimalyTrading</PageTitle>
@@ -46,6 +51,76 @@
                 </div>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- ===== PERFORMANCE BREAKDOWN (Phase 1.3) ===== -->
+<div class="card pipe-card mb-3" style="border:1px solid rgba(13,110,253,0.4)">
+    <div class="card-header py-2 d-flex flex-wrap align-items-center gap-2">
+        <strong>📈 Performance Breakdown</strong>
+        <HelpIcon Text="Win rate per FinalScore bucket — kde má naše scoring opravdu edge. Win rate = % uzavřených pozic s pozitivním realized PnL. Pokud nějaký bucket má nízký win rate ale vysoký count, threshold je špatně. Per-hour breakdown ukáže kdy je trh nejmilejší našemu signálu." />
+        <span class="ms-auto small text-muted">posledních 30 dní</span>
+    </div>
+    <div class="card-body py-2">
+        @if (_perfBuckets.Count == 0)
+        {
+            <div class="text-muted small text-center py-2">Zatím nemám uzavřené pozice — počkej na první close (TP3 / SL / time-exit).</div>
+        }
+        else
+        {
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <h5 class="small text-muted mb-1">Win rate per FinalScore bucket</h5>
+                    <table class="table table-sm table-vcenter mb-0 small">
+                        <thead>
+                            <tr class="text-muted">
+                                <th>Bucket</th>
+                                <th class="text-end">Closed</th>
+                                <th class="text-end">Wins</th>
+                                <th class="text-end">Win %</th>
+                                <th class="text-end">Avg PnL $</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var b in _perfBuckets)
+                            {
+                                <tr>
+                                    <td><strong>@b.BucketLabel</strong></td>
+                                    <td class="text-end font-monospace">@b.Closed</td>
+                                    <td class="text-end font-monospace text-green">@b.Winners</td>
+                                    <td class="text-end fw-bold @(b.WinRatePct >= 50 ? "text-green" : b.WinRatePct >= 30 ? "text-yellow" : "text-red")">@b.WinRatePct.ToString("0")%</td>
+                                    <td class="text-end font-monospace @(b.AvgPnLUsd > 0 ? "text-green" : b.AvgPnLUsd < 0 ? "text-red" : "text-muted")">@(b.AvgPnLUsd >= 0 ? "+" : "")@b.AvgPnLUsd.ToString("0.00")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <h5 class="small text-muted mb-1">Outcome distribuce</h5>
+                    <table class="table table-sm table-vcenter mb-0 small">
+                        <thead>
+                            <tr class="text-muted">
+                                <th>Outcome</th>
+                                <th class="text-end">Count</th>
+                                <th class="text-end">Avg PnL $</th>
+                                <th class="text-end">Total PnL $</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var o in _perfOutcomes)
+                            {
+                                <tr>
+                                    <td>@o.Label</td>
+                                    <td class="text-end font-monospace">@o.Count</td>
+                                    <td class="text-end font-monospace @(o.AvgPnL > 0 ? "text-green" : o.AvgPnL < 0 ? "text-red" : "text-muted")">@(o.AvgPnL >= 0 ? "+" : "")@o.AvgPnL.ToString("0.00")</td>
+                                    <td class="text-end font-monospace fw-bold @(o.TotalPnL > 0 ? "text-green" : o.TotalPnL < 0 ? "text-red" : "text-muted")">@(o.TotalPnL >= 0 ? "+" : "")@o.TotalPnL.ToString("0.00")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
     </div>
 </div>
 
@@ -253,17 +328,86 @@
     private decimal _avgMulti;
     private double _winRate;
     private int _alertsCount;
+    private List<PerformanceBucketRow> _perfBuckets = new();
+    private List<PerformanceOutcomeRow> _perfOutcomes = new();
 
-    protected override void OnInitialized()
+    private sealed record PerformanceBucketRow(string BucketLabel, int Closed, int Winners, decimal WinRatePct, decimal AvgPnLUsd);
+    private sealed record PerformanceOutcomeRow(string Label, int Count, decimal AvgPnL, decimal TotalPnL);
+
+    protected override async Task OnInitializedAsync()
     {
         Refresh();
         PipelineService.OnPipelineUpdated += HandleUpdated;
+        await LoadPerformanceAsync();
     }
 
     private async void HandleUpdated()
     {
         Refresh();
+        await LoadPerformanceAsync();
         await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadPerformanceAsync()
+    {
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+            var since = DateTime.UtcNow.AddDays(-30);
+
+            // Win rate per FinalScore bucket — JOIN positions s decision_logs.
+            var rows = await (from p in db.Positions
+                              join d in db.DecisionLogs on p.DecisionLogId equals d.Id
+                              where p.ClosedAtUtc != null && p.ClosedAtUtc >= since
+                              select new { d.FinalScore, p.RealizedPnLUsd }).ToListAsync();
+            string Label(int s) => s switch
+            {
+                >= 100 => "100+",
+                >= 90 => "90-99",
+                >= 75 => "75-89",
+                >= 60 => "60-74",
+                >= 40 => "40-59",
+                _ => "<40"
+            };
+            _perfBuckets = rows
+                .GroupBy(r => Label(r.FinalScore))
+                .Select(g =>
+                {
+                    var closed = g.Count();
+                    var wins = g.Count(x => x.RealizedPnLUsd > 0);
+                    var winPct = closed > 0 ? Math.Round(100m * wins / closed, 2) : 0m;
+                    var avg = closed > 0 ? Math.Round(g.Average(x => x.RealizedPnLUsd), 4) : 0m;
+                    return new PerformanceBucketRow(g.Key, closed, wins, winPct, avg);
+                })
+                .OrderByDescending(b => b.BucketLabel switch { "100+" => 6, "90-99" => 5, "75-89" => 4, "60-74" => 3, "40-59" => 2, _ => 1 })
+                .ToList();
+
+            // Outcome distribuce — TP1/TP2/TP3/SL/time-exit, agg PnL.
+            var outcomes = await db.Positions
+                .Where(p => p.ClosedAtUtc != null && p.ClosedAtUtc >= since)
+                .Select(p => new { p.TakeProfit1Hit, p.TakeProfit2Hit, p.TakeProfit3Hit, p.StopLossHit, p.Notes, p.RealizedPnLUsd })
+                .ToListAsync();
+            string OutcomeLabel(bool tp1, bool tp2, bool tp3, bool sl, string? notes)
+            {
+                if (sl && (notes?.Contains("time-exit") ?? false)) return "⏱ Time exit";
+                if (sl) return "🛑 Stop loss";
+                if (tp3) return "🚀 TP3 (full)";
+                if (tp2) return "✅ TP2 (partial)";
+                if (tp1) return "✅ TP1 (partial)";
+                return "📋 Other";
+            }
+            _perfOutcomes = outcomes
+                .GroupBy(o => OutcomeLabel(o.TakeProfit1Hit, o.TakeProfit2Hit, o.TakeProfit3Hit, o.StopLossHit, o.Notes))
+                .Select(g => new PerformanceOutcomeRow(
+                    g.Key,
+                    g.Count(),
+                    Math.Round(g.Average(x => x.RealizedPnLUsd), 4),
+                    Math.Round(g.Sum(x => x.RealizedPnLUsd), 2)))
+                .OrderByDescending(o => o.TotalPnL)
+                .ToList();
+        }
+        catch (Exception ex) { Console.Error.WriteLine($"[Positions] Performance load failed: {ex.Message}"); }
     }
 
     private void Refresh()

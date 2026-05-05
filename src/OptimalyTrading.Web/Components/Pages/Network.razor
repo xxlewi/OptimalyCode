@@ -11,6 +11,60 @@
 
 <PageTitle>Síť — OptimalyTrading</PageTitle>
 
+<!-- ===== MARKET REGIME CARD (Phase 1.3) ===== -->
+<div class="card pipe-card mt-3 mb-3" style="border:1px solid rgba(13,110,253,0.4)">
+    <div class="card-header py-2 d-flex flex-wrap align-items-center gap-2">
+        <strong>🌡 Market Regime</strong>
+        <HelpIcon Text="Rolling stats jak se trh chová napříč různými okny. Detection rate = kolik tokenů/h. Pump rate = kolik V4 verdikt skončilo Pump. Peak P50/P75/P90 = distribuce úspěšných pumps. Slouží jako vstup pro adaptivní kalibrování prahů — pokud P50 peak je 1.6×, naše TP1 (1.5×) je správně, pokud je P50 peak 2.5×, TP1 by měl být nahoru." />
+        <span class="ms-auto small text-muted">aktualizace každých 15 min</span>
+    </div>
+    <div class="card-body py-2">
+        @if (_regimes.Count == 0)
+        {
+            <div class="text-muted small text-center py-2">Worker zatím netiknul (initial delay 2 min). Zkus refresh za chvíli.</div>
+        }
+        else
+        {
+            <table class="table table-sm table-vcenter mb-0 small">
+                <thead>
+                    <tr class="text-muted">
+                        <th>Okno</th>
+                        <th class="text-end">Tokens detect</th>
+                        <th class="text-end" title="V1/V2/V3 unique mints checked v okně">V1/V2/V3</th>
+                        <th class="text-end" title="V4 raw checks / s outcome verdiktem">V4 / valid</th>
+                        <th class="text-end text-green" title="Kolik % validovaných V4 skončilo Pump (+30%)">Pump %</th>
+                        <th class="text-end text-red" title="Kolik % skončilo dead-dump (token bez liquidity)">Dead %</th>
+                        <th class="text-end" title="P50 (median) peak multiplier napříč Pump/Neutral verdikty">P50 peak</th>
+                        <th class="text-end" title="P75 peak multiplier">P75</th>
+                        <th class="text-end" title="P90 peak multiplier">P90</th>
+                        <th class="text-end" title="Pozice uzavřené v okně / win rate">Closed / Win%</th>
+                        <th class="text-end" title="Realizovaný P&L v okně">P&amp;L $</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in _regimes.OrderBy(x => x.WindowHours))
+                    {
+                        var label = r.WindowHours switch { 1 => "1h", 6 => "6h", 24 => "24h", 168 => "7d", _ => $"{r.WindowHours}h" };
+                        <tr>
+                            <td><strong>@label</strong></td>
+                            <td class="text-end font-monospace">@r.TokensDetected.ToString("N0")</td>
+                            <td class="text-end font-monospace text-muted">@r.V1Checked / @r.V2Checked / @r.V3Checked</td>
+                            <td class="text-end font-monospace">@r.V4Checked / <span class="@(r.V4Validated > 50 ? "text-green" : "text-yellow")">@r.V4Validated</span></td>
+                            <td class="text-end @(r.PumpRatePct >= 5 ? "text-green fw-bold" : r.PumpRatePct >= 1 ? "text-yellow" : "text-muted")">@r.PumpRatePct.ToString("0.0")%</td>
+                            <td class="text-end @(r.DeadDumpRatePct >= 80 ? "text-red fw-bold" : "text-muted")">@r.DeadDumpRatePct.ToString("0.0")%</td>
+                            <td class="text-end font-monospace @(r.PeakMultiP50 >= 1.5m ? "text-green" : "text-muted")">@r.PeakMultiP50.ToString("0.00")×</td>
+                            <td class="text-end font-monospace @(r.PeakMultiP75 >= 2.5m ? "text-green" : "text-muted")">@r.PeakMultiP75.ToString("0.00")×</td>
+                            <td class="text-end font-monospace @(r.PeakMultiP90 >= 5m ? "text-green fw-bold" : "text-muted")">@r.PeakMultiP90.ToString("0.00")×</td>
+                            <td class="text-end small">@r.PositionsClosed / <span class="@(r.PositionWinRatePct >= 50 ? "text-green" : r.PositionWinRatePct >= 30 ? "text-yellow" : "text-red")">@r.PositionWinRatePct.ToString("0")%</span></td>
+                            <td class="text-end font-monospace @(r.RealizedPnLUsd > 0 ? "text-green" : r.RealizedPnLUsd < 0 ? "text-red" : "text-muted")">@(r.RealizedPnLUsd >= 0 ? "+" : "")@r.RealizedPnLUsd.ToString("0.00")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
 <!-- ===== STATS BAR ===== -->
 <div class="card stats-bar mt-3 mb-3">
     <div class="card-body py-2">
@@ -472,6 +526,7 @@ else
     private Dictionary<string, int> _walletCat = new();
     private PipelineCoverage _pipeline = new();
     private List<DevTrackRecordRow> _topDevs = new();
+    private List<MarketRegimeSnapshotEntity> _regimes = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -550,6 +605,10 @@ else
         // 10) Top Devs.
         try { _topDevs = await ComputeTopDevsAsync(ScopeFactory); }
         catch (Exception ex) { Console.Error.WriteLine($"[Network /sit] Top Devs failed: {ex.Message}"); }
+
+        // 11) Market regime — latest snapshot per okno.
+        try { _regimes = await LoadLatestRegimesAsync(ScopeFactory); }
+        catch (Exception ex) { Console.Error.WriteLine($"[Network /sit] Market regime failed: {ex.Message}"); }
 
         _loading = false;
         StateHasChanged();
@@ -796,6 +855,19 @@ else
                 new("V6 Social",         v6,             "DexScreener API check")
             }
         };
+    }
+
+    private static async Task<List<MarketRegimeSnapshotEntity>> LoadLatestRegimesAsync(IServiceScopeFactory scopeFactory)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IMarketRegimeRepository>();
+        var result = new List<MarketRegimeSnapshotEntity>();
+        foreach (var w in new[] { 1, 6, 24, 168 })
+        {
+            var s = await repo.GetLatestAsync(w);
+            if (s != null) result.Add(s);
+        }
+        return result;
     }
 
     private static async Task<List<DevTrackRecordRow>> ComputeTopDevsAsync(IServiceScopeFactory scopeFactory)

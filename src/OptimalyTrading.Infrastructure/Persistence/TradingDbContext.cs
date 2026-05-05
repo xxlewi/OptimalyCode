@@ -23,6 +23,7 @@ public sealed class TradingDbContext : DbContext
     public DbSet<NarrativeStateEntity> NarrativeStates => Set<NarrativeStateEntity>();
     public DbSet<DecisionLogEntity> DecisionLogs => Set<DecisionLogEntity>();
     public DbSet<PositionEntity> Positions => Set<PositionEntity>();
+    public DbSet<MarketRegimeSnapshotEntity> MarketRegimeSnapshots => Set<MarketRegimeSnapshotEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -46,7 +47,30 @@ public sealed class TradingDbContext : DbContext
         ConfigureNarrativeStates(modelBuilder);
         ConfigureDecisionLogs(modelBuilder);
         ConfigurePositions(modelBuilder);
+        ConfigureMarketRegimeSnapshots(modelBuilder);
         base.OnModelCreating(modelBuilder);
+    }
+
+    private static void ConfigureMarketRegimeSnapshots(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<MarketRegimeSnapshotEntity>(b =>
+        {
+            b.ToTable("market_regime_snapshots");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.SnapshotAtUtc).IsRequired();
+            b.Property(x => x.WindowHours).IsRequired();
+            b.Property(x => x.PeakMultiP50).HasPrecision(18, 4);
+            b.Property(x => x.PeakMultiP75).HasPrecision(18, 4);
+            b.Property(x => x.PeakMultiP90).HasPrecision(18, 4);
+            b.Property(x => x.PeakMultiMax).HasPrecision(18, 4);
+            b.Property(x => x.PumpRatePct).HasPrecision(8, 2);
+            b.Property(x => x.DeadDumpRatePct).HasPrecision(8, 2);
+            b.Property(x => x.PositionWinRatePct).HasPrecision(8, 2);
+            b.Property(x => x.RealizedPnLUsd).HasPrecision(18, 4);
+            b.Property(x => x.RawJson).HasColumnType("jsonb");
+            // Index pro chronologické queries (UI per-window timeline).
+            b.HasIndex(x => new { x.WindowHours, x.SnapshotAtUtc });
+        });
     }
 
     private static void ConfigurePositions(ModelBuilder modelBuilder)

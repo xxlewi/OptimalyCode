@@ -118,6 +118,120 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.ToTable("decision_logs", (string)null);
                 });
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.MarketRegimeSnapshotEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("DeadDumpRatePct")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<int>("DecisionsBuy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DecisionsLogged")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DecisionsStrongBuy")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DecisionsWatch")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PeakMultiMax")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("PeakMultiP50")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("PeakMultiP75")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("PeakMultiP90")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("PositionWinRatePct")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<int>("PositionsClosed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PositionsWinners")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PumpRatePct")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<string>("RawJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<decimal>("RealizedPnLUsd")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<int>("SampleSize")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("SnapshotAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TokensDetected")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V1Checked")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V1Passed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V2Checked")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V3Checked")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4Checked")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4DumpCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4NeutralCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4PumpCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4Validated")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V5Checked")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V6Checked")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WindowHours")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WindowHours", "SnapshotAtUtc");
+
+                    b.ToTable("market_regime_snapshots", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.NarrativeStateEntity", b =>
                 {
                     b.Property<long>("Id")
