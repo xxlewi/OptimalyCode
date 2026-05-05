@@ -19,4 +19,18 @@ public interface IPumpPortalEventRepository
     /// </summary>
     Task<(int PastTokensCount, int PumpCount, decimal AvgPeakMultiplier)> GetDevHistoryAsync(
         string devWallet, string excludeMint, CancellationToken ct = default);
+
+    /// <summary>
+    /// Phase 8.3 Reputation Gate bulk loader — najde dev wallets s history (≥minTokens unique mints,
+    /// ≥minPumps z nich měly Pump outcome, AvgPeakMultiplier ≥ minAvgPeak). Single in-memory aggregation
+    /// nad 2 GROUP BY queries (events + V4 outcomes). Cache se v ReputationGateStrategy refreshuje 5min.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, TrustedDevStats>> GetTrustedDevWalletsAsync(
+        int minTokens,
+        int minPumps,
+        decimal minAvgPeakMultiplier,
+        CancellationToken ct = default);
 }
+
+/// <summary>Aggregated stats per trusted dev wallet pro Phase 8.3 Reputation Gate.</summary>
+public sealed record TrustedDevStats(int PastTokensCount, int PumpCount, decimal AvgPeakMultiplier);

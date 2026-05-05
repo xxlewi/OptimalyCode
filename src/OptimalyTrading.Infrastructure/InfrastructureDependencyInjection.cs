@@ -63,6 +63,12 @@ public static class InfrastructureDependencyInjection
         services.AddSingleton<IStrategy>(sp => sp.GetRequiredService<SmartMoneyFollowStrategy>());
         services.AddHostedService(sp => sp.GetRequiredService<SmartMoneyFollowStrategy>());
 
+        // Phase 8.3 Reputation Gate strategy — trusted creator launchne nový mint → BUY.
+        services.Configure<ReputationGateOptions>(configuration.GetSection(ReputationGateOptions.SectionName));
+        services.AddSingleton<ReputationGateStrategy>();
+        services.AddSingleton<IStrategy>(sp => sp.GetRequiredService<ReputationGateStrategy>());
+        services.AddHostedService(sp => sp.GetRequiredService<ReputationGateStrategy>());
+
         // Phase 7 Alerts (Discord webhook + Telegram bot) — singleton HttpClient pro lehkou
         // POST koncovku, oba kanály opt-in přes appsettings (Alerts:Discord:Enabled, Alerts:Telegram:Enabled).
         services.Configure<AlertOptions>(configuration.GetSection(AlertOptions.SectionName));

@@ -6,6 +6,7 @@ using OptimalyTrading.Application.Models;
 using OptimalyTrading.Domain.Entities;
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Threading.Channels;
 using Websocket.Client;
 
 namespace OptimalyTrading.Infrastructure.PumpPortal;
@@ -25,6 +26,8 @@ public sealed class PumpPortalClient : BackgroundService, IPumpPortalClient
     private readonly ConcurrentDictionary<string, byte> _seenSignatures = new();
     private readonly ConcurrentQueue<string> _seenSigOrder = new();
     private readonly ConcurrentQueue<RawMessageDto> _recent = new();
+    private readonly List<ChannelWriter<PumpPortalCreateEventEntity>> _createSubscribers = new();
+    private readonly Lock _createSubscribersLock = new();
     private WebsocketClient? _client;
     private string _state = "Disconnected";
     private int _totalReceived;
@@ -51,6 +54,38 @@ public sealed class PumpPortalClient : BackgroundService, IPumpPortalClient
 
     public IReadOnlyList<RawMessageDto> GetRecentMessages(int max = 100) =>
         _recent.Reverse().Take(max).ToList();
+
+    public IAsyncEnumerable<PumpPortalCreateEventEntity> SubscribeCreateEventsAsync(CancellationToken ct = default)
+    {
+        // 256 stačí — create events jsou max ~5/s v peak (vs 1000+/s trades).
+        var ch = Channel.CreateBounded<PumpPortalCreateEventEntity>(
+            new BoundedChannelOptions(256)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleReader = true,
+                SingleWriter = true
+            });
+
+        lock (_createSubscribersLock) _createSubscribers.Add(ch.Writer);
+        ct.Register(() =>
+        {
+            lock (_createSubscribersLock) _createSubscribers.Remove(ch.Writer);
+            ch.Writer.TryComplete();
+        });
+
+        return ch.Reader.ReadAllAsync(ct);
+    }
+
+    private void BroadcastCreateEvent(PumpPortalCreateEventEntity entity)
+    {
+        ChannelWriter<PumpPortalCreateEventEntity>[] snapshot;
+        lock (_createSubscribersLock)
+        {
+            if (_createSubscribers.Count == 0) return;
+            snapshot = _createSubscribers.ToArray();
+        }
+        foreach (var w in snapshot) w.TryWrite(entity);
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -138,6 +173,10 @@ public sealed class PumpPortalClient : BackgroundService, IPumpPortalClient
 
         entity.ReceivedAtUtc = receivedAtUtc.UtcDateTime;
         entity.RawJson = json;
+
+        // Phase 8.3+: fan-out PŘED persist (čerstvost > durability) — Reputation Gate
+        // potřebuje signál okamžitě, DB write trvá 5-50ms.
+        BroadcastCreateEvent(entity);
 
         try
         {

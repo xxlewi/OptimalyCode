@@ -51,6 +51,63 @@ public sealed class PumpPortalEventRepository : IPumpPortalEventRepository
     public Task<int> CountByDevWalletSinceAsync(string devWallet, DateTime sinceUtc, CancellationToken ct = default) =>
         _db.PumpPortalCreateEvents.CountAsync(e => e.TraderPublicKey == devWallet && e.ReceivedAtUtc >= sinceUtc, ct);
 
+    public async Task<IReadOnlyDictionary<string, TrustedDevStats>> GetTrustedDevWalletsAsync(
+        int minTokens,
+        int minPumps,
+        decimal minAvgPeakMultiplier,
+        CancellationToken ct = default)
+    {
+        // Krok 1: distinct (dev, mint) — žádný .Distinct() per dev, projedeme in-memory.
+        var distinctDevMints = await _db.PumpPortalCreateEvents
+            .GroupBy(e => new { e.TraderPublicKey, e.Mint })
+            .Select(g => new { Dev = g.Key.TraderPublicKey, Mint = g.Key.Mint })
+            .ToListAsync(ct);
+
+        // Filtr na devs s ≥ minTokens past mints.
+        var devToMints = distinctDevMints
+            .GroupBy(x => x.Dev)
+            .Where(g => g.Count() >= minTokens && !string.IsNullOrEmpty(g.Key))
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Mint).ToList());
+
+        if (devToMints.Count == 0) return new Dictionary<string, TrustedDevStats>();
+
+        // Krok 2: V4 outcomes pro všechny relevantní mints (1 query, IN clause).
+        var allMints = devToMints.Values.SelectMany(m => m).Distinct().ToList();
+        var outcomes = await _db.V4VelocityChecks
+            .Where(c => allMints.Contains(c.Mint) && c.OutcomeMcDeltaPct1h.HasValue)
+            .GroupBy(c => c.Mint)
+            .Select(g => new
+            {
+                Mint = g.Key,
+                MaxDelta = g.Max(c => c.OutcomeMcDeltaPct1h!.Value),
+                AnyPump = g.Any(c => c.OutcomeStatus1h == 1)
+            })
+            .ToDictionaryAsync(x => x.Mint, ct);
+
+        // Krok 3: agregace per dev — pumpCount + avgPeak. Filtr na (≥minPumps, ≥minAvgPeak).
+        var trusted = new Dictionary<string, TrustedDevStats>(StringComparer.Ordinal);
+        foreach (var (dev, mints) in devToMints)
+        {
+            var devOutcomes = mints
+                .Select(m => outcomes.TryGetValue(m, out var o) ? o : null)
+                .Where(o => o != null)
+                .ToList();
+
+            if (devOutcomes.Count == 0) continue;
+
+            var pumpCount = devOutcomes.Count(o => o!.AnyPump);
+            var multipliers = devOutcomes.Select(o => 1m + o!.MaxDelta / 100m).ToList();
+            var avgPeak = multipliers.Average();
+
+            if (pumpCount >= minPumps && avgPeak >= minAvgPeakMultiplier)
+            {
+                trusted[dev] = new TrustedDevStats(mints.Count, pumpCount, avgPeak);
+            }
+        }
+
+        return trusted;
+    }
+
     public async Task<(int PastTokensCount, int PumpCount, decimal AvgPeakMultiplier)> GetDevHistoryAsync(
         string devWallet, string excludeMint, CancellationToken ct = default)
     {
