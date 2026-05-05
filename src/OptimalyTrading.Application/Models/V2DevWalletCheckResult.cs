@@ -15,4 +15,13 @@ public sealed class V2DevWalletCheckResult
     public string? Notes { get; init; }
     public int DurationMs { get; init; }
     public DateTime CheckedAtUtc { get; init; } = DateTime.UtcNow;
+
+    /// <summary>Phase D: Avg peak multiplier dev's past tokens (z V4 outcomes). 0 = no data.</summary>
+    public decimal DevAvgPeakMultiplier { get; init; }
+
+    /// <summary>Phase D: Pump count z dev's past tokens (V4 OutcomeStatus1h = 1).</summary>
+    public int DevPastPumpCount { get; init; }
+
+    /// <summary>Phase D: Total past tokens by tento dev (z PumpPortalCreateEvents, distinct mints).</summary>
+    public int DevPastTokensCount { get; init; }
 }

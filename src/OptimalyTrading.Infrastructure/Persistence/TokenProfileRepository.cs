@@ -70,6 +70,7 @@ public sealed class TokenProfileRepository : ITokenProfileRepository
                 ent.ClusterMembersBought = pf.ClusterMembersBought;
                 ent.SimilarTokensCount = pf.SimilarTokensCount;
                 ent.SimilarPumpedTokensCount = pf.SimilarPumpedTokensCount;
+                ent.ClusterPumpHistoryScore = pf.ClusterPumpHistoryScore;
                 ent.NarrativeCategory = pf.NarrativeCategory;
                 ent.NarrativeMultiplier = pf.NarrativeMultiplier;
                 ent.Subtotal = pf.Subtotal;

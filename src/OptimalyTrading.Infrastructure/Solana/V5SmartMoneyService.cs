@@ -31,6 +31,7 @@ public sealed class V5SmartMoneyService : IV5SmartMoneyService
     private readonly IWalletCoBuyerRepository _coBuyerRepo;
     private readonly ITokenSimilarityRepository _similarityRepo;
     private readonly IWalletFunderRepository _funderRepo;
+    private readonly IWalletPerformanceRepository _perfRepo;
     private readonly ILogger<V5SmartMoneyService> _logger;
 
     public V5SmartMoneyService(
@@ -39,6 +40,7 @@ public sealed class V5SmartMoneyService : IV5SmartMoneyService
         IWalletCoBuyerRepository coBuyerRepo,
         ITokenSimilarityRepository similarityRepo,
         IWalletFunderRepository funderRepo,
+        IWalletPerformanceRepository perfRepo,
         ILogger<V5SmartMoneyService> logger)
     {
         _db = db;
@@ -46,6 +48,7 @@ public sealed class V5SmartMoneyService : IV5SmartMoneyService
         _coBuyerRepo = coBuyerRepo;
         _similarityRepo = similarityRepo;
         _funderRepo = funderRepo;
+        _perfRepo = perfRepo;
         _logger = logger;
     }
 
@@ -130,12 +133,33 @@ public sealed class V5SmartMoneyService : IV5SmartMoneyService
                 }
             }
 
+            // === Phase A: Performance-weighted smart score ===
+            // Pro každý smart hit (KOL/Whale/SM/Sniper, ne Developer) lookup PerformanceScore
+            // a vážíme cluster avg. Wallet s perf 80 váží 8× víc než wallet s perf 10.
+            int weightedSmartScore = 0;
+            if (totalSmart > 0)
+            {
+                var perfMap = await _perfRepo.GetMapAsync(ct);
+                var nonDevHits = smartHits.Where(h => h.Category != (int)SmartWalletCategory.Developer).ToList();
+                var perfScores = nonDevHits
+                    .Select(h => perfMap.TryGetValue(h.Address, out var p) ? p.PerformanceScore : 0)
+                    .ToList();
+                weightedSmartScore = perfScores.Count > 0 ? (int)perfScores.Average() : 0;
+            }
+
             // === Apply network adjustments ===
             var adjustedScore = baseScore;
             if (clusterMembers >= 5) { adjustedScore += 3; signal |= V5Signal.StrongClusterBuying; }
             else if (clusterMembers >= 3) { adjustedScore += 2; signal |= V5Signal.ClusterBuying; }
             if (similarPumps > 0) { adjustedScore += 2; signal |= V5Signal.PumpFollowSignal; }
             if (rugRingPenalty > 0) adjustedScore -= 3;
+
+            // Performance-weighted bonus per quality smart cluster (only when 2+ smart buyers).
+            if (totalSmart >= 2)
+            {
+                if (weightedSmartScore >= 75) { adjustedScore += 2; signal |= V5Signal.ElitePerfCluster; }
+                else if (weightedSmartScore >= 50) { adjustedScore += 1; signal |= V5Signal.HighPerfCluster; }
+            }
 
             var score = Math.Clamp(adjustedScore, 0, 10);
 
@@ -159,7 +183,8 @@ public sealed class V5SmartMoneyService : IV5SmartMoneyService
                 Score = score,
                 Signal = signal,
                 DurationMs = (int)sw.ElapsedMilliseconds,
-                SmartBuyerAddresses = smartHits.Select(h => h.Address).ToList()
+                SmartBuyerAddresses = smartHits.Select(h => h.Address).ToList(),
+                WeightedSmartScore = weightedSmartScore
             };
         }
         catch (Exception ex)

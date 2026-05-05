@@ -121,7 +121,8 @@ public sealed class V5SmartMoneyWorker : BackgroundService
                     Score = result.Score,
                     Signal = (int)result.Signal,
                     Notes = result.Notes,
-                    DurationMs = result.DurationMs
+                    DurationMs = result.DurationMs,
+                    WeightedSmartScore = result.WeightedSmartScore
                 };
                 await repo.AddAsync(entity, ct);
                 checkedCount++;

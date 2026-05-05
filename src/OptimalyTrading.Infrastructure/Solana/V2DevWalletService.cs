@@ -152,6 +152,38 @@ public sealed class V2DevWalletService : IV2DevWalletService
             // 3) Score calculation s tunitelnymi thresholds.
             var score = CalculateScore(totalTokens, recent24h, walletAge, solBalance, ref fail, _thresholds);
 
+            // === Phase D: Dev reputation history adjustment ===
+            // Lookup past tokens dev walletu + V4 outcomes → avg peak multiplier.
+            // Verified successful dev (3+ past, avg peak ≥ 5×): +2 score.
+            // Proven serial dumper (5+ past, avg peak < 1.5×): -3 score.
+            decimal devAvgPeak = 0m;
+            int devPastPumps = 0;
+            int devPastCount = 0;
+            try
+            {
+                var (pastCount, pumpCount, avgPeak) = await _eventRepo.GetDevHistoryAsync(devWallet, mint, ct);
+                devPastCount = pastCount;
+                devPastPumps = pumpCount;
+                devAvgPeak = avgPeak;
+
+                if (pastCount >= 3 && avgPeak >= 5m)
+                {
+                    score = Math.Min(10, score + 2);
+                    fail |= V2FailReason.SuccessfulDevHistory;
+                    notes.Add($"successful dev ({pumpCount}/{pastCount} pumps, avg peak {avgPeak:0.0}×)");
+                }
+                else if (pastCount >= 5 && avgPeak < 1.5m && avgPeak > 0m)
+                {
+                    score = Math.Max(0, score - 3);
+                    fail |= V2FailReason.PoorDevHistory;
+                    notes.Add($"poor dev history ({pastCount} tokens, avg peak {avgPeak:0.0}×)");
+                }
+            }
+            catch (Exception devHistEx)
+            {
+                _logger.LogDebug(devHistEx, "Dev history lookup failed for {Dev}", devWallet);
+            }
+
             sw.Stop();
 
             return new V2DevWalletCheckResult
@@ -166,7 +198,10 @@ public sealed class V2DevWalletService : IV2DevWalletService
                 FailReasons = fail,
                 Notes = notes.Count > 0 ? string.Join("; ", notes) : null,
                 DurationMs = (int)sw.ElapsedMilliseconds,
-                CheckedAtUtc = DateTime.UtcNow
+                CheckedAtUtc = DateTime.UtcNow,
+                DevAvgPeakMultiplier = devAvgPeak,
+                DevPastPumpCount = devPastPumps,
+                DevPastTokensCount = devPastCount
             };
         }
         catch (Exception ex)

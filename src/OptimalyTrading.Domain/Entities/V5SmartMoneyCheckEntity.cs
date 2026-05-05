@@ -39,4 +39,8 @@ public sealed class V5SmartMoneyCheckEntity
     public string? Notes { get; set; }
 
     public int DurationMs { get; set; }
+
+    /// <summary>Avg PerformanceScore (0-100) napříč smart buyery — Phase A weighting.
+    /// 0 = žádné perf data nebo žádné smart buyers. 50+ = HighPerfCluster bonus, 75+ = Elite.</summary>
+    public int WeightedSmartScore { get; set; }
 }

@@ -231,5 +231,7 @@ public class V2DevWalletServiceFlowTests
         public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(0);
         public Task<int> CountSinceAsync(DateTime sinceUtc, CancellationToken ct = default) => Task.FromResult(0);
         public Task<int> CountByDevWalletSinceAsync(string devWallet, DateTime sinceUtc, CancellationToken ct = default) => Task.FromResult(_recent24h);
+        public Task<(int PastTokensCount, int PumpCount, decimal AvgPeakMultiplier)> GetDevHistoryAsync(string devWallet, string excludeMint, CancellationToken ct = default) =>
+            Task.FromResult<(int, int, decimal)>((0, 0, 0m));
     }
 }

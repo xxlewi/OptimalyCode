@@ -19,6 +19,10 @@ public sealed class V5SmartMoneyCheckResult
 
     /// <summary>Detailní list adres co koupili (pro logging/UI).</summary>
     public IReadOnlyList<string> SmartBuyerAddresses { get; init; } = Array.Empty<string>();
+
+    /// <summary>Avg PerformanceScore (0-100) napříč smart buyery — kvalita clusteru.
+    /// Wallet s perf 80 váží 8× víc než wallet s perf 10. 0 = žádné perf data nebo žádné smart buyers.</summary>
+    public int WeightedSmartScore { get; init; }
 }
 
 /// <summary>V3CheckRequest pro V5 chain — analogie V4.</summary>

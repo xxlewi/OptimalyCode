@@ -65,4 +65,14 @@ public sealed class WalletFunderRepository : IWalletFunderRepository
 
     public Task<WalletFunderEdgeEntity?> GetFunderForAsync(string wallet, CancellationToken ct = default) =>
         _db.WalletFunderEdges.FirstOrDefaultAsync(e => e.FundedWallet == wallet, ct);
+
+    public async Task<IReadOnlyDictionary<string, string>> GetFundersForAsync(IReadOnlyList<string> wallets, CancellationToken ct = default)
+    {
+        if (wallets.Count == 0) return new Dictionary<string, string>();
+        var rows = await _db.WalletFunderEdges
+            .Where(e => wallets.Contains(e.FundedWallet) && e.Error == null && !string.IsNullOrEmpty(e.FunderWallet))
+            .Select(e => new { e.FundedWallet, e.FunderWallet })
+            .ToListAsync(ct);
+        return rows.ToDictionary(r => r.FundedWallet, r => r.FunderWallet);
+    }
 }

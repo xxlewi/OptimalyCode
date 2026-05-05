@@ -273,6 +273,10 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.Notes).HasMaxLength(512);
             b.Property(x => x.Score).IsRequired();
             b.Property(x => x.FailReasons).IsRequired();
+            // Phase D: dev reputation history
+            b.Property(x => x.DevAvgPeakMultiplier).HasColumnType("numeric(10,4)").IsRequired();
+            b.Property(x => x.DevPastPumpCount).IsRequired();
+            b.Property(x => x.DevPastTokensCount).IsRequired();
 
             b.HasIndex(x => x.CheckedAtUtc);
             b.HasIndex(x => x.Mint);
@@ -573,6 +577,7 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.ClusterMembersBought).IsRequired();
             b.Property(x => x.SimilarTokensCount).IsRequired();
             b.Property(x => x.SimilarPumpedTokensCount).IsRequired();
+            b.Property(x => x.ClusterPumpHistoryScore).IsRequired();
             // V7 Narrative Rotace
             b.Property(x => x.NarrativeCategory).IsRequired();
             b.Property(x => x.NarrativeMultiplier).HasColumnType("numeric(4,2)").IsRequired();
@@ -609,6 +614,8 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.Signal).IsRequired();
             b.Property(x => x.Notes).HasMaxLength(512);
             b.Property(x => x.DurationMs).IsRequired();
+            // Phase A: weighted smart score (avg PerformanceScore napříč smart buyers).
+            b.Property(x => x.WeightedSmartScore).IsRequired();
 
             b.HasIndex(x => x.CheckedAtUtc);
             b.HasIndex(x => x.Mint);

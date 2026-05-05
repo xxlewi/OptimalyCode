@@ -40,5 +40,11 @@ public enum V2FailReason
     Exception = 1 << 9,
 
     /// <summary>Wallet má >= 1000 lifetime tx — sigs jsou jen poslední 1000, age může být podceněná.</summary>
-    WalletDataIncomplete = 1 << 10
+    WalletDataIncomplete = 1 << 10,
+
+    /// <summary>Dev má 5+ past tokens s avg peak &lt; 1.5× — proven serial dumper (-3).</summary>
+    PoorDevHistory = 1 << 11,
+
+    /// <summary>Dev má 3+ past tokens s avg peak ≥ 5× — verified successful dev (+2).</summary>
+    SuccessfulDevHistory = 1 << 12
 }

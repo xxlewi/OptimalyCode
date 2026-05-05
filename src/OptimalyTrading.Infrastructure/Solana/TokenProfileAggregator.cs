@@ -148,7 +148,21 @@ public sealed class TokenProfileAggregator : BackgroundService
             .ToListAsync(ct);
         var clusterMemberSet = clusterMembers.SelectMany(a => a).ToHashSet();
 
+        // Phase C: Per-wallet sum SharedWinningTokensCount (max přes všechny edges) — historical pump signal.
+        var winHistoryByWallet = (await db.WalletCoBuyerEdges
+                .Where(e => e.SharedWinningTokensCount > 0)
+                .Select(e => new { e.WalletA, e.WalletB, e.SharedWinningTokensCount })
+                .ToListAsync(ct))
+            .SelectMany(e => new[]
+            {
+                new { Wallet = e.WalletA, Wins = e.SharedWinningTokensCount },
+                new { Wallet = e.WalletB, Wins = e.SharedWinningTokensCount }
+            })
+            .GroupBy(x => x.Wallet)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Wins));
+
         var clusterCountByMint = new Dictionary<string, int>();
+        var clusterPumpHistoryByMint = new Dictionary<string, int>();
         foreach (var mint in mints)
         {
             var buyers = await db.TokenTrades
@@ -158,6 +172,10 @@ public sealed class TokenProfileAggregator : BackgroundService
                 .ToListAsync(ct);
             var inCluster = buyers.Count(b => clusterMemberSet.Contains(b));
             clusterCountByMint[mint] = inCluster;
+
+            // Phase C: součet wins history napříč buyery — replication signal.
+            var pumpHistory = buyers.Sum(b => winHistoryByWallet.GetValueOrDefault(b, 0));
+            clusterPumpHistoryByMint[mint] = pumpHistory;
         }
 
         // 8) Similarity counts per mint.
@@ -190,6 +208,7 @@ public sealed class TokenProfileAggregator : BackgroundService
             v5Map.TryGetValue(v1.Mint, out var v5);
             v6Map.TryGetValue(v1.Mint, out var v6);
             clusterCountByMint.TryGetValue(v1.Mint, out var clusterCount);
+            clusterPumpHistoryByMint.TryGetValue(v1.Mint, out var clusterPumpHistory);
             similarCountByMint.TryGetValue(v1.Mint, out var similar);
 
             var pf = new TokenProfileEntity
@@ -229,6 +248,7 @@ public sealed class TokenProfileAggregator : BackgroundService
                 V6HasWebsite = !string.IsNullOrEmpty(v6?.WebsiteUrl),
                 V6Volume24hUsd = v6?.Volume24hUsd,
                 ClusterMembersBought = clusterCount,
+                ClusterPumpHistoryScore = clusterPumpHistory,
                 SimilarTokensCount = similar.total,
                 SimilarPumpedTokensCount = similar.pumpRelated
             };
@@ -350,11 +370,14 @@ public sealed class TokenProfileAggregator : BackgroundService
         var v6Pts = p.V6Score;                            // 0-10
         var subtotal = v2Pts + v3Pts + v4Pts + v5Pts + v6Pts;
 
-        // Network bonus 0-15 (přidaný nad rámec 100 — proven follow-the-money má váhu).
+        // Network bonus 0-30 (přidaný nad rámec 100 — proven follow-the-money má váhu).
         int networkBonus = 0;
         if (p.ClusterMembersBought >= 3) networkBonus += 8;
         else if (p.ClusterMembersBought >= 1) networkBonus += 4;
         if (p.SimilarPumpedTokensCount >= 1) networkBonus += 7;
+        // Phase C: cluster pump history — buyers v cluster s historickými winners.
+        if (p.ClusterPumpHistoryScore >= 10) networkBonus += 15;       // strong replication signal
+        else if (p.ClusterPumpHistoryScore >= 3) networkBonus += 8;    // moderate
         subtotal += networkBonus;
 
         // Hard penalties (rug indicators).
@@ -365,7 +388,7 @@ public sealed class TokenProfileAggregator : BackgroundService
         // Hard bonuses (proven pumping pattern).
         if (p.V4PumpOutcomes >= 2) subtotal += 10;
 
-        subtotal = Math.Clamp(subtotal, 0, 115); // bonus headroom nad 100 pro extra signály
+        subtotal = Math.Clamp(subtotal, 0, 130); // bonus headroom nad 100 (až +30 z cluster wins + similar pumps)
 
         // V7 Narrative multiplier (0.7-1.5). 1.0 = neutral default.
         var multiplier = p.NarrativeMultiplier > 0m ? p.NarrativeMultiplier : 1.0m;
@@ -392,6 +415,7 @@ public sealed class TokenProfileAggregator : BackgroundService
         if (p.V4SmartBuyers >= 2) parts.Add($"v4 smart ({p.V4SmartBuyers})");
         if (p.SimilarPumpedTokensCount > 0) parts.Add($"follows {p.SimilarPumpedTokensCount} pump");
         if (p.ClusterMembersBought >= 3) parts.Add($"cluster ({p.ClusterMembersBought})");
+        if (p.ClusterPumpHistoryScore >= 3) parts.Add($"cluster wins ({p.ClusterPumpHistoryScore})");
         if (p.V3DeveloperSubWallets > 0) parts.Add($"⚠ devSubWallet ({p.V3DeveloperSubWallets})");
         if (p.V4DeveloperBuyers > 0) parts.Add("⚠ dev buying");
         if (p.V4DumpOutcomes > 0) parts.Add($"dump x{p.V4DumpOutcomes}");

@@ -37,5 +37,8 @@ public enum V3FailReason
     SingleWhaleDetected = 1 << 8,
 
     /// <summary>Exception během RPC volání.</summary>
-    Exception = 1 << 9
+    Exception = 1 << 9,
+
+    /// <summary>Top 20 holders ≥3 z nich jsou funded ze stejné funder wallet — sneaky preload pattern (-5).</summary>
+    RugRingFunderPattern = 1 << 10
 }

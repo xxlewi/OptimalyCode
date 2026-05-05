@@ -94,7 +94,10 @@ public sealed class V2DevWalletWorker : BackgroundService
             Score = result.Score,
             FailReasons = (int)result.FailReasons,
             Notes = result.Notes,
-            DurationMs = result.DurationMs
+            DurationMs = result.DurationMs,
+            DevAvgPeakMultiplier = result.DevAvgPeakMultiplier,
+            DevPastPumpCount = result.DevPastPumpCount,
+            DevPastTokensCount = result.DevPastTokensCount
         };
 
         await repo.AddAsync(entity, ct);

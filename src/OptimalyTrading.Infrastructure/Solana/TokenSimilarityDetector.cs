@@ -28,6 +28,8 @@ public sealed class TokenSimilarityDetector : BackgroundService
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromMinutes(60);
     private static readonly TimeSpan TokenRecency = TimeSpan.FromDays(7);
+    /// <summary>Phase E: buyer set se počítá z trades v tomto okně — aktuální narrative shift, ne historie.</summary>
+    private static readonly TimeSpan BuyerWindow = TimeSpan.FromHours(24);
     private const int MinV3Score = 5;
     private const int MinSharedBuyers = 3;     // skip random overlap
     private const decimal MinJaccard = 0.05m;  // 5% overlap minimum
@@ -90,12 +92,15 @@ public sealed class TokenSimilarityDetector : BackgroundService
             .Select(g => new { Mint = g.Key, Outcome = g.Min(c => c.OutcomeStatus1h) })
             .ToDictionaryAsync(x => x.Mint, x => x.Outcome, ct);
 
-        // 3) Per-token buyer set.
+        // 3) Per-token buyer set — Phase E: sliding window 24h místo all-time.
+        // Důvod: similarity má reflektovat aktuální narrative shift (kdo teď kupuje
+        // co teď), ne kdo kupoval před měsícem. Time decay přes window cutoff.
+        var buyerCutoff = DateTime.UtcNow - BuyerWindow;
         var tokenBuyerSet = new Dictionary<string, HashSet<string>>();
         foreach (var mint in relevantMints)
         {
             var buyers = await db.TokenTrades
-                .Where(t => t.Mint == mint && t.TxType == "buy")
+                .Where(t => t.Mint == mint && t.TxType == "buy" && t.ReceivedAtUtc >= buyerCutoff)
                 .Select(t => t.TraderPublicKey)
                 .Distinct()
                 .ToListAsync(ct);

@@ -26,6 +26,7 @@ public sealed class V3HoldersService : IV3HoldersService
     private readonly ISolanaHoldersQuery _holdersQuery;
     private readonly IMintHoldersCache _cache;
     private readonly ISmartWalletRepository _smartWalletRepo;
+    private readonly IWalletFunderRepository _funderRepo;
     private readonly ILogger<V3HoldersService> _logger;
     private readonly V3ScoreThresholds _thresholds;
 
@@ -33,12 +34,14 @@ public sealed class V3HoldersService : IV3HoldersService
         ISolanaHoldersQuery holdersQuery,
         IMintHoldersCache cache,
         ISmartWalletRepository smartWalletRepo,
+        IWalletFunderRepository funderRepo,
         ILogger<V3HoldersService> logger,
         IOptions<SolanaOptions> options)
     {
         _holdersQuery = holdersQuery;
         _cache = cache;
         _smartWalletRepo = smartWalletRepo;
+        _funderRepo = funderRepo;
         _logger = logger;
         _thresholds = options.Value.V3Thresholds;
     }
@@ -168,6 +171,30 @@ public sealed class V3HoldersService : IV3HoldersService
                 if (sniperCount > 0) adjustedScore -= Math.Min(sniperCount, 2);
                 // Dev sub-wallet (sneaky preload — STRONG penalty -3 each, max -5)
                 if (devSubWalletCount > 0) adjustedScore -= Math.Min(devSubWalletCount * 3, 5);
+
+                // === Phase B: Rug ring funder pattern ===
+                // Pokud ≥3 z top 20 holderů jsou financovány ze stejné funder wallet
+                // → sneaky preload through proxy walletů. Strong penalty.
+                var holderAddresses = topHolders
+                    .Where(h => !h.IsDeveloperWallet && !h.IsBondingCurve)
+                    .Select(h => h.OwnerAddress)
+                    .ToList();
+                if (holderAddresses.Count >= 3)
+                {
+                    var funderMap = await _funderRepo.GetFundersForAsync(holderAddresses, ct);
+                    if (funderMap.Count >= 3)
+                    {
+                        var maxRingSize = funderMap.Values
+                            .GroupBy(f => f)
+                            .Max(g => g.Count());
+                        if (maxRingSize >= 3)
+                        {
+                            adjustedScore -= 5;
+                            fail |= V3FailReason.RugRingFunderPattern;
+                            notes.Add($"rug-ring funder pattern ({maxRingSize}/{holderAddresses.Count} top holders shared funder)");
+                        }
+                    }
+                }
             }
             adjustedScore = Math.Clamp(adjustedScore, 0, 10);
 

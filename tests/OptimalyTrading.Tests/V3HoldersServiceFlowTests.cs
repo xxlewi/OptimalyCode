@@ -17,6 +17,7 @@ public class V3HoldersServiceFlowTests
             new FakeHoldersQuery(holders, supply),
             new MintHoldersCache(),
             new FakeSmartWalletRepository(),
+            new FakeFunderRepository(),
             NullLogger<V3HoldersService>.Instance,
             Options.Create(new SolanaOptions()));
 
@@ -134,5 +135,19 @@ public class V3HoldersServiceFlowTests
         public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(0);
         public Task AddAsync(OptimalyTrading.Domain.Entities.SmartWalletEntity entity, CancellationToken ct = default) => Task.CompletedTask;
         public Task UpdateLastSeenAsync(string address, DateTime seenAtUtc, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class FakeFunderRepository : IWalletFunderRepository
+    {
+        public Task<int> CountAsync(CancellationToken ct = default) => Task.FromResult(0);
+        public Task<IReadOnlyList<string>> GetUntrackedWalletsAsync(IReadOnlyList<string> candidates, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public Task UpsertAsync(OptimalyTrading.Domain.Entities.WalletFunderEdgeEntity edge, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyDictionary<string, int>> DetectRugRingFundersAsync(int minRingSize, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, int>>(new Dictionary<string, int>());
+        public Task<OptimalyTrading.Domain.Entities.WalletFunderEdgeEntity?> GetFunderForAsync(string wallet, CancellationToken ct = default) =>
+            Task.FromResult<OptimalyTrading.Domain.Entities.WalletFunderEdgeEntity?>(null);
+        public Task<IReadOnlyDictionary<string, string>> GetFundersForAsync(IReadOnlyList<string> wallets, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
     }
 }

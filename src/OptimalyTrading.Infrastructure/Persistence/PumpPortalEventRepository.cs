@@ -50,4 +50,37 @@ public sealed class PumpPortalEventRepository : IPumpPortalEventRepository
 
     public Task<int> CountByDevWalletSinceAsync(string devWallet, DateTime sinceUtc, CancellationToken ct = default) =>
         _db.PumpPortalCreateEvents.CountAsync(e => e.TraderPublicKey == devWallet && e.ReceivedAtUtc >= sinceUtc, ct);
+
+    public async Task<(int PastTokensCount, int PumpCount, decimal AvgPeakMultiplier)> GetDevHistoryAsync(
+        string devWallet, string excludeMint, CancellationToken ct = default)
+    {
+        // Past tokens (distinct mints) tohoto dev walletu, vyloučit aktuální.
+        var pastMints = await _db.PumpPortalCreateEvents
+            .Where(e => e.TraderPublicKey == devWallet && e.Mint != excludeMint)
+            .Select(e => e.Mint)
+            .Distinct()
+            .ToListAsync(ct);
+
+        if (pastMints.Count == 0) return (0, 0, 0m);
+
+        // V4 outcomes — peak multiplier per mint (max OutcomeMcDeltaPct1h, převod na multiplier).
+        // Multiplier = 1 + delta/100. Pokud token udělal +500% → multi = 6×.
+        var outcomes = await _db.V4VelocityChecks
+            .Where(c => pastMints.Contains(c.Mint) && c.OutcomeMcDeltaPct1h.HasValue)
+            .GroupBy(c => c.Mint)
+            .Select(g => new
+            {
+                MaxDelta = g.Max(c => c.OutcomeMcDeltaPct1h!.Value),
+                AnyPump = g.Any(c => c.OutcomeStatus1h == 1)
+            })
+            .ToListAsync(ct);
+
+        if (outcomes.Count == 0) return (pastMints.Count, 0, 0m);
+
+        var multipliers = outcomes.Select(o => 1m + o.MaxDelta / 100m).ToList();
+        var avgPeak = multipliers.Average();
+        var pumpCount = outcomes.Count(o => o.AnyPump);
+
+        return (pastMints.Count, pumpCount, avgPeak);
+    }
 }

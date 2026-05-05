@@ -480,6 +480,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<int>("ClusterMembersBought")
                         .HasColumnType("integer");
 
+                    b.Property<int>("ClusterPumpHistoryScore")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("DevHoldingPct")
                         .HasColumnType("numeric(5,2)");
 
@@ -835,6 +838,15 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<DateTime>("CheckedAtUtc")
                         .HasColumnType("timestamptz");
 
+                    b.Property<decimal>("DevAvgPeakMultiplier")
+                        .HasColumnType("numeric(10,4)");
+
+                    b.Property<int>("DevPastPumpCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DevPastTokensCount")
+                        .HasColumnType("integer");
+
                     b.Property<string>("DevWallet")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1092,6 +1104,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("TotalSmartBuyers")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WeightedSmartScore")
                         .HasColumnType("integer");
 
                     b.Property<int>("WhaleBuysCount")

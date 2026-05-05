@@ -80,6 +80,12 @@ public sealed class TokenProfileEntity
     /// <summary>Kolik z těch similar tokens mělo Pump outcome (follow-the-money signal).</summary>
     public int SimilarPumpedTokensCount { get; set; }
 
+    /// <summary>
+    /// Phase C: Sum SharedWinningTokensCount napříč co-buyer edges top buyerů tokenu.
+    /// Pokud token koupil wallet co je v cluster s 3+ úspěšnými tokens → strong replication signal.
+    /// </summary>
+    public int ClusterPumpHistoryScore { get; set; }
+
     // === V7 Narrative Rotace ===
 
     /// <summary>Klasifikace tokenu podle name/symbol (Narrative enum int). 0 = None.</summary>

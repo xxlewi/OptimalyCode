@@ -48,5 +48,11 @@ public enum V5Signal
     PumpFollowSignal = 1 << 16,
 
     /// <summary>Dev wallet je v rug ring (3+ devs funded stejným zdrojem) — strong negative (-3).</summary>
-    RugRingMember = 1 << 17
+    RugRingMember = 1 << 17,
+
+    /// <summary>Smart buyers mají avg PerformanceScore ≥ 50 — proven winners cluster (+1).</summary>
+    HighPerfCluster = 1 << 18,
+
+    /// <summary>Smart buyers mají avg PerformanceScore ≥ 75 — elite cluster (+2 nahrazuje HighPerfCluster).</summary>
+    ElitePerfCluster = 1 << 19
 }

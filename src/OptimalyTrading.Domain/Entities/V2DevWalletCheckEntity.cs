@@ -41,4 +41,13 @@ public sealed class V2DevWalletCheckEntity
 
     /// <summary>Doba RPC volání + výpočtu v ms.</summary>
     public int DurationMs { get; set; }
+
+    /// <summary>Phase D: Avg peak multiplier dev past tokens (z V4 outcomes). 0 = no past data.</summary>
+    public decimal DevAvgPeakMultiplier { get; set; }
+
+    /// <summary>Phase D: Pump count z dev past tokens (V4 OutcomeStatus1h = 1).</summary>
+    public int DevPastPumpCount { get; set; }
+
+    /// <summary>Phase D: Total past tokens by tento dev (distinct mints).</summary>
+    public int DevPastTokensCount { get; set; }
 }

@@ -19,4 +19,7 @@ public interface IWalletFunderRepository
 
     /// <summary>Fundery pro daný wallet (pokud tracked).</summary>
     Task<WalletFunderEdgeEntity?> GetFunderForAsync(string wallet, CancellationToken ct = default);
+
+    /// <summary>Batch lookup funderů pro list walletů (V3 rug ring detection).</summary>
+    Task<IReadOnlyDictionary<string, string>> GetFundersForAsync(IReadOnlyList<string> wallets, CancellationToken ct = default);
 }
