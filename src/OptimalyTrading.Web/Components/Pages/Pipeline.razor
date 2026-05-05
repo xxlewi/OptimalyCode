@@ -7,29 +7,39 @@
 
 <PageTitle>Nákup — OptimalyTrading</PageTitle>
 
-<!-- ===== STATS BAR (detection-only — no trading metrics yet) ===== -->
+<!-- ===== STATS BAR (detection + DryRun trading) ===== -->
 <div class="card stats-bar mt-3 mb-3">
     <div class="card-body py-2">
         <div class="row text-center">
             <div class="col">
-                <div class="text-muted small">Detekováno za 24h</div>
+                <div class="text-muted small">Detekováno 24h</div>
                 <div class="h3 mb-0">@_stats.TotalDetectedToday</div>
             </div>
             <div class="col">
-                <div class="text-muted small">Vyřazeno (V1)</div>
+                <div class="text-muted small">V1 fail</div>
                 <div class="h3 mb-0 text-red">@_stats.RejectedTotal</div>
             </div>
             <div class="col">
-                <div class="text-muted small">Prošlo V1 filtrem</div>
+                <div class="text-muted small">V1 pass</div>
                 <div class="h3 mb-0 text-green">@_stats.PassedTotal</div>
             </div>
             <div class="col">
-                <div class="text-muted small">V analýze (V4)</div>
+                <div class="text-muted small">V4 analýza</div>
                 <div class="h3 mb-0 text-azure">@_stats.InAnalysisNow / @_stats.AnalysisCapacity</div>
             </div>
             <div class="col">
                 <div class="text-muted small">Firehose / 60s</div>
                 <div class="h3 mb-0 text-orange">@_stats.FirehoseLast60s</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Aktivní pozice <span class="badge bg-purple ms-1">DRY</span></div>
+                <div class="h3 mb-0 text-cyan">@_stats.ActivePositions</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">P&amp;L dnes <span class="badge bg-purple ms-1">DRY</span></div>
+                <div class="h3 mb-0 @(_stats.TodayPnLUsd >= 0 ? "text-green" : "text-red")">
+                    @(_stats.TodayPnLUsd >= 0 ? "+" : "")$@_stats.TodayPnLUsd.ToString("0.00")
+                </div>
             </div>
         </div>
     </div>
@@ -60,7 +70,7 @@
                             </div>
                             @foreach (var t in _recentFirehose.Take(20))
                             {
-                                <div class="firehose-row" @onclick="() => NavigateToken(t.Id)">
+                                <div class="firehose-row" @onclick="() => NavigateToken(t.Address)">
                                     <span class="firehose-time">@t.CreatedAtUtc.LocalDateTime.ToString("HH:mm:ss")</span>
                                     <span class="firehose-ticker">$@t.Ticker</span>
                                     <span class="firehose-creator">@t.ShortCreator</span>
@@ -177,7 +187,7 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
                     <tbody>
                         @foreach (var t in _analysis.Take(30))
                         {
-                            <tr style="cursor:pointer" @onclick="() => NavigateToken(t.Id)">
+                            <tr style="cursor:pointer" @onclick="() => NavigateToken(t.Address)">
                                 <td><strong>$@t.Ticker</strong></td>
                                 <td class="text-muted">@t.AgeDisplay</td>
                                 <td class="text-center"><span class="@UiFormatters.LayerScoreColor(t.DevWalletScore)">@(t.DevWalletScore > 0 ? t.DevWalletScore.ToString() : "—")</span></td>
@@ -288,7 +298,7 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
         _analysisRecent = _analysis.Take(6).ToList();
     }
 
-    private void NavigateToken(Guid id) => Nav.NavigateTo($"/token/{id}");
+    private void NavigateToken(string mint) => Nav.NavigateTo($"/token/{mint}");
 
     public void Dispose()
     {

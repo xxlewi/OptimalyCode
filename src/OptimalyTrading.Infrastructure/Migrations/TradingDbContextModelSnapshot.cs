@@ -22,6 +22,102 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.DecisionLogEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("DecidedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<DateTime>("DetectedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<string>("DevWallet")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("FinalScore")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MarketCapSolAtDecision")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("Narrative")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("NarrativeMultiplier")
+                        .HasColumnType("numeric(4,2)");
+
+                    b.Property<decimal?>("PeakMultiplier1h")
+                        .HasColumnType("numeric(10,4)");
+
+                    b.Property<decimal?>("PeakMultiplier24h")
+                        .HasColumnType("numeric(10,4)");
+
+                    b.Property<decimal?>("PeakMultiplier4h")
+                        .HasColumnType("numeric(10,4)");
+
+                    b.Property<DateTime?>("RatedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Subtotal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("V2Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V3Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V4Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V5Score")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("V6Score")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedAtUtc");
+
+                    b.HasIndex("FinalScore");
+
+                    b.HasIndex("Mint")
+                        .IsUnique();
+
+                    b.HasIndex("Rating", "DecidedAtUtc");
+
+                    b.ToTable("decision_logs", (string)null);
+                });
+
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.NarrativeStateEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -67,6 +163,90 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.HasIndex("Category", "ComputedAtUtc");
 
                     b.ToTable("narrative_states", (string)null);
+                });
+
+            modelBuilder.Entity("OptimalyTrading.Domain.Entities.PositionEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<decimal>("CurrentMarketCapSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<long?>("DecisionLogId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("EntryAtUtc")
+                        .HasColumnType("timestamptz");
+
+                    b.Property<decimal>("EntryMarketCapSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<int>("ExecutionMode")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("InvestedSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("InvestedUsd")
+                        .HasColumnType("numeric(38,2)");
+
+                    b.Property<string>("Mint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<decimal>("PeakMarketCapSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("RealizedPnLSol")
+                        .HasColumnType("numeric(38,9)");
+
+                    b.Property<decimal>("RealizedPnLUsd")
+                        .HasColumnType("numeric(38,2)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("StopLossHit")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("TakeProfit1Hit")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("TakeProfit2Hit")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("TakeProfit3Hit")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedAtUtc");
+
+                    b.HasIndex("EntryAtUtc");
+
+                    b.HasIndex("Mint")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("positions", (string)null);
                 });
 
             modelBuilder.Entity("OptimalyTrading.Domain.Entities.PumpPortalCreateEventEntity", b =>
@@ -534,8 +714,8 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
                     b.Property<string>("Pool")
                         .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("RawJson")
                         .IsRequired()

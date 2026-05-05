@@ -21,6 +21,8 @@ public sealed class TradingDbContext : DbContext
     public DbSet<WalletFunderEdgeEntity> WalletFunderEdges => Set<WalletFunderEdgeEntity>();
     public DbSet<V6SocialCheckEntity> V6SocialChecks => Set<V6SocialCheckEntity>();
     public DbSet<NarrativeStateEntity> NarrativeStates => Set<NarrativeStateEntity>();
+    public DbSet<DecisionLogEntity> DecisionLogs => Set<DecisionLogEntity>();
+    public DbSet<PositionEntity> Positions => Set<PositionEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -42,7 +44,83 @@ public sealed class TradingDbContext : DbContext
         ConfigureWalletFunderEdges(modelBuilder);
         ConfigureV6SocialChecks(modelBuilder);
         ConfigureNarrativeStates(modelBuilder);
+        ConfigureDecisionLogs(modelBuilder);
+        ConfigurePositions(modelBuilder);
         base.OnModelCreating(modelBuilder);
+    }
+
+    private static void ConfigurePositions(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<PositionEntity>(b =>
+        {
+            b.ToTable("positions");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Symbol).HasMaxLength(64).IsRequired();
+            b.Property(x => x.DecisionLogId);
+            b.Property(x => x.EntryAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.EntryMarketCapSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.InvestedSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.InvestedUsd).HasColumnType("numeric(38,2)").IsRequired();
+            b.Property(x => x.CurrentMarketCapSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.PeakMarketCapSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.TakeProfit1Hit).IsRequired();
+            b.Property(x => x.TakeProfit2Hit).IsRequired();
+            b.Property(x => x.TakeProfit3Hit).IsRequired();
+            b.Property(x => x.StopLossHit).IsRequired();
+            b.Property(x => x.RealizedPnLSol).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.RealizedPnLUsd).HasColumnType("numeric(38,2)").IsRequired();
+            b.Property(x => x.ClosedAtUtc).HasColumnType("timestamptz");
+            b.Property(x => x.ExecutionMode).IsRequired();
+            b.Property(x => x.Status).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(512);
+
+            b.HasIndex(x => x.Mint).IsUnique();
+            b.HasIndex(x => x.Status);
+            b.HasIndex(x => x.EntryAtUtc);
+            b.HasIndex(x => x.ClosedAtUtc);
+        });
+    }
+
+    private static void ConfigureDecisionLogs(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<DecisionLogEntity>(b =>
+        {
+            b.ToTable("decision_logs");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).UseIdentityAlwaysColumn();
+
+            b.Property(x => x.Mint).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Symbol).HasMaxLength(64).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(256).IsRequired();
+            b.Property(x => x.DevWallet).HasMaxLength(64).IsRequired();
+            b.Property(x => x.DecidedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.DetectedAtUtc).HasColumnType("timestamptz").IsRequired();
+            b.Property(x => x.Action).IsRequired();
+            b.Property(x => x.V2Score).IsRequired();
+            b.Property(x => x.V3Score).IsRequired();
+            b.Property(x => x.V4Score).IsRequired();
+            b.Property(x => x.V5Score).IsRequired();
+            b.Property(x => x.V6Score).IsRequired();
+            b.Property(x => x.Narrative).IsRequired();
+            b.Property(x => x.NarrativeMultiplier).HasColumnType("numeric(4,2)").IsRequired();
+            b.Property(x => x.Subtotal).IsRequired();
+            b.Property(x => x.FinalScore).IsRequired();
+            b.Property(x => x.MarketCapSolAtDecision).HasColumnType("numeric(38,9)").IsRequired();
+            b.Property(x => x.PeakMultiplier1h).HasColumnType("numeric(10,4)");
+            b.Property(x => x.PeakMultiplier4h).HasColumnType("numeric(10,4)");
+            b.Property(x => x.PeakMultiplier24h).HasColumnType("numeric(10,4)");
+            b.Property(x => x.RatedAtUtc).HasColumnType("timestamptz");
+            b.Property(x => x.Rating).IsRequired();
+
+            // Idempotence: 1 decision per mint.
+            b.HasIndex(x => x.Mint).IsUnique();
+            b.HasIndex(x => x.DecidedAtUtc);
+            b.HasIndex(x => x.FinalScore);
+            b.HasIndex(x => new { x.Rating, x.DecidedAtUtc });
+        });
     }
 
     private static void ConfigureNarrativeStates(ModelBuilder modelBuilder)
@@ -251,7 +329,8 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.VSolInBondingCurve).HasColumnType("numeric(38,9)").IsRequired();
             b.Property(x => x.VTokensInBondingCurve).HasColumnType("numeric(38,9)").IsRequired();
             b.Property(x => x.MarketCapSol).HasColumnType("numeric(38,9)").IsRequired();
-            b.Property(x => x.Pool).HasMaxLength(32).IsRequired();
+            // Pool může mít delší jména (např. pumpfun-amm-v3, raydium-cpmm) — varchar(64).
+            b.Property(x => x.Pool).HasMaxLength(64).IsRequired();
             b.Property(x => x.RawJson).HasColumnType("jsonb").IsRequired();
             b.Property(x => x.SchemaVersion).IsRequired();
 

@@ -32,6 +32,9 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
     private readonly ILogger<RealPipelineDataService> _logger;
 
     private List<TokenDto> _allTokens = new();
+    private List<DecisionRecordDto> _decisions = new();
+    private List<PositionDto> _activePositions = new();
+    private List<PositionDto> _closedPositions = new();
     private PipelineStatsDto _stats = new();
 
     public event Action? OnPipelineUpdated;
@@ -68,6 +71,8 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
     {
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        var decisionRepo = scope.ServiceProvider.GetRequiredService<IDecisionLogRepository>();
+        var positionRepo = scope.ServiceProvider.GetRequiredService<IPositionRepository>();
 
         var now = DateTime.UtcNow;
         var since24h = now.AddHours(-24);
@@ -113,6 +118,12 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
         var passedTotal = await db.V1SecurityChecks
             .CountAsync(c => c.CheckedAtUtc >= since24h && c.PassedV1, ct);
 
+        // Position stats — DryRun pozice z DB.
+        var todayStart = now.Date;
+        var boughtToday = await positionRepo.CountSinceAsync(todayStart, ct);
+        var activePositionsCount = await positionRepo.CountOpenAsync(ct);
+        var todayPnLUsd = await positionRepo.GetTodayRealizedPnLUsdAsync(ct);
+
         var stats = new PipelineStatsDto
         {
             TotalDetectedToday = totalDetectedToday,
@@ -121,18 +132,95 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
             AnalysisCapacity = _v4Sub.MaxCapacity,
             RejectedTotal = rejectedTotal,
             PassedTotal = passedTotal,
-            BoughtToday = 0,
-            ActivePositions = 0,
-            TodayPnLUsd = 0m,
+            BoughtToday = boughtToday,
+            ActivePositions = activePositionsCount,
+            TodayPnLUsd = todayPnLUsd,
             ProfitableTrades = 0,
             LossTrades = 0,
             RejectionBreakdown = new Dictionary<RejectReason, int>()
         };
 
-        // 5) Atomic swap snapshot + notify subscribers.
+        // 5) Decision log → DecisionRecordDto (max 200 recent).
+        var decisionEntities = await decisionRepo.GetRecentAsync(200, ct);
+        var decisions = decisionEntities.Select(MapDecision).ToList();
+
+        // 6) Positions — open + recent closed (24h).
+        var openPositionsEnt = await positionRepo.GetOpenAsync(ct);
+        var closedPositionsEnt = await positionRepo.GetClosedSinceAsync(now.AddHours(-24), ct);
+        var openPositions = openPositionsEnt.Select(MapPosition).ToList();
+        var closedPositions = closedPositionsEnt.Select(MapPosition).ToList();
+
+        // 7) Atomic swap snapshot + notify subscribers.
         Interlocked.Exchange(ref _allTokens, tokens);
+        Interlocked.Exchange(ref _decisions, decisions);
+        Interlocked.Exchange(ref _activePositions, openPositions);
+        Interlocked.Exchange(ref _closedPositions, closedPositions);
         _stats = stats;
         OnPipelineUpdated?.Invoke();
+    }
+
+    private static PositionDto MapPosition(PositionEntity p)
+    {
+        const decimal solUsd = 150m;
+        var entryPriceUsd = p.EntryMarketCapSol > 0 ? p.EntryMarketCapSol * solUsd : 0m;
+        var currentPriceUsd = p.CurrentMarketCapSol * solUsd;
+
+        return new PositionDto
+        {
+            Id = MintToGuid(p.Mint + "_pos"),
+            TokenId = MintToGuid(p.Mint),
+            Ticker = string.IsNullOrEmpty(p.Symbol) ? "?" : p.Symbol,
+            BoughtAtUtc = new DateTimeOffset(DateTime.SpecifyKind(p.EntryAtUtc, DateTimeKind.Utc)),
+            ClosedAtUtc = p.ClosedAtUtc.HasValue
+                ? new DateTimeOffset(DateTime.SpecifyKind(p.ClosedAtUtc.Value, DateTimeKind.Utc))
+                : (DateTimeOffset?)null,
+            InvestedUsd = p.InvestedUsd,
+            EntryPriceUsd = entryPriceUsd,
+            CurrentPriceUsd = currentPriceUsd,
+            RealizedProfitUsd = p.RealizedPnLUsd,
+            UnrealizedProfitUsd = p.Status == (int)PositionStatus.Open
+                ? p.InvestedUsd * (currentPriceUsd / Math.Max(entryPriceUsd, 1m) - 1m)
+                : 0m,
+            TakeProfit1Hit = p.TakeProfit1Hit,
+            TakeProfit2Hit = p.TakeProfit2Hit,
+            TakeProfit3Hit = p.TakeProfit3Hit,
+            StopLossHit = p.StopLossHit
+        };
+    }
+
+    private static DecisionRecordDto MapDecision(DecisionLogEntity d)
+    {
+        var bestPeak = Math.Max(
+            Math.Max(d.PeakMultiplier1h ?? 0m, d.PeakMultiplier4h ?? 0m),
+            d.PeakMultiplier24h ?? 0m);
+
+        return new DecisionRecordDto
+        {
+            Id = MintToGuid(d.Mint),
+            Ticker = string.IsNullOrEmpty(d.Symbol) ? "?" : d.Symbol,
+            Address = d.Mint,
+            CreatorWallet = d.DevWallet,
+            Narrative = (Narrative)d.Narrative,
+            DetectedAtUtc = new DateTimeOffset(DateTime.SpecifyKind(d.DetectedAtUtc, DateTimeKind.Utc)),
+            DecisionAtUtc = new DateTimeOffset(DateTime.SpecifyKind(d.DecidedAtUtc, DateTimeKind.Utc)),
+            DevWalletScore = d.V2Score,
+            HolderScore = d.V3Score,
+            VelocityScore = d.V4Score,
+            SmartMoneyScore = d.V5Score,
+            SocialScore = d.V6Score,
+            NarrativeMultiplier = (double)d.NarrativeMultiplier,
+            FinalScore = d.FinalScore / 10.0,
+            OurDecision = (DecisionAction)d.Action,
+            RejectReason = RejectReason.None,
+            OurInvestedUsd = null,
+            OurPnlUsd = null,
+            OurExitMultiplier = null,
+            PeakMultiplier = bestPeak,
+            PeakAtUtc = d.RatedAtUtc.HasValue
+                ? new DateTimeOffset(DateTime.SpecifyKind(d.RatedAtUtc.Value, DateTimeKind.Utc))
+                : (DateTimeOffset?)null,
+            Rating = (DecisionRating)d.Rating
+        };
     }
 
     public IReadOnlyList<TokenDto> GetTokensInStage(PipelineStage stage) =>
@@ -148,16 +236,128 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
     public IReadOnlyList<PipelineEventDto> GetEvents(Guid tokenId) =>
         Array.Empty<PipelineEventDto>();
 
-    public IReadOnlyList<PositionDto> GetActivePositions() => Array.Empty<PositionDto>();
+    public IReadOnlyList<PositionDto> GetActivePositions() => _activePositions;
 
-    public IReadOnlyList<PositionDto> GetClosedPositions() => Array.Empty<PositionDto>();
+    public IReadOnlyList<PositionDto> GetClosedPositions() => _closedPositions;
 
-    public PositionDto? GetPositionById(Guid id) => null;
+    public PositionDto? GetPositionById(Guid id) =>
+        _activePositions.Concat(_closedPositions).FirstOrDefault(p => p.Id == id);
 
-    public IReadOnlyList<DecisionRecordDto> GetDecisionHistory() =>
-        Array.Empty<DecisionRecordDto>();
+    public IReadOnlyList<DecisionRecordDto> GetDecisionHistory() => _decisions;
 
     public PipelineStatsDto GetStats() => _stats;
+
+    public async Task<TokenDetailsDto?> GetTokenDetailsAsync(string mint, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(mint)) return null;
+
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        var decisionRepo = scope.ServiceProvider.GetRequiredService<IDecisionLogRepository>();
+
+        // 1) Creator info (PumpPortal create event).
+        var creator = await db.PumpPortalCreateEvents
+            .Where(e => e.Mint == mint)
+            .OrderBy(e => e.ReceivedAtUtc)
+            .Select(e => new { e.Mint, e.Symbol, e.Name, e.TraderPublicKey, e.ReceivedAtUtc })
+            .FirstOrDefaultAsync(ct);
+        if (creator == null) return null;
+
+        // 2) Latest V1 + TokenProfile.
+        var v1 = await db.V1SecurityChecks
+            .Where(c => c.Mint == mint)
+            .OrderByDescending(c => c.CheckedAtUtc)
+            .FirstOrDefaultAsync(ct);
+        var profile = await db.TokenProfiles
+            .FirstOrDefaultAsync(p => p.Mint == mint, ct);
+        var isTracked = _v4Sub.GetTrackedMints().Contains(mint);
+
+        var token = MapToken(
+            new EventRow(creator.Mint, creator.Symbol, creator.Name, creator.TraderPublicKey, creator.ReceivedAtUtc),
+            v1, profile, isTracked);
+
+        // 3) Score history z V4 checks (last 200, oldest → newest).
+        var v4Rows = await db.V4VelocityChecks
+            .Where(c => c.Mint == mint)
+            .OrderByDescending(c => c.CheckedAtUtc)
+            .Take(200)
+            .Select(c => new
+            {
+                c.CheckedAtUtc,
+                c.Score,
+                c.MarketCapSolAtCheck
+            })
+            .ToListAsync(ct);
+        var scoreHistory = v4Rows
+            .OrderBy(r => r.CheckedAtUtc)
+            .Select(r => new ScoreSnapshotDto
+            {
+                CapturedAtUtc = new DateTimeOffset(DateTime.SpecifyKind(r.CheckedAtUtc, DateTimeKind.Utc)),
+                AgeSeconds = (int)(r.CheckedAtUtc - creator.ReceivedAtUtc).TotalSeconds,
+                Score = r.Score,
+                VelocityScore = r.Score
+            })
+            .ToList();
+
+        // 4) Events timeline (create + V1 + first V4 + decision, chronologicky).
+        var events = new List<PipelineEventDto>
+        {
+            new()
+            {
+                OccurredAtUtc = new DateTimeOffset(DateTime.SpecifyKind(creator.ReceivedAtUtc, DateTimeKind.Utc)),
+                Category = "create",
+                Description = $"Token {creator.Symbol} vytvořen na Pump.fun (creator {ShortAddress(creator.TraderPublicKey)})"
+            }
+        };
+        if (v1 != null)
+        {
+            events.Add(new PipelineEventDto
+            {
+                OccurredAtUtc = new DateTimeOffset(DateTime.SpecifyKind(v1.CheckedAtUtc, DateTimeKind.Utc)),
+                Category = v1.PassedV1 ? "pass" : "reject",
+                Description = v1.PassedV1
+                    ? "V1 Bezpečnost: PASS"
+                    : $"V1 Bezpečnost: FAIL ({(V1FailReason)v1.FailReasons})"
+            });
+        }
+        var firstV4 = await db.V4VelocityChecks
+            .Where(c => c.Mint == mint && c.Score > 0)
+            .OrderBy(c => c.CheckedAtUtc)
+            .Select(c => new { c.CheckedAtUtc, c.Score })
+            .FirstOrDefaultAsync(ct);
+        if (firstV4 != null)
+        {
+            events.Add(new PipelineEventDto
+            {
+                OccurredAtUtc = new DateTimeOffset(DateTime.SpecifyKind(firstV4.CheckedAtUtc, DateTimeKind.Utc)),
+                Category = "analysis",
+                Description = $"V4 Velocity: první score = {firstV4.Score}/10"
+            });
+        }
+        var decisionEntity = await db.DecisionLogs.FirstOrDefaultAsync(d => d.Mint == mint, ct);
+        if (decisionEntity != null)
+        {
+            events.Add(new PipelineEventDto
+            {
+                OccurredAtUtc = new DateTimeOffset(DateTime.SpecifyKind(decisionEntity.DecidedAtUtc, DateTimeKind.Utc)),
+                Category = "decide",
+                Description = $"Decision: {(DecisionAction)decisionEntity.Action} (final score {decisionEntity.FinalScore}/150)"
+            });
+        }
+
+        var decisionDto = decisionEntity != null ? MapDecision(decisionEntity) : null;
+
+        return new TokenDetailsDto
+        {
+            Token = token,
+            ScoreHistory = scoreHistory,
+            Events = events.OrderByDescending(e => e.OccurredAtUtc).ToList(),
+            Decision = decisionDto
+        };
+    }
+
+    private static string ShortAddress(string addr) =>
+        addr.Length > 14 ? $"{addr[..6]}…{addr[^4..]}" : addr;
 
     private static TokenDto MapToken(EventRow ev, V1SecurityCheckEntity? v1, TokenProfileEntity? profile, bool isTracked)
     {

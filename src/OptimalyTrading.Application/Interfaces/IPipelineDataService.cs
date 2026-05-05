@@ -20,4 +20,7 @@ public interface IPipelineDataService
     IReadOnlyList<DecisionRecordDto> GetDecisionHistory();
 
     PipelineStatsDto GetStats();
+
+    /// <summary>Async detail per mint — DB lookup, použít v Token.razor.</summary>
+    Task<TokenDetailsDto?> GetTokenDetailsAsync(string mint, CancellationToken ct = default);
 }

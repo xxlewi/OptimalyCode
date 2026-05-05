@@ -47,6 +47,12 @@ public sealed class SolanaOptions
     /// <summary>true = zapnout V5 Smart Money worker (default true).</summary>
     public bool V5Enabled { get; set; } = true;
 
+    /// <summary>true = zapnout ExecutionWorker (DryRun BUY/SELL simulation). Default true.</summary>
+    public bool ExecutionEnabled { get; set; } = true;
+
+    /// <summary>true = ExecutionWorker auto-buy nové StrongBuy decisions (DryRun). Default true v dev. Pro real trading vyžaduje config Execution:Mode=Real.</summary>
+    public bool ExecutionAutoBuyEnabled { get; set; } = true;
+
     /// <summary>V3 score threshold pro enqueue do V5 smart money queue (default 5).</summary>
     public int V5MinV3Score { get; set; } = 5;
 

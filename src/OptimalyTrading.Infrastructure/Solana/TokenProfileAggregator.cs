@@ -252,19 +252,81 @@ public sealed class TokenProfileAggregator : BackgroundService
             totalUpserted += batch.Count;
         }
 
+        // 11) Decision log — pro nové Signal/Buy/StrongBuy zapiš do decision_logs (idempotent per mint).
+        var decisionRepo = scope.ServiceProvider.GetRequiredService<Application.Interfaces.IDecisionLogRepository>();
+        var alertNotifier = scope.ServiceProvider.GetRequiredService<Application.Interfaces.IAlertNotifier>();
+        var newDecisionEntities = BuildDecisions(profiles, now);
+        var inserted = newDecisionEntities.Count > 0
+            ? await decisionRepo.InsertNewAsync(newDecisionEntities, ct)
+            : Array.Empty<DecisionLogEntity>();
+        var insertedDecisions = inserted.Count;
+
+        // 12) Phase 7 alerts — pošli Discord/Telegram pro nové decisions (idempotent díky InsertNew).
+        if (alertNotifier.IsEnabled && inserted.Count > 0)
+        {
+            foreach (var d in inserted)
+            {
+                await alertNotifier.NotifyDecisionAsync(d, ct);
+            }
+        }
+
         sw.Stop();
 
         var statuses = profiles.GroupBy(p => p.Status).ToDictionary(g => g.Key, g => g.Count());
         var topProfile = profiles.OrderByDescending(p => p.FinalScore).FirstOrDefault();
 
         _logger.LogInformation(
-            "TokenProfileAggregator done: {Total} profiles ({Skip} skip, {Watch} watch, {Signal} signal), top={Mint} score={Score}, dur={Dur}ms",
+            "TokenProfileAggregator done: {Total} profiles ({Skip} skip, {Watch} watch, {Signal} signal), {NewDecisions} new decisions, top={Mint} score={Score}, dur={Dur}ms",
             totalUpserted,
             statuses.GetValueOrDefault((int)TokenProfileStatus.Skip),
             statuses.GetValueOrDefault((int)TokenProfileStatus.Watch),
             statuses.GetValueOrDefault((int)TokenProfileStatus.Signal),
+            insertedDecisions,
             ShortMint(topProfile?.Mint ?? ""), topProfile?.FinalScore ?? 0,
             sw.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// Vyber profily co dosáhly Signal nebo Watch (FinalScore ≥ 60) a převést na DecisionLogEntity.
+    /// Repository pak filter mintů které už v logu jsou (idempotent).
+    /// </summary>
+    private static List<DecisionLogEntity> BuildDecisions(List<TokenProfileEntity> profiles, DateTime now)
+    {
+        var result = new List<DecisionLogEntity>();
+        foreach (var p in profiles)
+        {
+            // Loguj jen pozitivní decisions (Signal nebo Watch). Skip nemá smysl logovat (96% případů).
+            if (p.Status < (int)TokenProfileStatus.Watch) continue;
+
+            var action = p.Status == (int)TokenProfileStatus.Signal && p.FinalScore >= 100
+                ? Domain.Enums.DecisionAction.StrongBuy
+                : p.Status == (int)TokenProfileStatus.Signal
+                    ? Domain.Enums.DecisionAction.Buy
+                    : Domain.Enums.DecisionAction.Watch;
+
+            result.Add(new DecisionLogEntity
+            {
+                Mint = p.Mint,
+                Symbol = p.Symbol,
+                Name = p.Name,
+                DevWallet = p.DevWallet,
+                DecidedAtUtc = now,
+                DetectedAtUtc = p.FirstSeenAtUtc,
+                Action = (int)action,
+                V2Score = p.V2Score,
+                V3Score = p.V3Score,
+                V4Score = p.V4Score,
+                V5Score = p.V5Score,
+                V6Score = p.V6Score,
+                Narrative = p.NarrativeCategory,
+                NarrativeMultiplier = p.NarrativeMultiplier,
+                Subtotal = p.Subtotal,
+                FinalScore = p.FinalScore,
+                MarketCapSolAtDecision = p.V4MarketCapSol,
+                Rating = (int)Domain.Enums.DecisionRating.Pending
+            });
+        }
+        return result;
     }
 
     /// <summary>

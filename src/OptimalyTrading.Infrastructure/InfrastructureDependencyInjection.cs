@@ -38,6 +38,19 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IWalletFunderRepository, WalletFunderRepository>();
         services.AddScoped<IV6SocialRepository, V6SocialRepository>();
         services.AddScoped<INarrativeRepository, NarrativeRepository>();
+        services.AddScoped<IDecisionLogRepository, DecisionLogRepository>();
+        services.AddScoped<IPositionRepository, PositionRepository>();
+        // Default executor = DryRun (žádný real trade). Real implementation TBD (PumpPortal Lightning).
+        services.AddScoped<IExecutionService, DryRunExecutionService>();
+
+        // Phase 7 Alerts (Discord webhook + Telegram bot) — singleton HttpClient pro lehkou
+        // POST koncovku, oba kanály opt-in přes appsettings (Alerts:Discord:Enabled, Alerts:Telegram:Enabled).
+        services.Configure<AlertOptions>(configuration.GetSection(AlertOptions.SectionName));
+        services.AddSingleton<IAlertNotifier>(sp =>
+            new AlertNotifier(
+                new HttpClient { Timeout = TimeSpan.FromSeconds(10) },
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AlertOptions>>(),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AlertNotifier>>()));
         // V7 Narrative — classifier (sync, no I/O) + service (cached state) + memory cache.
         services.AddMemoryCache();
         services.AddSingleton<INarrativeClassifier, NarrativeClassifier>();
@@ -149,10 +162,19 @@ public static class InfrastructureDependencyInjection
             services.AddHostedService<NarrativeRotationDetector>();
             // Master aggregator: per-token profile combining V1-V6 + network signals + narrative multiplier.
             services.AddHostedService<TokenProfileAggregator>();
+            // Decision outcome rater — periodicky (10 min) doplňuje peak multipliery + rating
+            // pro decisions starší 1h (per docs/01-DETEKCE/99-scoring-algoritmus.md).
+            services.AddHostedService<DecisionOutcomeRater>();
             // Funder tracker (Phase J): Solana RPC SOL transfers → rug ring proof.
             services.AddHostedService<WalletFunderTracker>();
             // V6 Social (Phase 6): DexScreener API social presence detection.
             services.AddHostedService<V6SocialWorker>();
+        }
+
+        // Execution worker (Phase 7) — DryRun simulation pozic, take-profit ladder.
+        if (solanaOpts.ExecutionEnabled)
+        {
+            services.AddHostedService<ExecutionWorker>();
         }
 
         // Real pipeline data service — čte z DB (PumpPortal, V1, TokenProfile, V4 sub mgr)

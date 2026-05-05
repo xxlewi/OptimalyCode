@@ -1,4 +1,4 @@
-@page "/token/{Id:guid}"
+@page "/token/{Mint}"
 @rendermode InteractiveServer
 @inject IPipelineDataService PipelineService
 @inject NavigationManager Nav
@@ -241,30 +241,38 @@ else
 }
 
 @code {
-    [Parameter] public Guid Id { get; set; }
+    [Parameter] public string? Mint { get; set; }
     private TokenDto? _token;
     private List<ScoreSnapshotDto> _history = new();
     private List<PipelineEventDto> _events = new();
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        Refresh();
+        await LoadAsync();
         PipelineService.OnPipelineUpdated += HandleUpdated;
     }
 
-    protected override void OnParametersSet() => Refresh();
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
 
     private async void HandleUpdated()
     {
-        Refresh();
+        await LoadAsync();
         await InvokeAsync(StateHasChanged);
     }
 
-    private void Refresh()
+    private async Task LoadAsync()
     {
-        _token = PipelineService.GetTokenById(Id);
-        _history = PipelineService.GetScoreHistory(Id).ToList();
-        _events = PipelineService.GetEvents(Id).ToList();
+        if (string.IsNullOrEmpty(Mint))
+        {
+            _token = null;
+            _history.Clear();
+            _events.Clear();
+            return;
+        }
+        var details = await PipelineService.GetTokenDetailsAsync(Mint);
+        _token = details?.Token;
+        _history = details?.ScoreHistory.ToList() ?? new();
+        _events = details?.Events.ToList() ?? new();
     }
 
     private static string CategoryBadge(string cat) => cat switch

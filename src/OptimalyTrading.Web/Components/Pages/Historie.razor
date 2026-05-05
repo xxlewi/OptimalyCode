@@ -254,6 +254,84 @@
         </div>
     </div>
 
+    <!-- ===== BACKTEST: PER-ACTION ===== -->
+    <div class="col-lg-6">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-target text-azure me-2"></i>Per-Action backtest
+            <HelpIcon Text="Hit rate per Action (StrongBuy/Buy/Watch/Skip). Cíl: StrongBuy hit_5x > 50%, Buy > 30%, Watch < 30% (jinak měl být Buy). Per docs/01-DETEKCE/99-scoring-algoritmus.md." />
+        </h3>
+        <div class="card pipe-card h-stage-sm">
+            <div class="card-header py-2 px-2">
+                <strong>Validation by Decision</strong>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="bucket-grid action-bucket-grid">
+                    <div class="bucket-head">
+                        <span>Action</span>
+                        <span class="text-center">Total</span>
+                        <span class="text-center">Hit 5×</span>
+                        <span class="text-center">Hit 10×</span>
+                        <span class="text-end">Win %</span>
+                    </div>
+                    @foreach (var a in _actionStats)
+                    {
+                        <div class="bucket-row">
+                            <span class="bucket-range">
+                                <span class="badge @UiFormatters.ActionBadgeClass(a.Action)">@UiFormatters.ActionLabel(a.Action)</span>
+                            </span>
+                            <span class="text-center">@a.Total</span>
+                            <span class="text-center text-green">@a.Hit5x</span>
+                            <span class="text-center text-green fw-bold">@a.Hit10x</span>
+                            <span class="text-end fw-bold @(a.WinRate >= 50 ? "text-green" : a.WinRate >= 25 ? "text-yellow" : "text-red")">
+                                @a.WinRate.ToString("0")%
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== BACKTEST: PER-NARRATIVE ===== -->
+    <div class="col-lg-6">
+        <h3 class="m-0 mb-2">
+            <i class="ti ti-trending-up text-orange me-2"></i>Per-Narrative backtest
+            <HelpIcon Text="Hit rate per Narrative kategorie. Validuje V7 multiplier kalibraci — kategorie s vysokým multipl. (>=1.3) by měly mít vyšší hit rate. Pokud ne, multiplier je špatně kalibrovaný." />
+        </h3>
+        <div class="card pipe-card h-stage-sm">
+            <div class="card-header py-2 px-2">
+                <strong>V7 Narrative validation</strong>
+            </div>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="bucket-grid action-bucket-grid">
+                    <div class="bucket-head">
+                        <span>Narrative</span>
+                        <span class="text-center">Total</span>
+                        <span class="text-center">Hit 5×</span>
+                        <span class="text-center">Hit 10×</span>
+                        <span class="text-end">Win %</span>
+                    </div>
+                    @foreach (var n in _narrativeStats)
+                    {
+                        <div class="bucket-row">
+                            <span class="bucket-range">@UiFormatters.NarrativeLabel(n.Narrative)</span>
+                            <span class="text-center">@n.Total</span>
+                            <span class="text-center text-green">@n.Hit5x</span>
+                            <span class="text-center text-green fw-bold">@n.Hit10x</span>
+                            <span class="text-end fw-bold @(n.WinRate >= 50 ? "text-green" : n.WinRate >= 25 ? "text-yellow" : "text-red")">
+                                @n.WinRate.ToString("0")%
+                            </span>
+                        </div>
+                    }
+                    @if (_narrativeStats.Count == 0)
+                    {
+                        <div class="text-muted small text-center py-3">Žádná decision s rozpoznanou narrative</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ===== FALSE NEGATIVE — MISSED GEMS ===== -->
     <div class="col-lg-4">
         <h3 class="m-0 mb-2">
@@ -303,6 +381,8 @@
     private List<DecisionRecordDto> _failedBuys = new();
     private List<DecisionRecordDto> _missedGems = new();
     private List<ScoreBucket> _buckets = new();
+    private List<ActionBucket> _actionStats = new();
+    private List<NarrativeBucket> _narrativeStats = new();
     private DecisionRecordDto? _best;
     private int _boughtCount;
     private int _missedCount;
@@ -382,6 +462,20 @@
             BuildBucket("3-5", _decisions.Where(d => d.FinalScore >= 3 && d.FinalScore < 5).ToList()),
             BuildBucket("0-3", _decisions.Where(d => d.FinalScore < 3).ToList()),
         };
+
+        // Per-Action backtest
+        _actionStats = new[] { DecisionAction.StrongBuy, DecisionAction.Buy, DecisionAction.Watch, DecisionAction.Skip }
+            .Select(a => BuildActionBucket(a, _decisions.Where(d => d.OurDecision == a).ToList()))
+            .Where(b => b.Total > 0)
+            .ToList();
+
+        // Per-Narrative backtest
+        _narrativeStats = _decisions
+            .Where(d => d.Narrative != Narrative.None)
+            .GroupBy(d => d.Narrative)
+            .Select(g => BuildNarrativeBucket(g.Key, g.ToList()))
+            .OrderByDescending(b => b.WinRate)
+            .ToList();
     }
 
     private static ScoreBucket BuildBucket(string range, List<DecisionRecordDto> items)
@@ -393,7 +487,27 @@
         return new ScoreBucket(range, total, wins, winRate);
     }
 
+    private static ActionBucket BuildActionBucket(DecisionAction action, List<DecisionRecordDto> items)
+    {
+        var total = items.Count;
+        var hit5x = items.Count(d => d.PeakMultiplier >= 5m);
+        var hit10x = items.Count(d => d.PeakMultiplier >= 10m);
+        var winRate = total > 0 ? (double)items.Count(d => d.PeakMultiplier >= 2m) / total * 100 : 0;
+        return new ActionBucket(action, total, hit5x, hit10x, winRate);
+    }
+
+    private static NarrativeBucket BuildNarrativeBucket(Narrative narr, List<DecisionRecordDto> items)
+    {
+        var total = items.Count;
+        var hit5x = items.Count(d => d.PeakMultiplier >= 5m);
+        var hit10x = items.Count(d => d.PeakMultiplier >= 10m);
+        var winRate = total > 0 ? (double)items.Count(d => d.PeakMultiplier >= 2m) / total * 100 : 0;
+        return new NarrativeBucket(narr, total, hit5x, hit10x, winRate);
+    }
+
     public void Dispose() => PipelineService.OnPipelineUpdated -= HandleUpdated;
 
     private record ScoreBucket(string Range, int Total, int Wins, double WinRate);
+    private record ActionBucket(DecisionAction Action, int Total, int Hit5x, int Hit10x, double WinRate);
+    private record NarrativeBucket(Narrative Narrative, int Total, int Hit5x, int Hit10x, double WinRate);
 }
