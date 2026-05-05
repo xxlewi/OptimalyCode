@@ -187,7 +187,8 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
             TakeProfit2Hit = p.TakeProfit2Hit,
             TakeProfit3Hit = p.TakeProfit3Hit,
             StopLossHit = p.StopLossHit,
-            IsTimeExit = p.StopLossHit && (p.Notes?.Contains("time-exit") ?? false)
+            IsTimeExit = p.StopLossHit && (p.Notes?.Contains("time-exit") ?? false),
+            IsTrailExit = p.StopLossHit && (p.Notes?.Contains("trail-exit") ?? false)
         };
     }
 

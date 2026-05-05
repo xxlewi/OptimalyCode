@@ -25,6 +25,10 @@ public sealed record PositionDto
     /// Internally se sdílí s StopLossHit=true, ale Notes obsahují "time-exit" prefix.</summary>
     public bool IsTimeExit { get; init; }
 
+    /// <summary>True když poslední exit byl trailing stop (peak ≥ aktivace, current padl pod peak × drawdown).
+    /// Sdílí StopLossHit=true, ale Notes obsahují "trail-exit" prefix. Visualizace: 📈.</summary>
+    public bool IsTrailExit { get; init; }
+
     public int SmartMoneyExitedCount { get; init; }
     public int SmartMoneyOriginalCount { get; init; }
 

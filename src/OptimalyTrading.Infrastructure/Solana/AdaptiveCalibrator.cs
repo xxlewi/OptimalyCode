@@ -76,6 +76,10 @@ public sealed class AdaptiveCalibrator : BackgroundService
         var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
         var regimeRepo = scope.ServiceProvider.GetRequiredService<IMarketRegimeRepository>();
 
+        // Health check: porovnat aktuální regime s tím v okamžiku posledního setting change.
+        // Nenavrhuje rollback (zatím), jen loguje warning + zapíše do history s source="health-warning".
+        await RunHealthCheckAsync(db, regimeRepo, ct);
+
         var regime = await regimeRepo.GetLatestAsync(CalibrationWindowHours, ct);
         if (regime == null)
         {
@@ -95,12 +99,25 @@ public sealed class AdaptiveCalibrator : BackgroundService
 
         var suggestions = ComputeSuggestions(regime, positionStats);
 
-        int applied = 0, suggested = 0, safeAutoApplied = 0;
+        int applied = 0, suggested = 0, safeAutoApplied = 0, dependencyRejected = 0;
+
+        // Closure pro dependency lookup (current value of any key, with fallback default).
+        decimal GetCurrent(string key, decimal defaultVal) => _settings.GetCached(key, defaultVal);
+
         foreach (var s in suggestions)
         {
             if (ct.IsCancellationRequested) break;
             var current = await _settings.GetAsync(s.Key, s.DefaultValue, ct);
             if (Math.Abs(s.Value - current) < s.MinChangeDelta) continue;
+
+            // Dependency check (TP1 < TP2 < TP3, SL < 1, atd.). Rejection = silent skip s logem.
+            var (depOk, depReason) = AdaptiveSettingBounds.ValidateDependencies(s.Key, s.Value, GetCurrent);
+            if (!depOk)
+            {
+                _logger.LogInformation("⊘ Dependency reject {Key}: {Reason}", s.Key, depReason);
+                dependencyRejected++;
+                continue;
+            }
 
             // Decision tree:
             //  AdaptiveAutoApplyEnabled=true                 → vždy auto-apply (po SetAsync bounds)
@@ -139,8 +156,82 @@ public sealed class AdaptiveCalibrator : BackgroundService
             }
         }
 
-        _logger.LogInformation("AdaptiveCalibrator tick: {Suggested} suggested, {SafeAuto} safe-auto, {Applied} full-auto (total candidates {Total})",
-            suggested, safeAutoApplied, applied, suggestions.Count);
+        _logger.LogInformation("AdaptiveCalibrator tick: {Suggested} suggested, {SafeAuto} safe-auto, {Applied} full-auto, {DepRej} dep-rejected (total candidates {Total})",
+            suggested, safeAutoApplied, applied, dependencyRejected, suggestions.Count);
+    }
+
+    /// <summary>
+    /// Health check: pro každou setting změnu z posledních 1-2h porovnej regime tehdy vs teď.
+    /// Pokud pump rate spadla &gt;50% nebo win rate &gt;30% → log warning + history record.
+    /// Auto-rollback je zatím vypnutý (manuální Reset přes UI).
+    /// </summary>
+    private async Task RunHealthCheckAsync(TradingDbContext db, IMarketRegimeRepository regimeRepo, CancellationToken ct)
+    {
+        var twoHoursAgo = DateTime.UtcNow.AddHours(-2);
+        var oneHourAgo = DateTime.UtcNow.AddHours(-1);
+
+        // Recent applied changes (auto / manual / safe-auto z posledních 2h).
+        var recentChanges = await db.AdaptiveSettingHistory
+            .Where(h => h.ChangedAtUtc >= twoHoursAgo
+                     && h.ChangedAtUtc <= oneHourAgo  // aspoň 1h od změny aby outcome dorost
+                     && (h.Source == "auto" || h.Source == "manual"))
+            .OrderByDescending(h => h.ChangedAtUtc)
+            .Take(20)
+            .ToListAsync(ct);
+
+        if (recentChanges.Count == 0) return;
+
+        var currentRegime = await regimeRepo.GetLatestAsync(CalibrationWindowHours, ct);
+        if (currentRegime == null) return;
+
+        foreach (var change in recentChanges)
+        {
+            // Skip pokud už máme health warning pro tuhle změnu.
+            var alreadyWarned = await db.AdaptiveSettingHistory.AnyAsync(
+                h => h.Key == change.Key
+                  && h.Source == "health-warning"
+                  && h.ChangedAtUtc > change.ChangedAtUtc,
+                ct);
+            if (alreadyWarned) continue;
+
+            // Najdi regime snapshot (24h window) co existoval okolo change.ChangedAtUtc.
+            var baseline = await db.MarketRegimeSnapshots
+                .Where(s => s.WindowHours == CalibrationWindowHours && s.SnapshotAtUtc <= change.ChangedAtUtc)
+                .OrderByDescending(s => s.SnapshotAtUtc)
+                .FirstOrDefaultAsync(ct);
+            if (baseline == null) continue;
+
+            // Compare: pump rate degradation or win rate degradation
+            var pumpDegradePct = baseline.PumpRatePct > 0m
+                ? (baseline.PumpRatePct - currentRegime.PumpRatePct) / baseline.PumpRatePct * 100m
+                : 0m;
+            var winDegradePct = baseline.PositionWinRatePct > 0m
+                ? (baseline.PositionWinRatePct - currentRegime.PositionWinRatePct) / baseline.PositionWinRatePct * 100m
+                : 0m;
+
+            if (pumpDegradePct >= 50m || winDegradePct >= 30m)
+            {
+                var rationale = $"⚠ HEALTH WARNING: po změně {change.Key}={change.NewValue} (před {(DateTime.UtcNow - change.ChangedAtUtc).TotalMinutes:0}min) " +
+                                $"pump rate {baseline.PumpRatePct:0.00}% → {currentRegime.PumpRatePct:0.00}% (Δ −{pumpDegradePct:0}%), " +
+                                $"win rate {baseline.PositionWinRatePct:0}% → {currentRegime.PositionWinRatePct:0}% (Δ −{winDegradePct:0}%). " +
+                                "Manual review v /adaptive doporučen (Reset → fallback na default).";
+
+                _logger.LogWarning("{Rationale}", rationale);
+
+                db.AdaptiveSettingHistory.Add(new AdaptiveSettingHistoryEntity
+                {
+                    Key = change.Key,
+                    OldValue = change.OldValue,
+                    NewValue = change.NewValue,
+                    Source = "health-warning",
+                    ChangedAtUtc = DateTime.UtcNow,
+                    MarketRegimeSnapshotId = currentRegime.Id,
+                    Rationale = rationale
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
     }
 
     private static async Task LogSuggestionAsync(
@@ -261,6 +352,25 @@ public sealed class AdaptiveCalibrator : BackgroundService
             list.Add(new Suggestion(
                 AdaptiveSettingKeys.TimeExitMinPeak, minPeak, 1.2m, MinChangeDelta: 0.05m,
                 $"Time-exit min peak ← {minPeak}× (P75 outcome {r.PeakMultiP75:0.00}×)"));
+        }
+
+        // === Trailing stop ===
+        // Activation = TP1 hodnota (1.5×) — od TP1 nahoru má smysl chránit profit dynamicky.
+        // Drawdown = poměr mezi P50 a P75 (jak rychle průměrný outcome ztrácí proti top kvartilu).
+        // Pokud P50 = 1.0 a P75 = 1.5, drawdown = 1.0/1.5 = 0.67 → exit když current ≤ 67% peaku.
+        // Cap min 0.5 (= -50% z peaku, slušně volné), max 0.85 (= příliš tight, vyrobí false exit).
+        if (r.PeakMultiP75 > 1.1m && r.PeakMultiP50 > 0m)
+        {
+            var trailActivation = Math.Round(Math.Max(1.3m, r.PeakMultiP50), 2);
+            list.Add(new Suggestion(
+                AdaptiveSettingKeys.TrailActivationMulti, trailActivation, 1.5m, MinChangeDelta: 0.1m,
+                $"Trail activation ← max(1.3, P50 outcome {r.PeakMultiP50:0.00}×) = {trailActivation}×"));
+
+            var ratio = r.PeakMultiP50 / r.PeakMultiP75;
+            var drawdown = Math.Round(Math.Clamp(ratio, 0.5m, 0.85m), 2);
+            list.Add(new Suggestion(
+                AdaptiveSettingKeys.TrailDrawdownMulti, drawdown, 0.7m, MinChangeDelta: 0.05m,
+                $"Trail drawdown ← P50/P75 = {ratio:0.00} clamped → {drawdown} (exit když current ≤ peak × {drawdown})"));
         }
 
         // === Decision thresholds — based on win rate breakdown ===

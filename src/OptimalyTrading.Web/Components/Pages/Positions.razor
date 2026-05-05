@@ -279,7 +279,8 @@
                     <tbody>
                         @foreach (var p in _closed)
                         {
-                            var outcome = p.IsTimeExit ? "⏱ Time exit (4h+)"
+                            var outcome = p.IsTrailExit ? "📈 Trailing stop"
+                                : p.IsTimeExit ? "⏱ Time exit (4h+)"
                                 : p.StopLossHit ? "🛑 Stop loss"
                                 : p.TakeProfit3Hit ? "🚀 Full exit (TP3)"
                                 : p.TakeProfit2Hit ? "✅ TP2"

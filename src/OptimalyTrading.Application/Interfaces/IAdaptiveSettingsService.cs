@@ -67,6 +67,12 @@ public static class AdaptiveSettingKeys
     public const string MinFinalScoreForBackfill = "min-final-score-backfill";
     public const string DefaultBuySol = "default-buy-sol";
 
+    // === Trailing stop ===
+    /// <summary>Min peak multiplier kdy se aktivuje trailing stop. Default 1.5×.</summary>
+    public const string TrailActivationMulti = "trail-activation-multi";
+    /// <summary>Drawdown od peaku kdy trailing stop fíruje exit. 0.7 = exit když current ≤ 70% peaku.</summary>
+    public const string TrailDrawdownMulti = "trail-drawdown-multi";
+
     // === Cluster detection ===
     public const string ClusterSuperHubDegree = "cluster-super-hub-degree";
 }

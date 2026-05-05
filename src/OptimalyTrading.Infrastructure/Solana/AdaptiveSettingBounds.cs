@@ -35,9 +35,64 @@ public static class AdaptiveSettingBounds
         [AdaptiveSettingKeys.MinFinalScoreForBackfill] = new(Min: 40m, Max: 100m, MaxChangePerHourPct: 20m),
         [AdaptiveSettingKeys.DefaultBuySol] = new(Min: 0.001m, Max: 1m, MaxChangePerHourPct: 50m),
 
+        // Trailing stop
+        [AdaptiveSettingKeys.TrailActivationMulti] = new(Min: 1.2m, Max: 5m, MaxChangePerHourPct: 20m),
+        [AdaptiveSettingKeys.TrailDrawdownMulti] = new(Min: 0.4m, Max: 0.9m, MaxChangePerHourPct: 15m),
+
         // Cluster
         [AdaptiveSettingKeys.ClusterSuperHubDegree] = new(Min: 20m, Max: 500m, MaxChangePerHourPct: 30m),
     };
+
+    /// <summary>Cross-key dependency rules — TP1 &lt; TP2 &lt; TP3, SL &lt; 1 &lt; TP1, atd.
+    /// Vrací (ok, reason). Volá AdaptiveCalibrator + ApproveSuggestion před aplikací.
+    /// Aktuální hodnoty získává přes <paramref name="getCurrent"/> delegate.</summary>
+    public static (bool Ok, string? Reason) ValidateDependencies(
+        string key, decimal proposedValue, Func<string, decimal, decimal> getCurrent)
+    {
+        switch (key)
+        {
+            case AdaptiveSettingKeys.Tp1Multi:
+            {
+                var tp2 = getCurrent(AdaptiveSettingKeys.Tp2Multi, 2.5m);
+                if (proposedValue >= tp2) return (false, $"TP1 must be < TP2 ({tp2})");
+                if (proposedValue <= 1m) return (false, "TP1 must be > 1× (profit threshold)");
+                return (true, null);
+            }
+            case AdaptiveSettingKeys.Tp2Multi:
+            {
+                var tp1 = getCurrent(AdaptiveSettingKeys.Tp1Multi, 1.5m);
+                var tp3 = getCurrent(AdaptiveSettingKeys.Tp3Multi, 5m);
+                if (proposedValue <= tp1) return (false, $"TP2 must be > TP1 ({tp1})");
+                if (proposedValue >= tp3) return (false, $"TP2 must be < TP3 ({tp3})");
+                return (true, null);
+            }
+            case AdaptiveSettingKeys.Tp3Multi:
+            {
+                var tp2 = getCurrent(AdaptiveSettingKeys.Tp2Multi, 2.5m);
+                if (proposedValue <= tp2) return (false, $"TP3 must be > TP2 ({tp2})");
+                return (true, null);
+            }
+            case AdaptiveSettingKeys.SlMulti:
+            {
+                if (proposedValue >= 1m) return (false, "SL must be < 1× (loss threshold)");
+                return (true, null);
+            }
+            case AdaptiveSettingKeys.TrailActivationMulti:
+            {
+                var tp1 = getCurrent(AdaptiveSettingKeys.Tp1Multi, 1.5m);
+                if (proposedValue < tp1) return (false, $"Trail activation should be ≥ TP1 ({tp1}) — jinak trail fíruje před TP1 partial");
+                return (true, null);
+            }
+            case AdaptiveSettingKeys.MinFinalScoreForBackfill:
+            {
+                var autoBuy = getCurrent(AdaptiveSettingKeys.MinFinalScoreForAutoBuy, 75m);
+                if (proposedValue >= autoBuy) return (false, $"Backfill threshold must be < AutoBuy ({autoBuy})");
+                return (true, null);
+            }
+            default:
+                return (true, null); // žádná dependency
+        }
+    }
 
     /// <summary>Validuje navrženou hodnotu. Vrací (ok, reason — null pokud ok).</summary>
     public static (bool Ok, string? Reason) Validate(string key, decimal newValue, decimal currentValue)

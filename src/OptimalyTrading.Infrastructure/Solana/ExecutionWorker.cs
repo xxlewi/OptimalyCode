@@ -41,6 +41,10 @@ public sealed class ExecutionWorker : BackgroundService
     private const decimal TimeExitMinPeakDefault = 1.2m;
     private const int MinFinalScoreForAutoBuyDefault = 75;
     private const int MinFinalScoreForBackfillDefault = 60;
+    // Trailing stop: aktivuje se když peak ≥ 1.5×, exitne když current ≤ peak × 0.7.
+    // Cíl: zachytit zisk při poklesu z peaku, ne padat až k -50% SL.
+    private const decimal TrailActivationDefault = 1.5m;
+    private const decimal TrailDrawdownDefault = 0.7m;
 
     /// <summary>Lookback pro live AutoBuy — decisions z posledních 2h ještě bez pozice.</summary>
     private static readonly TimeSpan AutoBuyLookback = TimeSpan.FromHours(2);
@@ -57,6 +61,8 @@ public sealed class ExecutionWorker : BackgroundService
     private int MinFinalScoreForAutoBuy => (int)_settings.GetCached(AdaptiveSettingKeys.MinFinalScoreForAutoBuy, MinFinalScoreForAutoBuyDefault);
     private int MinFinalScoreForBackfill => (int)_settings.GetCached(AdaptiveSettingKeys.MinFinalScoreForBackfill, MinFinalScoreForBackfillDefault);
     private decimal DefaultBuySol => _settings.GetCached(AdaptiveSettingKeys.DefaultBuySol, DefaultBuySolDefault);
+    private decimal TrailActivationMulti => _settings.GetCached(AdaptiveSettingKeys.TrailActivationMulti, TrailActivationDefault);
+    private decimal TrailDrawdownMulti => _settings.GetCached(AdaptiveSettingKeys.TrailDrawdownMulti, TrailDrawdownDefault);
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ExecutionWorker> _logger;
@@ -217,7 +223,24 @@ public sealed class ExecutionWorker : BackgroundService
                 ? pos.PeakMarketCapSol / pos.EntryMarketCapSol
                 : 1m;
 
-            // Stop-loss má prioritu před take-profit (riskmgmt).
+            // Trailing stop: peak dosáhl aktivačního prahu → chrání profit dynamickým exitem.
+            // Drží se jen když peakMulti ≥ TrailActivationMulti, exit kdy current ≤ peakMulti × TrailDrawdownMulti.
+            // Příklad: peak 5×, drawdown 0.7 → exit při current ≤ 3.5×. Šetří před static SL=0.5×.
+            // Priorita: trail-exit > static SL > TP ladder, protože už jsme byli v profitu.
+            if (peakMulti >= TrailActivationMulti && !pos.StopLossHit)
+            {
+                var trailFloor = peakMulti * TrailDrawdownMulti;
+                if (multi <= trailFloor)
+                {
+                    pos.StopLossHit = true;  // sdílí flag s SL pro UI/closing logic
+                    await positionRepo.UpdateAsync(pos, ct);
+                    await executor.SellAsync(pos, PercentToSellAtSL(pos),
+                        $"trail-exit {multi:0.00}× (peak {peakMulti:0.00}× × drawdown {TrailDrawdownMulti:0.00})", ct);
+                    continue;
+                }
+            }
+
+            // Static stop-loss: pro pozice co nikdy nedosáhly trail aktivace.
             if (multi <= SlMulti && !pos.StopLossHit)
             {
                 pos.StopLossHit = true;
