@@ -1,0 +1,550 @@
+@page "/sit"
+@rendermode InteractiveServer
+@inject IServiceScopeFactory ScopeFactory
+@inject NavigationManager Nav
+@using Microsoft.EntityFrameworkCore
+@using OptimalyTrading.Application.Interfaces
+@using OptimalyTrading.Domain.Entities
+@using OptimalyTrading.Domain.Enums
+@using OptimalyTrading.Infrastructure.Persistence
+@using OptimalyTrading.Web.Helpers
+
+<PageTitle>Síť — OptimalyTrading</PageTitle>
+
+<!-- ===== STATS BAR ===== -->
+<div class="card stats-bar mt-3 mb-3">
+    <div class="card-body py-2">
+        <div class="row text-center">
+            <div class="col">
+                <div class="text-muted small">Wallets total</div>
+                <div class="h3 mb-0">@_stats.TotalTraders</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Klasifikováno</div>
+                <div class="h3 mb-0 text-cyan">@_stats.SmartWallets <small class="text-muted">/@_stats.TotalTraders</small></div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">S profilem</div>
+                <div class="h3 mb-0 text-azure">@_stats.PerformanceProfiled</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Co-buyer edges</div>
+                <div class="h3 mb-0 text-green">@_stats.CoBuyerEdges</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Funder edges</div>
+                <div class="h3 mb-0 text-orange">@_stats.FunderEdges</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Clusters (5+)</div>
+                <div class="h3 mb-0 text-purple">@_stats.LargeClusters</div>
+            </div>
+            <div class="col">
+                <div class="text-muted small">Coverage</div>
+                <div class="h3 mb-0 text-yellow">@(_stats.TotalTraders > 0 ? (_stats.PerformanceProfiled * 100.0 / _stats.TotalTraders).ToString("0") : "0")%</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <div class="card pipe-card mt-3"><div class="card-body py-4 text-center text-muted">Analyzuji síť…</div></div>
+}
+else
+{
+    <div class="row g-3">
+        <!-- ===== Top Performers ===== -->
+        <div class="col-lg-6">
+            <h4 class="m-0 mb-2">
+                <i class="ti ti-trophy text-yellow me-2"></i>🏆 Top Performers
+                <HelpIcon Text="Wallets seřazené podle PerformanceScore (0-100). Score = win rate + sample size + hold pattern + hour spread + burst penalty. Wallety se score 50+ jsou proven winners." />
+            </h4>
+            <div class="card pipe-card">
+                <div class="card-body p-0 pipe-scroll" style="max-height:400px">
+                    <table class="table table-sm table-vcenter mb-0 small">
+                        <thead class="sticky-top" style="background:var(--tblr-body-bg)">
+                            <tr>
+                                <th>#</th>
+                                <th>Wallet</th>
+                                <th class="text-center">Cat</th>
+                                <th class="text-end">Perf</th>
+                                <th class="text-end">Win%</th>
+                                <th class="text-end">Buys</th>
+                                <th class="text-end">PnL SOL</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_topPerformers.Count == 0)
+                            {
+                                <tr><td colspan="7" class="text-muted text-center py-3">Žádný profilovaný wallet ještě.</td></tr>
+                            }
+                            @foreach (var (p, idx) in _topPerformers.Select((p, i) => (p, i)))
+                            {
+                                <tr style="cursor:pointer" @onclick="@(() => GoWallet(p.Address))">
+                                    <td>@(idx + 1)</td>
+                                    <td class="font-monospace small" title="@p.Address">@Short(p.Address)</td>
+                                    <td class="text-center">
+                                        @if (_walletCat.TryGetValue(p.Address, out var c))
+                                        { <span class="badge @CatBadge(c)">@CatLabel(c)</span> }
+                                        else { <span class="text-muted">—</span> }
+                                    </td>
+                                    <td class="text-end @(p.PerformanceScore >= 50 ? "text-green fw-bold" : p.PerformanceScore >= 25 ? "text-yellow" : "text-muted")">
+                                        @p.PerformanceScore
+                                    </td>
+                                    <td class="text-end">@p.WinRate.ToString("0%")</td>
+                                    <td class="text-end">@p.BuyTxCount</td>
+                                    <td class="text-end @(p.EstimatedRealizedPnLSol >= 0 ? "text-green" : "text-red")">
+                                        @p.EstimatedRealizedPnLSol.ToString("+0.00;-0.00")
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Most Connected ===== -->
+        <div class="col-lg-6">
+            <h4 class="m-0 mb-2">
+                <i class="ti ti-network text-cyan me-2"></i>🌐 Most Connected
+                <HelpIcon Text="Degree centrality — kolik unikátních partnerů má wallet v co-buyer síti. Wallets s 10+ partners jsou hubs (centra clusterů, často smart money nebo bot networks)." />
+            </h4>
+            <div class="card pipe-card">
+                <div class="card-body p-0 pipe-scroll" style="max-height:400px">
+                    <table class="table table-sm table-vcenter mb-0 small">
+                        <thead class="sticky-top" style="background:var(--tblr-body-bg)">
+                            <tr>
+                                <th>#</th>
+                                <th>Wallet</th>
+                                <th class="text-center">Cat</th>
+                                <th class="text-end">Partners</th>
+                                <th class="text-end">Wins</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_mostConnected.Count == 0)
+                            {
+                                <tr><td colspan="5" class="text-muted text-center py-3">Žádné edges ještě.</td></tr>
+                            }
+                            @foreach (var (m, idx) in _mostConnected.Select((m, i) => (m, i)))
+                            {
+                                <tr style="cursor:pointer" @onclick="@(() => GoWallet(m.Address))">
+                                    <td>@(idx + 1)</td>
+                                    <td class="font-monospace small" title="@m.Address">@Short(m.Address)</td>
+                                    <td class="text-center">
+                                        @if (_walletCat.TryGetValue(m.Address, out var c))
+                                        { <span class="badge @CatBadge(c)">@CatLabel(c)</span> }
+                                        else { <span class="text-muted">—</span> }
+                                    </td>
+                                    <td class="text-end fw-bold @(m.PartnerCount >= 10 ? "text-cyan" : "")">@m.PartnerCount</td>
+                                    <td class="text-end @(m.WinningSharedSum > 0 ? "text-green" : "text-muted")">@m.WinningSharedSum</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Largest Clusters ===== -->
+        <div class="col-lg-6">
+            <h4 class="m-0 mb-2">
+                <i class="ti ti-affiliate text-purple me-2"></i>🕸 Largest Clusters
+                <HelpIcon Text="Connected components z co-buyer edges (≥3 shared tokens). Top N clusterů podle velikosti. Kliknutím na wallet otevři detail celého clusteru — uvidíš kdo s kým chodí." />
+            </h4>
+            <div class="card pipe-card">
+                <div class="card-body p-2 pipe-scroll" style="max-height:400px">
+                    @if (_clusters.Count == 0)
+                    {
+                        <div class="text-muted small text-center py-3">Žádné meaningful clusters (≥5 walletů).</div>
+                    }
+                    else
+                    {
+                        @foreach (var (cluster, idx) in _clusters.Select((c, i) => (c, i)))
+                        {
+                            <div class="mb-3 p-2 border border-secondary rounded">
+                                <div class="d-flex align-items-center mb-1">
+                                    <strong class="me-2">Cluster #@(idx + 1)</strong>
+                                    <span class="badge bg-purple-lt me-1">@cluster.Size walletů</span>
+                                    <span class="text-muted small">avg perf @cluster.AvgPerformance.ToString("0")</span>
+                                    @if (cluster.SmartCount > 0)
+                                    {
+                                        <span class="badge bg-green ms-1">@cluster.SmartCount smart</span>
+                                    }
+                                    @if (cluster.SniperCount > 0)
+                                    {
+                                        <span class="badge bg-yellow ms-1">@cluster.SniperCount sniper</span>
+                                    }
+                                    @if (cluster.DevCount > 0)
+                                    {
+                                        <span class="badge bg-red ms-1">@cluster.DevCount dev</span>
+                                    }
+                                </div>
+                                <div class="small">
+                                    @foreach (var addr in cluster.SampleMembers)
+                                    {
+                                        <a href="/wallet/@addr" class="font-monospace me-2" title="@addr">@Short(addr)</a>
+                                    }
+                                    @if (cluster.Size > cluster.SampleMembers.Count)
+                                    {
+                                        <span class="text-muted">+ @(cluster.Size - cluster.SampleMembers.Count) dalších</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Rug Ring Suspects ===== -->
+        <div class="col-lg-6">
+            <h4 class="m-0 mb-2">
+                <i class="ti ti-alert-triangle text-red me-2"></i>🚩 Rug Ring Suspects
+                <HelpIcon Text="Funder wallets co poslaly SOL na 2+ recipient walletů — možný rug ring leader (financuje proxy wallets co kupují vlastní token, stage manipulation). 3+ recipients = strong signal." />
+            </h4>
+            <div class="card pipe-card">
+                <div class="card-body p-0 pipe-scroll" style="max-height:400px">
+                    <table class="table table-sm table-vcenter mb-0 small">
+                        <thead class="sticky-top" style="background:var(--tblr-body-bg)">
+                            <tr>
+                                <th>#</th>
+                                <th>Funder Wallet</th>
+                                <th class="text-end">Recipients</th>
+                                <th class="text-end">Total SOL</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_rugRings.Count == 0)
+                            {
+                                <tr><td colspan="4" class="text-muted text-center py-3">Žádný funder zatím nemá 2+ recipients.</td></tr>
+                            }
+                            @foreach (var (r, idx) in _rugRings.Select((r, i) => (r, i)))
+                            {
+                                <tr style="cursor:pointer" @onclick="@(() => GoWallet(r.FunderWallet))">
+                                    <td>@(idx + 1)</td>
+                                    <td class="font-monospace small" title="@r.FunderWallet">@Short(r.FunderWallet)</td>
+                                    <td class="text-end @(r.RecipientCount >= 3 ? "text-red fw-bold" : "text-yellow")">@r.RecipientCount</td>
+                                    <td class="text-end font-monospace">@r.TotalSol.ToString("0.000")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Narrative Cluster Map ===== -->
+        <div class="col-12">
+            <h4 class="m-0 mb-2">
+                <i class="ti ti-map-2 text-orange me-2"></i>📊 Narrative × Smart Category Map
+                <HelpIcon Text="Cross-tabulace: jaká kategorie smart wallet kupuje jakou narrative kategorii (last 24h). Identifikuje preferences (např. Whales kupují AI tokeny) a narrative shifty (cluster přepínání)." />
+            </h4>
+            <div class="card pipe-card">
+                <div class="card-body p-0 pipe-scroll">
+                    <table class="table table-sm table-vcenter mb-0 small">
+                        <thead>
+                            <tr>
+                                <th>Narrative</th>
+                                <th class="text-end text-cyan">KOL</th>
+                                <th class="text-end text-blue">Whale</th>
+                                <th class="text-end text-green">Smart</th>
+                                <th class="text-end text-yellow">Sniper</th>
+                                <th class="text-end text-red">Dev</th>
+                                <th class="text-end">Total tokens</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_narrativeMap.Count == 0)
+                            {
+                                <tr><td colspan="7" class="text-muted text-center py-3">Žádná data.</td></tr>
+                            }
+                            @foreach (var n in _narrativeMap.OrderByDescending(x => x.TotalTokens))
+                            {
+                                <tr>
+                                    <td>@UiFormatters.NarrativeLabel(n.Narrative)</td>
+                                    <td class="text-end @(n.KolBuys > 0 ? "text-cyan" : "text-muted")">@n.KolBuys</td>
+                                    <td class="text-end @(n.WhaleBuys > 0 ? "text-blue" : "text-muted")">@n.WhaleBuys</td>
+                                    <td class="text-end @(n.SmartBuys > 0 ? "text-green fw-bold" : "text-muted")">@n.SmartBuys</td>
+                                    <td class="text-end @(n.SniperBuys > 0 ? "text-yellow" : "text-muted")">@n.SniperBuys</td>
+                                    <td class="text-end @(n.DevBuys > 0 ? "text-red" : "text-muted")">@n.DevBuys</td>
+                                    <td class="text-end">@n.TotalTokens</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _loading = true;
+    private NetworkStats _stats = new();
+    private List<WalletPerformanceEntity> _topPerformers = new();
+    private List<MostConnectedRow> _mostConnected = new();
+    private List<ClusterInfo> _clusters = new();
+    private List<RugRingRow> _rugRings = new();
+    private List<NarrativeMapRow> _narrativeMap = new();
+    private Dictionary<string, int> _walletCat = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        StateHasChanged();
+
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+
+            // 1) Stats
+            _stats = await ComputeStatsAsync(db);
+
+            // 2) Smart wallet category map (pro JOIN do dalších panelů)
+            var smartList = await db.SmartWallets
+                .Where(s => s.IsActive)
+                .Select(s => new { s.Address, s.Category })
+                .ToListAsync();
+            _walletCat = smartList.ToDictionary(s => s.Address, s => s.Category);
+
+            // 3) Top Performers (top 30 by score)
+            _topPerformers = await db.WalletPerformances
+                .OrderByDescending(p => p.PerformanceScore)
+                .ThenByDescending(p => p.BuyTxCount)
+                .Take(30)
+                .ToListAsync();
+
+            // 4) Most Connected (degree centrality + sum winning shared)
+            _mostConnected = await ComputeMostConnectedAsync(db);
+
+            // 5) Largest clusters (Union-Find on co-buyer edges)
+            _clusters = await ComputeClustersAsync(db);
+
+            // 6) Rug Ring Suspects (funders 2+ recipients)
+            _rugRings = await db.WalletFunderEdges
+                .Where(e => e.Error == null)
+                .GroupBy(e => e.FunderWallet)
+                .Where(g => g.Count() >= 2)
+                .Select(g => new RugRingRow(g.Key, g.Count(), g.Sum(e => e.AmountSol)))
+                .OrderByDescending(r => r.RecipientCount)
+                .ThenByDescending(r => r.TotalSol)
+                .Take(20)
+                .ToListAsync();
+
+            // 7) Narrative × Smart Category map
+            _narrativeMap = await ComputeNarrativeMapAsync(db);
+        }
+        catch
+        {
+            // fail silent — UI render empty
+        }
+
+        _loading = false;
+        StateHasChanged();
+    }
+
+    private static async Task<NetworkStats> ComputeStatsAsync(TradingDbContext db)
+    {
+        var total = await db.TokenTrades.Select(t => t.TraderPublicKey).Distinct().CountAsync();
+        var smart = await db.SmartWallets.CountAsync(s => s.IsActive);
+        var perfCount = await db.WalletPerformances.CountAsync();
+        var coBuyer = await db.WalletCoBuyerEdges.CountAsync();
+        var funder = await db.WalletFunderEdges.CountAsync(e => e.Error == null);
+        return new NetworkStats
+        {
+            TotalTraders = total,
+            SmartWallets = smart,
+            PerformanceProfiled = perfCount,
+            CoBuyerEdges = coBuyer,
+            FunderEdges = funder,
+            LargeClusters = 0 // doplníme po Union-Find
+        };
+    }
+
+    private async Task<List<MostConnectedRow>> ComputeMostConnectedAsync(TradingDbContext db)
+    {
+        var edges = await db.WalletCoBuyerEdges
+            .Select(e => new { e.WalletA, e.WalletB, e.SharedWinningTokensCount })
+            .ToListAsync();
+
+        var degree = edges
+            .SelectMany(e => new[]
+            {
+                new { Wallet = e.WalletA, Wins = e.SharedWinningTokensCount },
+                new { Wallet = e.WalletB, Wins = e.SharedWinningTokensCount }
+            })
+            .GroupBy(x => x.Wallet)
+            .Select(g => new MostConnectedRow(g.Key, g.Count(), g.Sum(x => x.Wins)))
+            .OrderByDescending(r => r.PartnerCount)
+            .Take(20)
+            .ToList();
+
+        return degree;
+    }
+
+    private async Task<List<ClusterInfo>> ComputeClustersAsync(TradingDbContext db)
+    {
+        // Union-Find on co-buyer edges with shared >= 3.
+        var edges = await db.WalletCoBuyerEdges
+            .Where(e => e.SharedTokensCount >= 3)
+            .Select(e => new { e.WalletA, e.WalletB })
+            .ToListAsync();
+
+        if (edges.Count == 0) return new List<ClusterInfo>();
+
+        var parent = new Dictionary<string, string>();
+        string Find(string x)
+        {
+            if (!parent.ContainsKey(x)) parent[x] = x;
+            while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+            return x;
+        }
+        void Union(string a, string b) { var ra = Find(a); var rb = Find(b); if (ra != rb) parent[ra] = rb; }
+
+        foreach (var e in edges) { Union(e.WalletA, e.WalletB); }
+
+        var groups = parent.Keys.GroupBy(Find).ToList();
+        var bigClusters = groups
+            .Where(g => g.Count() >= 5)
+            .OrderByDescending(g => g.Count())
+            .Take(10)
+            .ToList();
+
+        _stats.LargeClusters = bigClusters.Count;
+
+        // Enrich top clusters s perf score + smart category counts.
+        var allClusterMembers = bigClusters.SelectMany(g => g).Distinct().ToList();
+        var perfMap = await db.WalletPerformances
+            .Where(p => allClusterMembers.Contains(p.Address))
+            .ToDictionaryAsync(p => p.Address, p => p.PerformanceScore);
+
+        return bigClusters.Select(g =>
+        {
+            var members = g.ToList();
+            var perfs = members.Where(m => perfMap.ContainsKey(m)).Select(m => perfMap[m]).ToList();
+            var smartC = members.Count(m => _walletCat.TryGetValue(m, out var c) && (c == 1 || c == 2 || c == 3));
+            var sniperC = members.Count(m => _walletCat.TryGetValue(m, out var c) && c == 4);
+            var devC = members.Count(m => _walletCat.TryGetValue(m, out var c) && c == 5);
+            return new ClusterInfo
+            {
+                Size = members.Count,
+                AvgPerformance = perfs.Count > 0 ? perfs.Average() : 0,
+                SmartCount = smartC,
+                SniperCount = sniperC,
+                DevCount = devC,
+                SampleMembers = members.Take(8).ToList()
+            };
+        }).ToList();
+    }
+
+    private static async Task<List<NarrativeMapRow>> ComputeNarrativeMapAsync(TradingDbContext db)
+    {
+        // Pro každý TokenProfile s narrative > 0, zjisti buyers + jejich kategorii.
+        var since = DateTime.UtcNow.AddHours(-24);
+        var profiles = await db.TokenProfiles
+            .Where(p => p.NarrativeCategory > 0 && p.LastUpdatedAtUtc >= since)
+            .Select(p => new { p.Mint, p.NarrativeCategory })
+            .ToListAsync();
+        if (profiles.Count == 0) return new List<NarrativeMapRow>();
+
+        var mints = profiles.Select(p => p.Mint).ToList();
+
+        // Buyers per mint last 24h
+        var buyers = await db.TokenTrades
+            .Where(t => mints.Contains(t.Mint) && t.TxType == "buy" && t.ReceivedAtUtc >= since)
+            .Select(t => new { t.Mint, t.TraderPublicKey })
+            .Distinct()
+            .ToListAsync();
+
+        var buyerAddresses = buyers.Select(b => b.TraderPublicKey).Distinct().ToList();
+        var smartCats = await db.SmartWallets
+            .Where(s => s.IsActive && buyerAddresses.Contains(s.Address))
+            .Select(s => new { s.Address, s.Category })
+            .ToListAsync();
+        var catMap = smartCats.ToDictionary(s => s.Address, s => s.Category);
+
+        var profileNarrative = profiles.ToDictionary(p => p.Mint, p => p.NarrativeCategory);
+
+        var rows = new Dictionary<int, NarrativeMapRow>();
+        foreach (var b in buyers)
+        {
+            if (!profileNarrative.TryGetValue(b.Mint, out var narrInt)) continue;
+            if (!rows.ContainsKey(narrInt))
+            {
+                rows[narrInt] = new NarrativeMapRow { Narrative = (Narrative)narrInt };
+            }
+            var row = rows[narrInt];
+            if (catMap.TryGetValue(b.TraderPublicKey, out var c))
+            {
+                if (c == 1) row.KolBuys++;
+                else if (c == 2) row.WhaleBuys++;
+                else if (c == 3) row.SmartBuys++;
+                else if (c == 4) row.SniperBuys++;
+                else if (c == 5) row.DevBuys++;
+            }
+        }
+
+        // TotalTokens per narrative
+        var tokensByNarrative = profiles.GroupBy(p => p.NarrativeCategory)
+            .ToDictionary(g => g.Key, g => g.Count());
+        foreach (var (narr, count) in tokensByNarrative)
+        {
+            if (rows.ContainsKey(narr)) rows[narr].TotalTokens = count;
+        }
+
+        return rows.Values.ToList();
+    }
+
+    private void GoWallet(string addr) => Nav.NavigateTo("/wallet/" + addr);
+    private static string Short(string a) => a.Length > 14 ? $"{a[..6]}…{a[^4..]}" : a;
+    private static string CatLabel(int c) => c switch { 1 => "KOL", 2 => "Whale", 3 => "Smart", 4 => "Sniper", 5 => "Dev", _ => "—" };
+    private static string CatBadge(int c) => c switch
+    {
+        1 => "bg-cyan", 2 => "bg-blue", 3 => "bg-green",
+        4 => "bg-yellow", 5 => "bg-red", _ => "bg-secondary"
+    };
+
+    private sealed class NetworkStats
+    {
+        public int TotalTraders { get; set; }
+        public int SmartWallets { get; set; }
+        public int PerformanceProfiled { get; set; }
+        public int CoBuyerEdges { get; set; }
+        public int FunderEdges { get; set; }
+        public int LargeClusters { get; set; }
+    }
+
+    private sealed record MostConnectedRow(string Address, int PartnerCount, int WinningSharedSum);
+
+    private sealed record RugRingRow(string FunderWallet, int RecipientCount, decimal TotalSol);
+
+    private sealed class ClusterInfo
+    {
+        public int Size { get; set; }
+        public double AvgPerformance { get; set; }
+        public int SmartCount { get; set; }
+        public int SniperCount { get; set; }
+        public int DevCount { get; set; }
+        public List<string> SampleMembers { get; set; } = new();
+    }
+
+    private sealed class NarrativeMapRow
+    {
+        public Narrative Narrative { get; set; }
+        public int KolBuys { get; set; }
+        public int WhaleBuys { get; set; }
+        public int SmartBuys { get; set; }
+        public int SniperBuys { get; set; }
+        public int DevBuys { get; set; }
+        public int TotalTokens { get; set; }
+    }
+}
