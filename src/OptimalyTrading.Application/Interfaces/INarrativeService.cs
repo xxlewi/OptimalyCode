@@ -13,7 +13,7 @@ public interface INarrativeService
     /// Vrátí kategorii a multiplier (0.7-1.5) pro daný token.
     /// Multiplier 1.0 pokud kategorie = None nebo state ještě nebyl spočítán.
     /// </summary>
-    Task<(NarrativeCategory Category, decimal Multiplier)> GetMultiplierAsync(
+    Task<(Narrative Category, decimal Multiplier)> GetMultiplierAsync(
         string name, string symbol, CancellationToken ct = default);
 
     /// <summary>Latest snapshot per category — pro UI dashboard.</summary>

@@ -30,6 +30,8 @@ public sealed class TokenProfileRepository : ITokenProfileRepository
         {
             if (existing.TryGetValue(pf.Mint, out var ent))
             {
+                // Score trend: zachycuj předchozí FinalScore před overwrite.
+                ent.PreviousFinalScore = ent.FinalScore;
                 ent.LastUpdatedAtUtc = pf.LastUpdatedAtUtc;
                 ent.DevWallet = pf.DevWallet;
                 ent.Symbol = pf.Symbol;
@@ -72,6 +74,7 @@ public sealed class TokenProfileRepository : ITokenProfileRepository
                 ent.NarrativeMultiplier = pf.NarrativeMultiplier;
                 ent.Subtotal = pf.Subtotal;
                 ent.FinalScore = pf.FinalScore;
+                // PreviousFinalScore už byl nastaven nahoře (zachycený starý FinalScore).
                 ent.Status = pf.Status;
                 ent.Summary = pf.Summary;
             }

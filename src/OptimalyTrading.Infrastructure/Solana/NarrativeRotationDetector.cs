@@ -15,7 +15,7 @@ namespace OptimalyTrading.Infrastructure.Solana;
 ///
 /// Postup:
 ///  1. Join V4VelocityChecks (last 48h) ↔ PumpPortalCreateEvents (Name/Symbol)
-///  2. Klasifikuj každý mint do NarrativeCategory (keyword match)
+///  2. Klasifikuj každý mint do Narrative (keyword match)
 ///  3. Per category: sum BuySol5m current 24h + previous 24h (24-48h ago)
 ///  4. TrendPct = (current - prev) / max(prev, eps)
 ///  5. Dominant = top category by current volume s positive trend (≥ 10% increase)
@@ -116,7 +116,7 @@ public sealed class NarrativeRotationDetector : BackgroundService
             .ToDictionaryAsync(x => x.Mint, x => x, ct);
 
         // 3) Klasifikace per mint (cache pro opakované rows).
-        var categoryByMint = new Dictionary<string, NarrativeCategory>(distinctMints.Count);
+        var categoryByMint = new Dictionary<string, Narrative>(distinctMints.Count);
         foreach (var mint in distinctMints)
         {
             creators.TryGetValue(mint, out var info);
@@ -124,10 +124,10 @@ public sealed class NarrativeRotationDetector : BackgroundService
         }
 
         // 4) Aggregace per category.
-        var aggregates = new Dictionary<NarrativeCategory, CategoryAggregate>();
+        var aggregates = new Dictionary<Narrative, CategoryAggregate>();
         foreach (var row in v4Rows)
         {
-            if (!categoryByMint.TryGetValue(row.Mint, out var category) || category == NarrativeCategory.None)
+            if (!categoryByMint.TryGetValue(row.Mint, out var category) || category == Narrative.None)
                 continue;
 
             if (!aggregates.TryGetValue(category, out var agg))
@@ -170,7 +170,7 @@ public sealed class NarrativeRotationDetector : BackgroundService
         var states = new List<NarrativeStateEntity>(8);
         for (int catInt = 1; catInt <= 8; catInt++)
         {
-            var category = (NarrativeCategory)catInt;
+            var category = (Narrative)catInt;
             aggregates.TryGetValue(category, out var agg);
             agg ??= new CategoryAggregate();
 
@@ -205,7 +205,7 @@ public sealed class NarrativeRotationDetector : BackgroundService
         var dominantState = states.FirstOrDefault(s => s.IsDominant);
         _logger.LogInformation(
             "NarrativeRotationDetector done: 8 categories persisted, dominant={Cat} vol={Vol:0.0} trend={T:+0.0%;-0.0%;0.0%} mult={M:0.00}, dur={Dur}ms",
-            dominantState != null ? ((NarrativeCategory)dominantState.Category).ToString() : "none",
+            dominantState != null ? ((Narrative)dominantState.Category).ToString() : "none",
             dominantState?.Volume24hSol ?? 0m,
             dominantState?.TrendPct ?? 0m,
             dominantState?.Multiplier ?? 1.0m,
@@ -219,11 +219,11 @@ public sealed class NarrativeRotationDetector : BackgroundService
     }
 
     private static (NarrativeLifecycle, decimal) DeriveLifecycleAndMultiplier(
-        NarrativeCategory category,
+        Narrative category,
         decimal currentVolume,
         decimal trendPct,
         int rank,
-        NarrativeCategory? dominantCategory,
+        Narrative? dominantCategory,
         decimal dominantVolume)
     {
         // Death: relevantní jen pokud máme dominanta (jinak nemůžeme spočítat share).

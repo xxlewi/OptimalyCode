@@ -86,7 +86,7 @@
                         <span class="small">
                             @if (p.NarrativeCategory > 0)
                             {
-                                var narrCat = (NarrativeCategory)p.NarrativeCategory;
+                                var narrCat = (Narrative)p.NarrativeCategory;
                                 var multiplierClass = p.NarrativeMultiplier >= 1.3m ? "text-green"
                                                     : p.NarrativeMultiplier <= 0.85m ? "text-red"
                                                     : "text-muted";
@@ -1024,7 +1024,7 @@
                         @foreach (var kv in _narrativeStates.OrderByDescending(s => s.Value.Volume24hSol))
                         {
                             var s = kv.Value;
-                            var cat = (NarrativeCategory)s.Category;
+                            var cat = (Narrative)s.Category;
                             var lifecycle = (NarrativeLifecycle)s.Lifecycle;
                             var trendClass = s.TrendPct > 0 ? "text-green" : s.TrendPct < -0.1m ? "text-red" : "text-muted";
                             var multClass = s.Multiplier >= 1.3m ? "text-green fw-bold"

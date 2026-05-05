@@ -499,6 +499,7 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.NarrativeMultiplier).HasColumnType("numeric(4,2)").IsRequired();
             b.Property(x => x.Subtotal).IsRequired();
             b.Property(x => x.FinalScore).IsRequired();
+            b.Property(x => x.PreviousFinalScore).IsRequired();
             b.Property(x => x.Status).IsRequired();
             b.Property(x => x.Summary).HasMaxLength(512);
 

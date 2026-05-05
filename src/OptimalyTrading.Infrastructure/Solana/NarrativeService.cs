@@ -33,14 +33,14 @@ public sealed class NarrativeService : INarrativeService
         _logger = logger;
     }
 
-    public async Task<(NarrativeCategory Category, decimal Multiplier)> GetMultiplierAsync(
+    public async Task<(Narrative Category, decimal Multiplier)> GetMultiplierAsync(
         string name, string symbol, CancellationToken ct = default)
     {
         var category = _classifier.Classify(name ?? "", symbol ?? "");
-        if (category == NarrativeCategory.None)
+        if (category == Narrative.None)
         {
             // Bez rozpoznané kategorie → neutral 1.0 (per docs: "Brand new narrative — no data → 1.0").
-            return (NarrativeCategory.None, 1.0m);
+            return (Narrative.None, 1.0m);
         }
 
         var state = await GetCurrentStateAsync(ct);

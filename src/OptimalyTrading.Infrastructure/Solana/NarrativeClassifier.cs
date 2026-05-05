@@ -14,22 +14,22 @@ namespace OptimalyTrading.Infrastructure.Solana;
 public sealed class NarrativeClassifier : INarrativeClassifier
 {
     // Pořadí: specifické (víc unique slov) → generická (matchují víc tokenů).
-    private static readonly (NarrativeCategory Category, string[] Keywords)[] CategoryKeywords =
+    private static readonly (Narrative Category, string[] Keywords)[] CategoryKeywords =
     {
-        (NarrativeCategory.Politics, new[] { "trump", "biden", "kamala", "maga", "election", "vote", "potus", "harris" }),
-        (NarrativeCategory.Religion, new[] { "jesus", "buddha", "allah", "messiah", "christ", "satan", "demon", "angel" }),
-        (NarrativeCategory.IpCharacters, new[] { "slerf", "brett", "wojak", "chad", "doomer", "boomer", "zoomer", "anon" }),
-        (NarrativeCategory.Frogs, new[] { "pepe", "frog", "toad", "kek", "mog" }),
-        (NarrativeCategory.Cats, new[] { "popcat", "kitten", "meow", "kitty", "neko", "cat" }),
-        (NarrativeCategory.Dogs, new[] { "shiba", "doge", "bonk", "puppy", "wif", "floki", "dog" }),
-        (NarrativeCategory.Ai, new[] { "ai16z", "agent", "neural", "robot", "android", "llm", "gpt", "ai" }),
-        (NarrativeCategory.Food, new[] { "pizza", "burger", "taco", "sushi", "donut", "ramen", "kebab" })
+        (Narrative.Politics, new[] { "trump", "biden", "kamala", "maga", "election", "vote", "potus", "harris" }),
+        (Narrative.Religion, new[] { "jesus", "buddha", "allah", "messiah", "christ", "satan", "demon", "angel" }),
+        (Narrative.IpCharacters, new[] { "slerf", "brett", "wojak", "chad", "doomer", "boomer", "zoomer", "anon" }),
+        (Narrative.Frogs, new[] { "pepe", "frog", "toad", "kek", "mog" }),
+        (Narrative.Cats, new[] { "popcat", "kitten", "meow", "kitty", "neko", "cat" }),
+        (Narrative.Dogs, new[] { "shiba", "doge", "bonk", "puppy", "wif", "floki", "dog" }),
+        (Narrative.Ai, new[] { "ai16z", "agent", "neural", "robot", "android", "llm", "gpt", "ai" }),
+        (Narrative.Food, new[] { "pizza", "burger", "taco", "sushi", "donut", "ramen", "kebab" })
     };
 
-    public NarrativeCategory Classify(string name, string symbol)
+    public Narrative Classify(string name, string symbol)
     {
         if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(symbol))
-            return NarrativeCategory.None;
+            return Narrative.None;
 
         var haystack = ((name ?? "") + " " + (symbol ?? "")).ToLowerInvariant();
 
@@ -44,6 +44,6 @@ public sealed class NarrativeClassifier : INarrativeClassifier
             }
         }
 
-        return NarrativeCategory.None;
+        return Narrative.None;
     }
 }

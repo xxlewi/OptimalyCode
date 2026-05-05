@@ -339,6 +339,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<bool>("PassedV1")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("PreviousFinalScore")
+                        .HasColumnType("integer");
+
                     b.Property<int>("SimilarPumpedTokensCount")
                         .HasColumnType("integer");
 

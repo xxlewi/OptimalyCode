@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OptimalyTrading.Application.Interfaces;
-using OptimalyTrading.Infrastructure.Mock;
 using OptimalyTrading.Infrastructure.Persistence;
 using OptimalyTrading.Infrastructure.PumpPortal;
 using OptimalyTrading.Infrastructure.Solana;
@@ -156,11 +155,14 @@ public static class InfrastructureDependencyInjection
             services.AddHostedService<V6SocialWorker>();
         }
 
-        services.AddSingleton<MockPipelineDataService>();
-        services.AddSingleton<IPipelineDataService>(sp => sp.GetRequiredService<MockPipelineDataService>());
-        services.AddHostedService(sp => sp.GetRequiredService<MockPipelineDataService>());
+        // Real pipeline data service — čte z DB (PumpPortal, V1, TokenProfile, V4 sub mgr)
+        // a poskytuje UI snapshot DTO. 5s tick refresh.
+        services.AddSingleton<RealPipelineDataService>();
+        services.AddSingleton<IPipelineDataService>(sp => sp.GetRequiredService<RealPipelineDataService>());
+        services.AddHostedService(sp => sp.GetRequiredService<RealPipelineDataService>());
 
-        services.AddSingleton<IBankrollService, MockBankrollService>();
+        // Bankroll = stub (no trading layer yet). UI Rozpocet.razor zobrazí prázdný stav.
+        services.AddSingleton<IBankrollService, StubBankrollService>();
 
         services.AddSingleton<PumpPortalClient>();
         services.AddSingleton<IPumpPortalClient>(sp => sp.GetRequiredService<PumpPortalClient>());

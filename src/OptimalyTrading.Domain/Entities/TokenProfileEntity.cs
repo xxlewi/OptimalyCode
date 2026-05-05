@@ -82,7 +82,7 @@ public sealed class TokenProfileEntity
 
     // === V7 Narrative Rotace ===
 
-    /// <summary>Klasifikace tokenu podle name/symbol (NarrativeCategory enum int). 0 = None.</summary>
+    /// <summary>Klasifikace tokenu podle name/symbol (Narrative enum int). 0 = None.</summary>
     public int NarrativeCategory { get; set; }
 
     /// <summary>Aplikovaný multiplier 0.7-1.5 z aktuálního narrative state.</summary>
@@ -95,6 +95,9 @@ public sealed class TokenProfileEntity
 
     /// <summary>FinalScore 0-150 — subtotal × narrative multiplier (V1 = gate, 0 = Skip).</summary>
     public int FinalScore { get; set; }
+
+    /// <summary>Předchozí FinalScore z předchozího aggregator ticku — pro výpočet trend (↗→↘).</summary>
+    public int PreviousFinalScore { get; set; }
 
     /// <summary>Status: 0=Skip, 1=Watch, 2=Signal.</summary>
     public int Status { get; set; }

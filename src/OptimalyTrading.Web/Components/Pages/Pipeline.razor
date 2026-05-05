@@ -7,35 +7,29 @@
 
 <PageTitle>Nákup — OptimalyTrading</PageTitle>
 
-<!-- ===== STATS BAR (fixed height) ===== -->
+<!-- ===== STATS BAR (detection-only — no trading metrics yet) ===== -->
 <div class="card stats-bar mt-3 mb-3">
     <div class="card-body py-2">
         <div class="row text-center">
             <div class="col">
-                <div class="text-muted small">Detekováno dnes</div>
+                <div class="text-muted small">Detekováno za 24h</div>
                 <div class="h3 mb-0">@_stats.TotalDetectedToday</div>
             </div>
             <div class="col">
-                <div class="text-muted small">Vyřazeno</div>
+                <div class="text-muted small">Vyřazeno (V1)</div>
                 <div class="h3 mb-0 text-red">@_stats.RejectedTotal</div>
             </div>
             <div class="col">
-                <div class="text-muted small">Prošlo filtrem</div>
+                <div class="text-muted small">Prošlo V1 filtrem</div>
                 <div class="h3 mb-0 text-green">@_stats.PassedTotal</div>
             </div>
             <div class="col">
-                <div class="text-muted small">Nakoupeno</div>
-                <div class="h3 mb-0 text-cyan">@_stats.BoughtToday</div>
+                <div class="text-muted small">V analýze (V4)</div>
+                <div class="h3 mb-0 text-azure">@_stats.InAnalysisNow / @_stats.AnalysisCapacity</div>
             </div>
             <div class="col">
-                <div class="text-muted small">Aktivní pozice</div>
-                <div class="h3 mb-0 text-azure">@_stats.ActivePositions</div>
-            </div>
-            <div class="col">
-                <div class="text-muted small">P&amp;L dnes</div>
-                <div class="h3 mb-0 @(_stats.TodayPnLUsd >= 0 ? "text-green" : "text-red")">
-                    @(_stats.TodayPnLUsd >= 0 ? "+" : "")$@_stats.TodayPnLUsd.ToString("0.00")
-                </div>
+                <div class="text-muted small">Firehose / 60s</div>
+                <div class="h3 mb-0 text-orange">@_stats.FirehoseLast60s</div>
             </div>
         </div>
     </div>
@@ -225,74 +219,31 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
             </div>
         </div>
 
-        <!-- ROW 3: Execution + Dropped side-by-side -->
-        <div class="row g-3">
-            <div class="col-md-6">
-                <div class="card pipe-card h-stage-sm">
-                    <div class="card-header bg-cyan-lt py-2">
-                        <span class="fs-3 me-2">💰</span>
-                        <strong>Stage 7: Execution</strong>
-                        <HelpIcon Text="Provádění nákupu přes GMGN/Photon/Trojan API. 0.05 SOL ($7.50) na trade, set take-profit ladder (5×: 50%, 10×: 25%, 50×: zbytek), stop-loss −50%. Po nákupu token přechází do Active Positions (paralelní pipeline, neblokuje detection)." />
-                        <span class="badge bg-cyan ms-auto">@_stats.BoughtToday dnes</span>
-                    </div>
-                    <div class="card-body p-0 pipe-scroll">
-                        <div class="exec-grid">
-                            <div class="exec-head">
-                                <span>Stav</span>
-                                <span>Ticker</span>
-                                <span>Detail</span>
-                            </div>
-                            @foreach (var t in _executing.Take(4))
-                            {
-                                <div class="exec-row">
-                                    <span class="exec-state exec-running">⚡ Buying</span>
-                                    <span class="exec-ticker">$@t.Ticker</span>
-                                    <span class="exec-detail">0.05 SOL · Photon</span>
-                                </div>
-                            }
-                            @foreach (var t in _bought.Take(10))
-                            {
-                                <div class="exec-row">
-                                    <span class="exec-state exec-done">✅ Bought</span>
-                                    <span class="exec-ticker">$@t.Ticker</span>
-                                    <span class="exec-detail">@t.AgeDisplay ago</span>
-                                </div>
-                            }
-                            @if (_executing.Count == 0 && _bought.Count == 0)
-                            {
-                                <div class="text-muted small text-center py-3">Žádná aktivní execution</div>
-                            }
-                        </div>
-                    </div>
-                </div>
+        <!-- ROW 3: Dropped (full width) — execution sekce skryta, dokud nemáme trading layer -->
+        <div class="card pipe-card h-stage-sm">
+            <div class="card-header bg-red-lt py-2">
+                <span class="fs-3 me-2">🗑️</span>
+                <strong>Dropped (poslední)</strong>
+                <HelpIcon Text="Vyřazené tokeny — selhaly v V1 Quick Filteru nebo dosáhly nízkého skóre v analýze. Důvod vyřazení vidíš za tickerem. Po 5 minutách se z UI odstraňují (zůstávají v DB pro analýzu rejection patterns)." />
+                <span class="badge bg-red ms-auto">@_stats.RejectedTotal</span>
             </div>
-            <div class="col-md-6">
-                <div class="card pipe-card h-stage-sm">
-                    <div class="card-header bg-red-lt py-2">
-                        <span class="fs-3 me-2">🗑️</span>
-                        <strong>Dropped (poslední)</strong>
-                        <HelpIcon Text="Vyřazené tokeny — buď selhaly v Quick Filteru (Stage 1) nebo dosáhly nízkého skóre v Analýze. Důvod vyřazení vidíš za tickerem. Po 5 minutách se z UI odstraňují (zůstávají v DB pro analýzu rejection patterns)." />
-                        <span class="badge bg-red ms-auto">@_stats.RejectedTotal</span>
+            <div class="card-body p-0 pipe-scroll">
+                <div class="dropped-grid">
+                    <div class="dropped-head">
+                        <span>Ticker</span>
+                        <span>Důvod vyřazení</span>
                     </div>
-                    <div class="card-body p-0 pipe-scroll">
-                        <div class="dropped-grid">
-                            <div class="dropped-head">
-                                <span>Ticker</span>
-                                <span>Důvod vyřazení</span>
-                            </div>
-                            @foreach (var t in _droppedRecent.Take(20))
-                            {
-                                <div class="dropped-row">
-                                    <span class="dropped-ticker">❌ $@t.Ticker</span>
-                                    <span class="dropped-reason">@UiFormatters.ReasonLabel(t.RejectReason)</span>
-                                </div>
-                            }
-                            @if (_droppedRecent.Count == 0)
-                            {
-                                <div class="text-muted small text-center py-3">Žádné</div>
-                            }
+                    @foreach (var t in _droppedRecent.Take(40))
+                    {
+                        <div class="dropped-row">
+                            <span class="dropped-ticker">❌ $@t.Ticker</span>
+                            <span class="dropped-reason">@UiFormatters.ReasonLabel(t.RejectReason)</span>
                         </div>
-                    </div>
+                    }
+                    @if (_droppedRecent.Count == 0)
+                    {
+                        <div class="text-muted small text-center py-3">Žádné</div>
+                    }
                 </div>
             </div>
         </div>
@@ -302,12 +253,9 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
 
 @code {
     private PipelineStatsDto _stats = new();
-    private List<TokenDto> _firehose = new();
     private List<TokenDto> _recentFirehose = new();
     private List<TokenDto> _quickFilter = new();
     private List<TokenDto> _analysis = new();
-    private List<TokenDto> _executing = new();
-    private List<TokenDto> _bought = new();
     private List<TokenDto> _droppedRecent = new();
     private List<TokenDto> _analysisRecent = new();
 
@@ -326,7 +274,6 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
     private void Refresh()
     {
         _stats = PipelineService.GetStats();
-        _firehose = PipelineService.GetTokensInStage(PipelineStage.Firehose).ToList();
         // "Recent firehose" = vše co bylo vytvořeno v posledních 30s, bez ohledu na current stage
         var cutoff = DateTimeOffset.UtcNow.AddSeconds(-30);
         _recentFirehose = PipelineService.GetAllPipelineTokens()
@@ -337,9 +284,7 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
         _analysis = PipelineService.GetTokensInStage(PipelineStage.Analysis)
             .OrderByDescending(t => t.CurrentScore ?? 0)
             .ToList();
-        _executing = PipelineService.GetTokensInStage(PipelineStage.Execution).ToList();
-        _bought = PipelineService.GetTokensInStage(PipelineStage.ActivePosition).Take(8).ToList();
-        _droppedRecent = PipelineService.GetTokensInStage(PipelineStage.Dropped).Take(15).ToList();
+        _droppedRecent = PipelineService.GetTokensInStage(PipelineStage.Dropped).Take(40).ToList();
         _analysisRecent = _analysis.Take(6).ToList();
     }
 

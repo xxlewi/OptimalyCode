@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using OptimalyTrading.Domain.Entities;
 using OptimalyTrading.Domain.Enums;
 using OptimalyTrading.Infrastructure.Persistence;
-using NarrativeCategory = OptimalyTrading.Domain.Enums.NarrativeCategory;
 
 namespace OptimalyTrading.Infrastructure.Solana;
 
@@ -322,9 +321,9 @@ public sealed class TokenProfileAggregator : BackgroundService
     private static string BuildSummary(TokenProfileEntity p, int final)
     {
         var parts = new List<string>();
-        if (p.NarrativeMultiplier >= 1.3m) parts.Add($"hot {(NarrativeCategory)p.NarrativeCategory} ×{p.NarrativeMultiplier:0.0}");
+        if (p.NarrativeMultiplier >= 1.3m) parts.Add($"hot {(Narrative)p.NarrativeCategory} ×{p.NarrativeMultiplier:0.0}");
         else if (p.NarrativeMultiplier <= 0.85m && p.NarrativeMultiplier > 0)
-            parts.Add($"cold {(NarrativeCategory)p.NarrativeCategory} ×{p.NarrativeMultiplier:0.0}");
+            parts.Add($"cold {(Narrative)p.NarrativeCategory} ×{p.NarrativeMultiplier:0.0}");
         if (p.V4PumpOutcomes >= 2) parts.Add($"pump x{p.V4PumpOutcomes}");
         if (p.V6Score >= 6) parts.Add($"social ({p.V6Score})");
         if (p.V5TotalSmartBuyers >= 3) parts.Add($"smart cluster ({p.V5TotalSmartBuyers})");

@@ -14,7 +14,7 @@ public sealed class NarrativeStateEntity
     /// <summary>Čas výpočtu snapshotu (UTC).</summary>
     public DateTime ComputedAtUtc { get; set; }
 
-    /// <summary>Kategorie — int z NarrativeCategory enum.</summary>
+    /// <summary>Kategorie — int z Narrative enum.</summary>
     public int Category { get; set; }
 
     /// <summary>Sum BuySol5m za tokens v této kategorii za posledních 24h.</summary>

@@ -91,14 +91,14 @@ public static class UiFormatters
     public static string NarrativeLabel(Narrative n) =>
         n switch
         {
-            Narrative.DogMemes => "🐕 Dog memes",
-            Narrative.CatMemes => "🐈 Cat memes",
-            Narrative.FrogMemes => "🐸 Frog memes",
-            Narrative.AiAgents => "🤖 AI agenti",
+            Narrative.Dogs => "🐕 Dog memes",
+            Narrative.Cats => "🐈 Cat memes",
+            Narrative.Frogs => "🐸 Frog memes",
+            Narrative.Ai => "🤖 AI agenti",
             Narrative.Politics => "🗳️ Politika",
             Narrative.IpCharacters => "🎭 IP postavy",
-            Narrative.GamingTokens => "🎮 Gaming",
-            Narrative.FoodTokens => "🍕 Food",
+            Narrative.Religion => "🛐 Religion",
+            Narrative.Food => "🍕 Food",
             _ => "❓ Neznámé"
         };
 
