@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -30,6 +31,8 @@ public sealed class PumpPortalTradeStream : BackgroundService, ITokenTradeStream
     private readonly ILogger<PumpPortalTradeStream> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ConcurrentDictionary<string, byte> _subscribedMints = new();
+    private readonly List<ChannelWriter<TokenTradeEntity>> _subscribers = new();
+    private readonly Lock _subscribersLock = new();
     private WebsocketClient? _client;
     private string _state = "Disconnected";
     private int _totalReceived;
@@ -147,6 +150,49 @@ public sealed class PumpPortalTradeStream : BackgroundService, ITokenTradeStream
         await _client.Stop(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "shutdown");
     }
 
+    public IAsyncEnumerable<TokenTradeEntity> SubscribeAsync(CancellationToken ct = default)
+    {
+        // Per-subscriber bounded channel (1024 / DropOldest) — pomalý konzument neblokuje WS thread.
+        var ch = Channel.CreateBounded<TokenTradeEntity>(
+            new BoundedChannelOptions(1024)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleReader = true,
+                SingleWriter = true
+            });
+
+        lock (_subscribersLock)
+        {
+            _subscribers.Add(ch.Writer);
+        }
+
+        ct.Register(() =>
+        {
+            lock (_subscribersLock)
+            {
+                _subscribers.Remove(ch.Writer);
+            }
+            ch.Writer.TryComplete();
+        });
+
+        return ch.Reader.ReadAllAsync(ct);
+    }
+
+    private void Broadcast(TokenTradeEntity entity)
+    {
+        ChannelWriter<TokenTradeEntity>[] snapshot;
+        lock (_subscribersLock)
+        {
+            if (_subscribers.Count == 0) return;
+            snapshot = _subscribers.ToArray();
+        }
+
+        foreach (var writer in snapshot)
+        {
+            writer.TryWrite(entity);
+        }
+    }
+
     private async Task HandleMessageAsync(string json, CancellationToken ct)
     {
         Interlocked.Increment(ref _totalReceived);
@@ -155,6 +201,9 @@ public sealed class PumpPortalTradeStream : BackgroundService, ITokenTradeStream
         {
             return; // Subscribe confirmation messages atd.
         }
+
+        // Phase 8.2+: fan-out k strategy subscriberům PŘED persist (čerstvost > durability).
+        Broadcast(entity);
 
         try
         {

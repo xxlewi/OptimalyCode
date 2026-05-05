@@ -56,6 +56,13 @@ public static class InfrastructureDependencyInjection
         services.AddSingleton<IStrategyRegistry, StrategyRegistry>();
         services.AddHostedService<StrategySignalConsumerWorker>();
 
+        // Phase 8.2 Smart Money Follow strategy — sleduje top performers v trade streamu.
+        // Default Enabled=false — opt-in přes appsettings:Strategies:SmartMoneyFollow:Enabled.
+        services.Configure<SmartMoneyFollowOptions>(configuration.GetSection(SmartMoneyFollowOptions.SectionName));
+        services.AddSingleton<SmartMoneyFollowStrategy>();
+        services.AddSingleton<IStrategy>(sp => sp.GetRequiredService<SmartMoneyFollowStrategy>());
+        services.AddHostedService(sp => sp.GetRequiredService<SmartMoneyFollowStrategy>());
+
         // Phase 7 Alerts (Discord webhook + Telegram bot) — singleton HttpClient pro lehkou
         // POST koncovku, oba kanály opt-in přes appsettings (Alerts:Discord:Enabled, Alerts:Telegram:Enabled).
         services.Configure<AlertOptions>(configuration.GetSection(AlertOptions.SectionName));

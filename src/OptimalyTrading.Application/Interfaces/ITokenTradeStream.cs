@@ -1,3 +1,5 @@
+using OptimalyTrading.Domain.Entities;
+
 namespace OptimalyTrading.Application.Interfaces;
 
 /// <summary>
@@ -17,4 +19,11 @@ public interface ITokenTradeStream
 
     /// <summary>Total trades persistované v session.</summary>
     int TotalTradesReceived { get; }
+
+    /// <summary>
+    /// Phase 8.2+ broadcast — fan-out parsed trades pro fast-track strategie
+    /// (Smart Money Follow, Cluster Sniper). Každý subscriber dostane svůj BoundedChannel
+    /// (kapacita 1024, DropOldest při backpressure). Subscription se ukončí na <c>ct</c> cancel.
+    /// </summary>
+    IAsyncEnumerable<TokenTradeEntity> SubscribeAsync(CancellationToken ct = default);
 }
