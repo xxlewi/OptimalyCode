@@ -186,6 +186,10 @@ public static class InfrastructureDependencyInjection
         // — peak distribution, pump rate, win rate — pro adaptivní kalibraci + UI dashboardy.
         services.AddHostedService<MarketRegimeAggregator>();
 
+        // Adaptive calibrator (Phase 3): hodinová auto-kalibrace prahů z Market Regime
+        // + Performance dat. Default: suggest-only mode (loguje doporučení, neaplikuje).
+        services.AddHostedService<AdaptiveCalibrator>();
+
         // Real pipeline data service — čte z DB (PumpPortal, V1, TokenProfile, V4 sub mgr)
         // a poskytuje UI snapshot DTO. 5s tick refresh.
         services.AddSingleton<RealPipelineDataService>();
