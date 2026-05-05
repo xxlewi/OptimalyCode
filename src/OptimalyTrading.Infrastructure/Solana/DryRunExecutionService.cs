@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using OptimalyTrading.Application.Interfaces;
+using OptimalyTrading.Application.Models;
 using OptimalyTrading.Domain.Entities;
 using OptimalyTrading.Domain.Enums;
 
@@ -59,12 +60,64 @@ public sealed class DryRunExecutionService : IExecutionService
             InvestedSol = investedSol,
             InvestedUsd = investedSol * SolPriceUsd,
             ExecutionMode = ExecutionMode,
-            Status = (int)PositionStatus.Open
+            Status = (int)PositionStatus.Open,
+            // Phase 8.1: latency tracking — score path používá DecisionLog timestampy.
+            StrategyName = "score",
+            DetectedAtUtc = decision.DetectedAtUtc,
+            DecisionAtUtc = decision.DecidedAtUtc,
+            BuyExecutedAtUtc = DateTime.UtcNow
         };
         await _positionRepo.AddAsync(pos, ct);
 
         _logger.LogInformation("DryRun BUY {Sol} SOL ({Usd:F2} USD) mint={Mint} entryMC={Mc} score={Score}",
             investedSol, pos.InvestedUsd, decision.Mint, entryMc, decision.FinalScore);
+        return pos;
+    }
+
+    public async Task<PositionEntity?> BuyFromSignalAsync(TokenSignal signal, decimal investedSol, CancellationToken ct = default)
+    {
+        // Idempotence — 1 pozice per mint, ať už strategy nebo legacy score.
+        var existing = await _positionRepo.GetByMintAsync(signal.Mint, ct);
+        if (existing != null)
+        {
+            _logger.LogDebug("DryRun BUY (signal) skip — position pro mint {Mint} už existuje (id={Id}, prev strategy={Prev})",
+                signal.Mint, existing.Id, existing.StrategyName);
+            return existing;
+        }
+
+        var entryMc = signal.MarketCapSolAtSignal;
+        if (entryMc <= 0)
+        {
+            _logger.LogWarning("DryRun BUY (signal) skip — entry MC=0 pro mint {Mint} strategy={Strategy}",
+                signal.Mint, signal.StrategyName);
+            return null;
+        }
+
+        var pos = new PositionEntity
+        {
+            Mint = signal.Mint,
+            Symbol = signal.Symbol,
+            DecisionLogId = signal.DecisionLogId,
+            EntryAtUtc = signal.DecisionAtUtc,
+            EntryMarketCapSol = entryMc,
+            CurrentMarketCapSol = entryMc,
+            PeakMarketCapSol = entryMc,
+            InvestedSol = investedSol,
+            InvestedUsd = investedSol * SolPriceUsd,
+            ExecutionMode = ExecutionMode,
+            Status = (int)PositionStatus.Open,
+            StrategyName = signal.StrategyName,
+            DetectedAtUtc = signal.DetectedAtUtc,
+            DecisionAtUtc = signal.DecisionAtUtc,
+            BuyExecutedAtUtc = DateTime.UtcNow,
+            Notes = signal.Reason
+        };
+        await _positionRepo.AddAsync(pos, ct);
+
+        var detectionToBuyMs = (DateTime.UtcNow - signal.DetectedAtUtc).TotalMilliseconds;
+        _logger.LogInformation(
+            "DryRun BUY (signal) {Sol} SOL ({Usd:F2} USD) mint={Mint} strategy={Strategy} confidence={Conf} entryMC={Mc} latency={Lat:F0}ms",
+            investedSol, pos.InvestedUsd, signal.Mint, signal.StrategyName, signal.Confidence, entryMc, detectionToBuyMs);
         return pos;
     }
 

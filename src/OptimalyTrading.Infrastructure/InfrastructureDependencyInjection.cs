@@ -5,6 +5,7 @@ using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Infrastructure.Persistence;
 using OptimalyTrading.Infrastructure.PumpPortal;
 using OptimalyTrading.Infrastructure.Solana;
+using OptimalyTrading.Infrastructure.Strategies;
 using Solnet.Rpc;
 
 namespace OptimalyTrading.Infrastructure;
@@ -48,6 +49,12 @@ public static class InfrastructureDependencyInjection
         services.AddTransient<HeliusUsageHandler>();
         // Default executor = DryRun (žádný real trade). Real implementation TBD (PumpPortal Lightning).
         services.AddScoped<IExecutionService, DryRunExecutionService>();
+
+        // Phase 8.1 strategy foundation — singleton bus + registry + consumer worker.
+        // Strategie samotné (smart-follow, reputation-gate, cluster) přibývají v Phase 8.2-8.4.
+        services.AddSingleton<ITokenSignalBus, TokenSignalBus>();
+        services.AddSingleton<IStrategyRegistry, StrategyRegistry>();
+        services.AddHostedService<StrategySignalConsumerWorker>();
 
         // Phase 7 Alerts (Discord webhook + Telegram bot) — singleton HttpClient pro lehkou
         // POST koncovku, oba kanály opt-in přes appsettings (Alerts:Discord:Enabled, Alerts:Telegram:Enabled).

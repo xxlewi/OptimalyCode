@@ -396,14 +396,23 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTime?>("BuyExecutedAtUtc")
+                        .HasColumnType("timestamptz");
+
                     b.Property<DateTime?>("ClosedAtUtc")
                         .HasColumnType("timestamptz");
 
                     b.Property<decimal>("CurrentMarketCapSol")
                         .HasColumnType("numeric(38,9)");
 
+                    b.Property<DateTime?>("DecisionAtUtc")
+                        .HasColumnType("timestamptz");
+
                     b.Property<long?>("DecisionLogId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DetectedAtUtc")
+                        .HasColumnType("timestamptz");
 
                     b.Property<DateTime>("EntryAtUtc")
                         .HasColumnType("timestamptz");
@@ -444,6 +453,13 @@ namespace OptimalyTrading.Infrastructure.Migrations
                     b.Property<bool>("StopLossHit")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("StrategyName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("score");
+
                     b.Property<string>("Symbol")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -468,6 +484,8 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("StrategyName");
 
                     b.ToTable("positions", (string)null);
                 });

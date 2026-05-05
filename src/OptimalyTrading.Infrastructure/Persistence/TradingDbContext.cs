@@ -142,10 +142,17 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.Status).IsRequired();
             b.Property(x => x.Notes).HasMaxLength(512);
 
+            // Phase 8.1: latency timestamps + strategy attribution.
+            b.Property(x => x.StrategyName).HasMaxLength(32).IsRequired().HasDefaultValue("score");
+            b.Property(x => x.DetectedAtUtc).HasColumnType("timestamptz");
+            b.Property(x => x.DecisionAtUtc).HasColumnType("timestamptz");
+            b.Property(x => x.BuyExecutedAtUtc).HasColumnType("timestamptz");
+
             b.HasIndex(x => x.Mint).IsUnique();
             b.HasIndex(x => x.Status);
             b.HasIndex(x => x.EntryAtUtc);
             b.HasIndex(x => x.ClosedAtUtc);
+            b.HasIndex(x => x.StrategyName);
         });
     }
 

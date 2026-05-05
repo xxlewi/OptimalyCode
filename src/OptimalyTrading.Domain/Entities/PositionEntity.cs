@@ -65,4 +65,21 @@ public sealed class PositionEntity
 
     /// <summary>Volitelná notes (důvod uzavření, error).</summary>
     public string? Notes { get; set; }
+
+    // === Phase 8.1 latency tracking ===
+    // Účel: měřit latence pipeline (detection → decision → execution) per strategy.
+    // Smart Money Follow / Cluster Sniper potřebují sub-minutovou execution → bez měření
+    // nepoznáme, jestli edge zachycujeme včas.
+
+    /// <summary>Strategy která vyvolala buy (Phase 8.1+). "score" = legacy V1-V6 + DecisionLog path.</summary>
+    public string StrategyName { get; set; } = "score";
+
+    /// <summary>Kdy strategy poprvé detekovala signál (např. WS event, smart wallet swap).</summary>
+    public DateTime? DetectedAtUtc { get; set; }
+
+    /// <summary>Kdy strategy emitovala TokenSignal (rozhodla se BUY).</summary>
+    public DateTime? DecisionAtUtc { get; set; }
+
+    /// <summary>Kdy reálně proběhl BUY (DryRun = persist do DB, Real = mempool confirmed).</summary>
+    public DateTime? BuyExecutedAtUtc { get; set; }
 }
