@@ -48,6 +48,9 @@ public static class InfrastructureDependencyInjection
         // Helius API budget tracker — singleton counter, flushuje do DB každých 60s (Phase 8.0).
         services.AddSingleton<IHeliusUsageTracker, HeliusUsageTracker>();
         services.AddTransient<HeliusUsageHandler>();
+        // Phase 8.7 DryRun guards (symmetric s Lightning) — MaxOpenPositions, MaxBuySolPerTrade.
+        services.Configure<DryRunExecutionOptions>(configuration.GetSection(DryRunExecutionOptions.SectionName));
+
         // Phase 8.5 Lightning real executor — opt-in přes "Execution:Lightning:Enabled" + ApiKey.
         // Default DryRun (žádný real trade). Switching: pokud Enabled=true && ApiKey set → Lightning.
         services.Configure<LightningExecutionOptions>(configuration.GetSection(LightningExecutionOptions.SectionName));

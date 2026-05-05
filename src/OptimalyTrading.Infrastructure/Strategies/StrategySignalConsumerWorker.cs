@@ -37,6 +37,10 @@ public sealed class StrategySignalConsumerWorker : BackgroundService
     {
         _logger.LogInformation("StrategySignalConsumerWorker starting");
 
+        // Phase 8.7 fix #8: pre-warm DefaultBuySol — zabrání použít fallback při prvních signálech.
+        try { await _settings.GetAsync(AdaptiveSettingKeys.DefaultBuySol, DefaultBuySolFallback, stoppingToken); }
+        catch (Exception ex) { _logger.LogWarning(ex, "Adaptive cache pre-warm failed"); }
+
         try
         {
             await foreach (var signal in _bus.ReadAllAsync(stoppingToken))

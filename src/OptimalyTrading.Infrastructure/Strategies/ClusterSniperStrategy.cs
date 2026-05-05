@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Application.Models;
+using OptimalyTrading.Infrastructure.Persistence;
 
 namespace OptimalyTrading.Infrastructure.Strategies;
 
@@ -124,6 +125,23 @@ public sealed class ClusterSniperStrategy : BackgroundService, IStrategy
         }
 
         if (uniqueBuyersInWindow < _options.MinUniqueClusterBuyers) return;
+
+        // Phase 8.7: post-pump filter — refuse pokud token už pumpnul a klesá. Compound s peak-MC bug
+        // by způsobil instant trail-exit. Lookback 5min, max 15% drawdown od recent peak.
+        bool nearPeak;
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+            nearPeak = await PostPumpFilter.IsEntryNearRecentPeakAsync(db, trade.Mint, trade.MarketCapSol, ct);
+        }
+        if (!nearPeak)
+        {
+            _logger.LogInformation(
+                "ClusterSniper signal REJECT post-pump — mint={Mint} entryMC={Mc} (>{Drop:P0} pod recent peak)",
+                trade.Mint, trade.MarketCapSol, PostPumpFilter.MaxAllowedDrawdownFromPeak);
+            return;
+        }
+
         if (!_publishedAtUtc.TryAdd(trade.Mint, DateTime.UtcNow)) return; // double-emit guard
 
         var symbol = await ResolveSymbolAsync(trade.Mint, ct);

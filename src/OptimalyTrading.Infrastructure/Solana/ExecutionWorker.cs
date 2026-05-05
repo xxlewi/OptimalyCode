@@ -25,8 +25,12 @@ namespace OptimalyTrading.Infrastructure.Solana;
 /// </summary>
 public sealed class ExecutionWorker : BackgroundService
 {
-    private static readonly TimeSpan TickInterval = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan InitialDelay = TimeSpan.FromMinutes(2);
+    // Phase 8.7 fix #4 interim: tick z 60s na 5s. Důvod — pump.fun volatilita 5×/30s znamená že
+    // 1min tick často mine peak (TP3 fire-uje až v dalším ticku, kdy current je už zlomek peaku).
+    // 5s je pragmatický kompromis: 12× rychlejší exits, manageable DB load (60 open × 1 query/5s = 12 q/min).
+    // Optimal řešení = event-driven exits přes ITokenTradeStream broadcast (Phase 8.8 TBD).
+    private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan InitialDelay = TimeSpan.FromSeconds(15);
 
     // === DEFAULTS — fallback hodnoty pokud AdaptiveSettings neobsahuje override ===
     // Workery čtou aktuální hodnoty přes _settings.GetCached(key, default).
@@ -49,8 +53,12 @@ public sealed class ExecutionWorker : BackgroundService
     /// <summary>Lookback pro live AutoBuy — decisions z posledních 2h ještě bez pozice.</summary>
     private static readonly TimeSpan AutoBuyLookback = TimeSpan.FromHours(2);
 
+    /// <summary>AutoBuy frequency — DecisionLogs nepřicházejí rychle, 60s je dost.</summary>
+    private static readonly TimeSpan AutoBuyInterval = TimeSpan.FromSeconds(60);
+
     /// <summary>Jednorázový backfill při startu workeru.</summary>
     private bool _historicalBackfillDone;
+    private DateTime _lastAutoBuyAtUtc = DateTime.MinValue;
 
     private decimal Tp1Multi => _settings.GetCached(AdaptiveSettingKeys.Tp1Multi, Tp1MultiDefault);
     private decimal Tp2Multi => _settings.GetCached(AdaptiveSettingKeys.Tp2Multi, Tp2MultiDefault);
@@ -83,10 +91,30 @@ public sealed class ExecutionWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("ExecutionWorker starting, autoBuy={Enabled}, tick={Min}min", _autoBuyEnabled, TickInterval.TotalMinutes);
+        _logger.LogInformation("ExecutionWorker starting, autoBuy={Enabled}, tick={Sec}s", _autoBuyEnabled, TickInterval.TotalSeconds);
 
         try { await Task.Delay(InitialDelay, stoppingToken); }
         catch (OperationCanceledException) { return; }
+
+        // Phase 8.7 fix #8: pre-warm cache pro all critical thresholds. Zabrání první ticku
+        // používat hardcoded defaults místo manuálních overrides (Tp1=1.10, Tp2=1.55, Tp3=2.43...).
+        try
+        {
+            var keys = new[]
+            {
+                AdaptiveSettingKeys.Tp1Multi, AdaptiveSettingKeys.Tp2Multi, AdaptiveSettingKeys.Tp3Multi,
+                AdaptiveSettingKeys.SlMulti, AdaptiveSettingKeys.MaxHoldHours, AdaptiveSettingKeys.TimeExitMinPeak,
+                AdaptiveSettingKeys.MinFinalScoreForAutoBuy, AdaptiveSettingKeys.MinFinalScoreForBackfill,
+                AdaptiveSettingKeys.DefaultBuySol, AdaptiveSettingKeys.TrailActivationMulti,
+                AdaptiveSettingKeys.TrailDrawdownMulti
+            };
+            foreach (var key in keys)
+            {
+                await _settings.GetAsync(key, 0m, stoppingToken);  // populates cache
+            }
+            _logger.LogInformation("ExecutionWorker pre-warmed adaptive cache for {Count} keys", keys.Length);
+        }
+        catch (Exception ex) { _logger.LogWarning(ex, "Adaptive cache pre-warm failed (fallback to defaults)"); }
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -106,17 +134,20 @@ public sealed class ExecutionWorker : BackgroundService
         var positionRepo = scope.ServiceProvider.GetRequiredService<IPositionRepository>();
         var executor = scope.ServiceProvider.GetRequiredService<IExecutionService>();
 
-        if (_autoBuyEnabled)
+        // AutoBuy běží jen každých AutoBuyInterval (60s), nezávisle na TickInterval (5s pro update positions).
+        // Důvod: tick=5s je nutný pro TP/SL latency, ale DecisionLog auto-buy nepotřebuje takovou frekvenci.
+        if (_autoBuyEnabled && (DateTime.UtcNow - _lastAutoBuyAtUtc) >= AutoBuyInterval)
         {
-            // První tick po startu: backfill všech historických decisions co ještě nemají pozici.
             if (!_historicalBackfillDone)
             {
                 await BackfillHistoricalDecisionsAsync(db, executor, ct);
                 _historicalBackfillDone = true;
             }
             await AutoBuyNewDecisionsAsync(db, positionRepo, executor, ct);
+            _lastAutoBuyAtUtc = DateTime.UtcNow;
         }
 
+        // UpdateOpenPositions běží každých 5s — kritické pro zachycení peak při TP fire.
         await UpdateOpenPositionsAsync(db, positionRepo, executor, ct);
     }
 
@@ -194,19 +225,29 @@ public sealed class ExecutionWorker : BackgroundService
         if (open.Count == 0) return;
 
         var mints = open.Select(p => p.Mint).ToList();
-        // Per-mint latest market cap a max market cap od EntryAtUtc.
+        // Phase 8.7 bug-fix: peak MC se MUSÍ počítat SINCE EntryAtUtc per-mint, jinak zachytíme
+        // pre-entry pump (token už pumpnul před BUY) a trail-exit fire okamžitě s 0 PnL.
+        // Strategy: fetch trades since MIN(entries) v 1 query, pak per-mint filter in-memory.
         var entries = open.ToDictionary(p => p.Mint, p => p.EntryAtUtc);
+        var minEntryAtUtc = entries.Values.Min();
 
-        var stats = await db.TokenTrades
-            .Where(t => mints.Contains(t.Mint) && t.MarketCapSol > 0)
+        var rawTrades = await db.TokenTrades
+            .AsNoTracking()
+            .Where(t => mints.Contains(t.Mint)
+                     && t.MarketCapSol > 0
+                     && t.ReceivedAtUtc >= minEntryAtUtc)
+            .Select(t => new { t.Mint, t.MarketCapSol, t.ReceivedAtUtc })
+            .ToListAsync(ct);
+
+        // Per-mint EntryAtUtc filter (EF nemůže přeložit "≥ entries[mint]" do SQL přímo).
+        var stats = rawTrades
+            .Where(t => t.ReceivedAtUtc >= entries[t.Mint])
             .GroupBy(t => t.Mint)
-            .Select(g => new
+            .ToDictionary(g => g.Key, g => new
             {
-                Mint = g.Key,
                 LatestMc = g.OrderByDescending(t => t.ReceivedAtUtc).First().MarketCapSol,
                 MaxMc = g.Max(t => t.MarketCapSol)
-            })
-            .ToDictionaryAsync(x => x.Mint, x => x, ct);
+            });
 
         foreach (var pos in open)
         {
@@ -227,14 +268,19 @@ public sealed class ExecutionWorker : BackgroundService
             // Drží se jen když peakMulti ≥ TrailActivationMulti, exit kdy current ≤ peakMulti × TrailDrawdownMulti.
             // Příklad: peak 5×, drawdown 0.7 → exit při current ≤ 3.5×. Šetří před static SL=0.5×.
             // Priorita: trail-exit > static SL > TP ladder, protože už jsme byli v profitu.
+            //
+            // POZOR — bug-fix Phase 8.7: PercentToSellAtSL se MUSÍ spočítat PŘED set flag,
+            // jinak `pos.TakeProfit3Hit=true` aktivuje 34% sloupec ve výpočtu a return klesne na 0
+            // → SellAsync s percent=0 → early return → Status zůstane Open → phantom position.
             if (peakMulti >= TrailActivationMulti && !pos.StopLossHit)
             {
                 var trailFloor = peakMulti * TrailDrawdownMulti;
                 if (multi <= trailFloor)
                 {
-                    pos.StopLossHit = true;  // sdílí flag s SL pro UI/closing logic
+                    var pctToSell = PercentToSellRemaining(pos);  // ← PŘED set flag
+                    pos.StopLossHit = true;
                     await positionRepo.UpdateAsync(pos, ct);
-                    await executor.SellAsync(pos, PercentToSellAtSL(pos),
+                    await executor.SellAsync(pos, pctToSell,
                         $"trail-exit {multi:0.00}× (peak {peakMulti:0.00}× × drawdown {TrailDrawdownMulti:0.00})", ct);
                     continue;
                 }
@@ -243,9 +289,10 @@ public sealed class ExecutionWorker : BackgroundService
             // Static stop-loss: pro pozice co nikdy nedosáhly trail aktivace.
             if (multi <= SlMulti && !pos.StopLossHit)
             {
+                var pctToSell = PercentToSellRemaining(pos);
                 pos.StopLossHit = true;
                 await positionRepo.UpdateAsync(pos, ct);
-                await executor.SellAsync(pos, PercentToSellAtSL(pos), $"stop-loss {multi:0.00}×", ct);
+                await executor.SellAsync(pos, pctToSell, $"stop-loss {multi:0.00}×", ct);
                 continue;
             }
 
@@ -253,9 +300,10 @@ public sealed class ExecutionWorker : BackgroundService
             // Po Phase A+C: 1.5×/2.5×/5× kalibrované pro pump.fun realitu.
             if (peakMulti >= Tp3Multi && !pos.TakeProfit3Hit)
             {
+                var pctToSell = PercentToSellRemaining(pos);  // ← TP3 = sell zbývajících 34%
                 pos.TakeProfit3Hit = true;
                 await positionRepo.UpdateAsync(pos, ct);
-                await executor.SellAsync(pos, PercentToSellAtSL(pos), $"TP3 {peakMulti:0.00}× peak", ct);
+                await executor.SellAsync(pos, pctToSell, $"TP3 {peakMulti:0.00}× peak", ct);
             }
             else if (peakMulti >= Tp2Multi && !pos.TakeProfit2Hit)
             {
@@ -277,9 +325,10 @@ public sealed class ExecutionWorker : BackgroundService
                 var heldFor = DateTime.UtcNow - pos.EntryAtUtc;
                 if (heldFor > MaxHoldDuration && peakMulti < TimeExitMinPeak)
                 {
+                    var pctToSell = PercentToSellRemaining(pos);
                     pos.StopLossHit = true;
                     await positionRepo.UpdateAsync(pos, ct);
-                    await executor.SellAsync(pos, PercentToSellAtSL(pos), $"time-exit {heldFor.TotalHours:0.0}h peak={peakMulti:0.00}×", ct);
+                    await executor.SellAsync(pos, pctToSell, $"time-exit {heldFor.TotalHours:0.0}h peak={peakMulti:0.00}×", ct);
                 }
                 else
                 {
@@ -290,9 +339,14 @@ public sealed class ExecutionWorker : BackgroundService
         }
     }
 
-    private static decimal PercentToSellAtSL(PositionEntity pos)
+    /// <summary>
+    /// Vrátí % invested SOL co je třeba prodat pro úplné uzavření pozice (100% - již prodané).
+    /// MUSÍ se volat PŘED nastavením exit flagu (TP3Hit/StopLossHit) — jinak započítá flag dvakrát
+    /// a vrátí 0 → SellAsync early-return → phantom open position s flags=true ale Status=Open.
+    /// Ladder per docs: TP1=33%, TP2=33%, TP3=34% = 100% celkem.
+    /// </summary>
+    private static decimal PercentToSellRemaining(PositionEntity pos)
     {
-        // Prodej co zbývá (nesoldnuté procenta) — TP1=33%, TP2=33%, TP3=34%.
         var soldPct = (pos.TakeProfit1Hit ? 33m : 0m)
                     + (pos.TakeProfit2Hit ? 33m : 0m)
                     + (pos.TakeProfit3Hit ? 34m : 0m);

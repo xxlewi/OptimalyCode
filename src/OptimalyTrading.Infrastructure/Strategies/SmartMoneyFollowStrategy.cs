@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Application.Models;
+using OptimalyTrading.Infrastructure.Persistence;
 
 namespace OptimalyTrading.Infrastructure.Strategies;
 
@@ -130,6 +131,21 @@ public sealed class SmartMoneyFollowStrategy : BackgroundService, IStrategy
         }
 
         if (uniqueBuyersInWindow < _options.MinUniqueSmartBuyers) return;
+
+        // Phase 8.7: post-pump filter (sdílený s Cluster) — refuse pokud token klesá od recent peak.
+        bool nearPeak;
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+            nearPeak = await PostPumpFilter.IsEntryNearRecentPeakAsync(db, trade.Mint, trade.MarketCapSol, ct);
+        }
+        if (!nearPeak)
+        {
+            _logger.LogInformation(
+                "SmartMoneyFollow signal REJECT post-pump — mint={Mint} entryMC={Mc} (>{Drop:P0} pod recent peak)",
+                trade.Mint, trade.MarketCapSol, PostPumpFilter.MaxAllowedDrawdownFromPeak);
+            return;
+        }
 
         // Atomic claim — TryAdd zabrání race v případě, že 2 trades v ms zaslouží publish.
         if (!_publishedAtUtc.TryAdd(trade.Mint, DateTime.UtcNow))
