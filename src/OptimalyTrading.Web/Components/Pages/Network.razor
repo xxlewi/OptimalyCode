@@ -24,7 +24,7 @@
                 <div class="h3 mb-0 text-cyan">@_stats.SmartWallets <small class="text-muted">/@_stats.TotalTraders</small></div>
             </div>
             <div class="col">
-                <div class="text-muted small">S profilem</div>
+                <div class="text-muted small" title="Z těch s ≥2 buys (recurring traders) — one-shot snipers worker filtruje">Recurring profil</div>
                 <div class="h3 mb-0 text-azure">@_stats.PerformanceProfiled</div>
             </div>
             <div class="col">
@@ -40,10 +40,51 @@
                 <div class="h3 mb-0 text-purple">@_stats.LargeClusters</div>
             </div>
             <div class="col">
-                <div class="text-muted small">Coverage</div>
+                <div class="text-muted small" title="Recurring traders s perf profilem / všechny aktivní walletky. Zbytek = one-shot snipers (filtrováno).">Profil coverage</div>
                 <div class="h3 mb-0 text-yellow">@(_stats.TotalTraders > 0 ? (_stats.PerformanceProfiled * 100.0 / _stats.TotalTraders).ToString("0") : "0")%</div>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- ===== PIPELINE COVERAGE — kolik z detekovaných tokenů má jakou analytickou vrstvu ===== -->
+<div class="card pipe-card mb-3">
+    <div class="card-header py-2">
+        <strong>📊 Pipeline Coverage</strong>
+        <HelpIcon Text="Kolik z detekovaných tokenů má hotovou kterou analytickou vrstvu. Šedý úsek = ještě nezpracováno (čeká na worker, RPC, nebo pool limit). Klíčový je V4 outcome — bez něj neumíme říct 'vždy z toho bylo hovno'." />
+        <span class="ms-3 small text-muted">Detekováno celkem: <strong class="text-white">@_pipeline.TokensDetected</strong> tokenů</span>
+    </div>
+    <div class="card-body py-2">
+        <table class="table table-sm table-vcenter mb-0 small">
+            <thead>
+                <tr class="text-muted">
+                    <th style="width:140px">Vrstva</th>
+                    <th class="text-end" style="width:90px">Pokryto</th>
+                    <th>Progres</th>
+                    <th class="text-end" style="width:60px">%</th>
+                    <th class="small">Poznámka</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int total = Math.Max(1, _pipeline.TokensDetected); }
+                @foreach (var row in _pipeline.Stages)
+                {
+                    var pct = row.Count * 100.0 / total;
+                    var color = pct >= 70 ? "bg-green" : pct >= 30 ? "bg-yellow" : pct >= 10 ? "bg-orange" : "bg-red";
+                    <tr>
+                        <td><strong>@row.Label</strong></td>
+                        <td class="text-end font-monospace">@row.Count.ToString("N0")</td>
+                        <td>
+                            <div class="progress" style="height:8px">
+                                <div class="progress-bar @color" style="width:@(pct.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                            </div>
+                        </td>
+                        <td class="text-end fw-bold @(pct >= 70 ? "text-green" : pct >= 30 ? "text-yellow" : pct >= 10 ? "text-orange" : "text-red")">@pct.ToString("0")%</td>
+                        <td class="small text-muted">@row.Note</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     </div>
 </div>
 
@@ -310,6 +351,69 @@ else
             </div>
         </div>
 
+        <!-- ===== Top Devs (Track Record) ===== -->
+        <div class="col-12">
+            <h4 class="m-0 mb-2">
+                <i class="ti ti-id-badge text-orange me-2"></i>👨‍💻 Top Devs (Track Record)
+                <HelpIcon Text="Top creator wallets podle počtu vytvořených tokenů. Pump/Dump/Neutral counts ukazují historickou úspěšnost (z V4 outcome 1h). Reputace je auto-derived: 3+ tokens avg peak ≥5× = Trusted, 5+ tokens avg peak <1.5× = Blacklisted." />
+            </h4>
+            <div class="card pipe-card">
+                <div class="card-body p-0 pipe-scroll" style="max-height:480px">
+                    <table class="table table-sm table-vcenter mb-0 small">
+                        <thead class="sticky-top" style="background:var(--tblr-body-bg)">
+                            <tr>
+                                <th>#</th>
+                                <th>Creator</th>
+                                <th class="text-end">Tokens</th>
+                                <th class="text-end">Validováno</th>
+                                <th class="text-end text-green">Pump</th>
+                                <th class="text-end text-secondary">Neut</th>
+                                <th class="text-end text-red">Dump</th>
+                                <th class="text-end">Success%</th>
+                                <th class="text-end" title="Avg peak ΔMC napříč tokeny">Avg peak</th>
+                                <th>Reputace</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_topDevs.Count == 0)
+                            {
+                                <tr><td colspan="10" class="text-muted text-center py-3">Žádný creator s 2+ tokeny zatím.</td></tr>
+                            }
+                            @foreach (var (d, idx) in _topDevs.Select((d, i) => (d, i)))
+                            {
+                                var validated = d.Pumps + d.Dumps + d.Neutrals;
+                                var success = validated > 0 ? d.Pumps * 100.0 / validated : 0;
+                                <tr style="cursor:pointer" @onclick="@(() => GoWallet(d.Address))">
+                                    <td>@(idx + 1)</td>
+                                    <td class="font-monospace small" title="@d.Address">@Short(d.Address)</td>
+                                    <td class="text-end fw-bold">@d.TokensTotal</td>
+                                    <td class="text-end @(validated == 0 ? "text-muted" : "")">@validated</td>
+                                    <td class="text-end @(d.Pumps > 0 ? "text-green fw-bold" : "text-muted")">@d.Pumps</td>
+                                    <td class="text-end @(d.Neutrals > 0 ? "text-secondary" : "text-muted")">@d.Neutrals</td>
+                                    <td class="text-end @(d.Dumps > 0 ? "text-red fw-bold" : "text-muted")">@d.Dumps</td>
+                                    <td class="text-end fw-bold @(validated == 0 ? "text-muted" : success >= 30 ? "text-green" : success >= 10 ? "text-yellow" : "text-red")">
+                                        @(validated == 0 ? "—" : success.ToString("0") + "%")
+                                    </td>
+                                    <td class="text-end font-monospace small @(d.AvgPeakDeltaPct >= 30m ? "text-green" : d.AvgPeakDeltaPct <= -30m ? "text-red" : "text-muted")">
+                                        @(validated == 0 ? "—" : d.AvgPeakDeltaPct.ToString("+0;-0;0") + "%")
+                                    </td>
+                                    <td>
+                                        @switch (d.Reputation)
+                                        {
+                                            case 1: <span class="badge bg-green" title="@d.ReputationReason">🟢 Trusted</span> break;
+                                            case 2: <span class="badge bg-yellow-lt" title="@d.ReputationReason">🟡 Risky</span> break;
+                                            case 3: <span class="badge bg-red" title="@d.ReputationReason">🔴 Blacklist</span> break;
+                                            default: <span class="text-muted">—</span> break;
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- ===== Narrative Cluster Map ===== -->
         <div class="col-12">
             <h4 class="m-0 mb-2">
@@ -366,6 +470,8 @@ else
     private List<SmartWalletEntity> _trusted = new();
     private List<SmartWalletEntity> _blacklisted = new();
     private Dictionary<string, int> _walletCat = new();
+    private PipelineCoverage _pipeline = new();
+    private List<DevTrackRecordRow> _topDevs = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -430,11 +536,20 @@ else
                 .OrderByDescending(s => s.ReputationUpdatedAtUtc)
                 .Take(30)
                 .ToListAsync();
+
         }
         catch
         {
-            // fail silent — UI render empty
+            // fail silent — UI render empty pro existující panely
         }
+
+        // 9) Pipeline coverage — odděleno aby selhání nesabotovalo zbytek.
+        try { _pipeline = await ComputePipelineCoverageAsync(ScopeFactory); }
+        catch (Exception ex) { Console.Error.WriteLine($"[Network /sit] Pipeline coverage failed: {ex.Message}"); }
+
+        // 10) Top Devs.
+        try { _topDevs = await ComputeTopDevsAsync(ScopeFactory); }
+        catch (Exception ex) { Console.Error.WriteLine($"[Network /sit] Top Devs failed: {ex.Message}"); }
 
         _loading = false;
         StateHasChanged();
@@ -609,6 +724,129 @@ else
         public int CoBuyerEdges { get; set; }
         public int FunderEdges { get; set; }
         public int LargeClusters { get; set; }
+    }
+
+    private sealed class PipelineCoverage
+    {
+        public int TokensDetected { get; set; }
+        public List<PipelineStageRow> Stages { get; set; } = new();
+    }
+
+    private sealed record PipelineStageRow(string Label, int Count, string Note);
+
+    private sealed record DevTrackRecordRow(
+        string Address,
+        int TokensTotal,
+        int Pumps,
+        int Dumps,
+        int Neutrals,
+        decimal AvgPeakDeltaPct,
+        int Reputation,
+        string? ReputationReason);
+
+    private static async Task<PipelineCoverage> ComputePipelineCoverageAsync(IServiceScopeFactory scopeFactory)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+
+        // COUNT(DISTINCT mint) — kolik unikátních tokenů má kterou vrstvu.
+        var detected = await db.PumpPortalCreateEvents.Select(e => e.Mint).Distinct().CountAsync();
+        var v1 = await db.V1SecurityChecks.Select(c => c.Mint).Distinct().CountAsync();
+        var v2 = await db.V2DevWalletChecks.Select(c => c.Mint).Distinct().CountAsync();
+        var v3 = await db.V3HoldersChecks.Select(c => c.Mint).Distinct().CountAsync();
+        var v4Total = await db.V4VelocityChecks.Select(c => c.Mint).Distinct().CountAsync();
+        var v4WithOutcome = await db.V4VelocityChecks
+            .Where(c => c.OutcomeStatus1h > 0)
+            .Select(c => c.Mint).Distinct().CountAsync();
+        var v5 = await db.V5SmartMoneyChecks.Select(c => c.Mint).Distinct().CountAsync();
+        var v6 = await db.V6SocialChecks.Select(c => c.Mint).Distinct().CountAsync();
+
+        return new PipelineCoverage
+        {
+            TokensDetected = detected,
+            Stages = new List<PipelineStageRow>
+            {
+                new("V1 Security",       v1,             "RPC mint+freeze authority — ~80% drop"),
+                new("V2 Dev Wallet",     v2,             "Dev wallet history check"),
+                new("V3 Holders",        v3,             "Top holders snapshot — Helius drahý"),
+                new("V4 Velocity",       v4Total,        "Periodicky tickaný — re-eval každých 30s"),
+                new("V4 Outcome 1h",     v4WithOutcome,  "★ 1h backtest — bez něj nejde 'vždy z toho bylo hovno'"),
+                new("V5 Smart Money",    v5,             "Pool 50 limit"),
+                new("V6 Social",         v6,             "DexScreener API check")
+            }
+        };
+    }
+
+    private static async Task<List<DevTrackRecordRow>> ComputeTopDevsAsync(IServiceScopeFactory scopeFactory)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+
+        // Top 20 creatorů s ≥2 tokeny.
+        var creatorList = await db.PumpPortalCreateEvents
+            .GroupBy(e => e.TraderPublicKey)
+            .Select(g => new { Creator = g.Key, Count = g.Count() })
+            .Where(x => x.Count >= 2)
+            .OrderByDescending(x => x.Count)
+            .Take(20)
+            .ToListAsync();
+
+        if (creatorList.Count == 0) return new List<DevTrackRecordRow>();
+
+        var creators = creatorList.Select(c => c.Creator).ToList();
+
+        // Mints těchto creatorů.
+        var creatorMints = await db.PumpPortalCreateEvents
+            .Where(e => creators.Contains(e.TraderPublicKey))
+            .Select(e => new { e.TraderPublicKey, e.Mint })
+            .ToListAsync();
+        var allMints = creatorMints.Select(m => m.Mint).Distinct().ToList();
+
+        // V4 outcomes — materializace nejdřív, pak agregace v paměti (vyhneme se EF GroupBy + ToDictionary edge cases).
+        var v4Rows = await db.V4VelocityChecks
+            .Where(c => allMints.Contains(c.Mint) && c.OutcomeStatus1h > 0)
+            .Select(c => new { c.Mint, c.OutcomeStatus1h, Delta = c.OutcomeMcDeltaPct1h ?? 0m })
+            .ToListAsync();
+        var outcomes = v4Rows
+            .GroupBy(r => r.Mint)
+            .ToDictionary(g => g.Key, g => new
+            {
+                Outcome = g.Min(r => r.OutcomeStatus1h),
+                PeakDelta = g.Max(r => r.Delta)
+            });
+
+        // Reputation lookup.
+        var reputations = await db.SmartWallets
+            .Where(s => creators.Contains(s.Address))
+            .Select(s => new { s.Address, s.Reputation, s.ReputationReason })
+            .ToListAsync();
+        var repDict = reputations.ToDictionary(s => s.Address);
+
+        var rows = new List<DevTrackRecordRow>();
+        foreach (var c in creatorList)
+        {
+            int pumps = 0, neutrals = 0, dumps = 0;
+            var peaks = new List<decimal>();
+            foreach (var m in creatorMints.Where(x => x.TraderPublicKey == c.Creator))
+            {
+                if (!outcomes.TryGetValue(m.Mint, out var oc)) continue;
+                switch (oc.Outcome)
+                {
+                    case 1: pumps++; break;
+                    case 2: neutrals++; break;
+                    case 3: dumps++; break;
+                }
+                if (oc.Outcome >= 1 && oc.Outcome <= 3) peaks.Add(oc.PeakDelta);
+            }
+            var avgPeak = peaks.Count > 0 ? peaks.Average() : 0m;
+            repDict.TryGetValue(c.Creator, out var rep);
+            rows.Add(new DevTrackRecordRow(
+                c.Creator, c.Count, pumps, dumps, neutrals,
+                avgPeak,
+                rep?.Reputation ?? 0,
+                rep?.ReputationReason));
+        }
+        return rows;
     }
 
     private sealed record MostConnectedRow(string Address, int PartnerCount, int WinningSharedSum);

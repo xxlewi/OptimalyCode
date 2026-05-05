@@ -6,8 +6,8 @@ namespace OptimalyTrading.Domain.Enums;
 /// </summary>
 public enum V4OutcomeStatus
 {
-    /// <summary>Nepodařilo se získat data (token přestal obchodovat, MC=0 po 1h).</summary>
-    Unknown = 0,
+    /// <summary>Default state — backtest worker ho ještě nezpracoval.</summary>
+    NotValidated = 0,
 
     /// <summary>MC vzrostl o ≥30% — token "pumped".</summary>
     Pump = 1,
@@ -16,5 +16,9 @@ public enum V4OutcomeStatus
     Neutral = 2,
 
     /// <summary>MC kleslo o ≥30% — token "dumped" / rugged.</summary>
-    Dump = 3
+    Dump = 3,
+
+    /// <summary>Validation proběhla, ale data nedostupná (token přestal obchodovat, MC=0 po 1h).
+    /// Důležité: hodnota není 0, aby V4BacktestWorker znovu nepickoval validované záznamy.</summary>
+    Unknown = 4
 }

@@ -174,9 +174,30 @@
                     {
                         <div class="col-12">
                             <div class="card bg-dark border-secondary">
-                                <div class="card-header py-2 d-flex">
+                                <div class="card-header py-2 d-flex flex-wrap gap-2 align-items-center">
                                     <strong>🏗 Tokens Created (@_tokensCreated.Count)</strong>
-                                    <span class="ms-auto small text-muted">tato wallet vytvořila tyto tokeny — sleduj rugpull pattern</span>
+                                    @{
+                                        var pumps = _tokensCreated.Count(t => t.Outcome == 1);
+                                        var dumps = _tokensCreated.Count(t => t.Outcome == 3);
+                                        var neutrals = _tokensCreated.Count(t => t.Outcome == 2);
+                                        var validated = pumps + dumps + neutrals;
+                                        var successRate = validated > 0 ? pumps * 100m / validated : 0m;
+                                        var peaks = _tokensCreated.Where(t => t.PeakMcDeltaPct.HasValue).Select(t => t.PeakMcDeltaPct!.Value).ToList();
+                                        var avgPeak = peaks.Count > 0 ? peaks.Average() : 0m;
+                                    }
+                                    @if (validated > 0)
+                                    {
+                                        <span class="badge bg-green ms-2">@pumps PUMP</span>
+                                        <span class="badge bg-secondary">@neutrals NEUT</span>
+                                        <span class="badge bg-red">@dumps DUMP</span>
+                                        <span class="small text-muted">success rate <strong class="@(successRate >= 30m ? "text-green" : successRate >= 10m ? "text-yellow" : "text-red")">@successRate.ToString("0")%</strong></span>
+                                        <span class="small text-muted">avg peak <strong class="@(avgPeak >= 30m ? "text-green" : avgPeak <= -30m ? "text-red" : "text-muted")">@avgPeak.ToString("+0;-0;0")%</strong></span>
+                                    }
+                                    else
+                                    {
+                                        <span class="small text-muted">žádné tokeny zatím nebyly validovány (1h backtest pending)</span>
+                                    }
+                                    <span class="ms-auto small text-muted">sleduj rugpull pattern</span>
                                 </div>
                                 <div class="card-body p-0">
                                     <table class="table table-sm table-dark mb-0 small">
@@ -188,6 +209,8 @@
                                                 <th>Mint</th>
                                                 <th class="text-end">Final Score</th>
                                                 <th>Status</th>
+                                                <th class="text-center" title="V4 outcome 1h: Pump (+30%), Neutral, Dump (-30%), Unknown (no data), nebo není ověřeno (1h still pending)">Outcome</th>
+                                                <th class="text-end" title="Nejvyšší zaznamenaná MC změna oproti checkpointu (1h)">Peak ΔMC</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -215,6 +238,28 @@
                                                         else if (c.Status == 1) { <span class="badge bg-yellow-lt">WATCH</span> }
                                                         else if (c.Status.HasValue) { <span class="badge bg-secondary">SKIP</span> }
                                                         else { <span class="text-muted">—</span> }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        @switch (c.Outcome)
+                                                        {
+                                                            case 1: <span class="badge bg-green">PUMP</span> break;
+                                                            case 2: <span class="badge bg-secondary">NEUT</span> break;
+                                                            case 3: <span class="badge bg-red">DUMP</span> break;
+                                                            case 4: <span class="badge bg-dark text-muted">?</span> break;
+                                                            default: <span class="text-muted small">pending</span> break;
+                                                        }
+                                                    </td>
+                                                    <td class="text-end font-monospace small">
+                                                        @if (c.PeakMcDeltaPct.HasValue)
+                                                        {
+                                                            <span class="@(c.PeakMcDeltaPct >= 30m ? "text-green" : c.PeakMcDeltaPct <= -30m ? "text-red" : "text-muted")">
+                                                                @c.PeakMcDeltaPct.Value.ToString("+0;-0;0")%
+                                                            </span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="text-muted">—</span>
+                                                        }
                                                     </td>
                                                 </tr>
                                             }
@@ -342,7 +387,7 @@
     private int _clusterRiskyCount;
     private double _clusterAvgPerf;
 
-    private record TokenCreatedRow(string Mint, string Symbol, string Name, DateTime ReceivedAtUtc, int? FinalScore, int? Status);
+    private record TokenCreatedRow(string Mint, string Symbol, string Name, DateTime ReceivedAtUtc, int? FinalScore, int? Status, int? Outcome, decimal? PeakMcDeltaPct);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -382,12 +427,25 @@
                 .Where(p => createdMints.Contains(p.Mint))
                 .Select(p => new { p.Mint, p.FinalScore, p.Status })
                 .ToDictionaryAsync(p => p.Mint, p => p);
+            // V4 outcome per token = first validated check (Min status, since Pump=1 < Neutral=2 < Dump=3 < Unknown=4).
+            // PeakMcDeltaPct = max delta zaznamenaný v jakékoliv V4 check pro tento mint.
+            var outcomeMap = await db.V4VelocityChecks
+                .Where(c => createdMints.Contains(c.Mint) && c.OutcomeStatus1h > 0)
+                .GroupBy(c => c.Mint)
+                .Select(g => new {
+                    Mint = g.Key,
+                    Outcome = g.Min(c => c.OutcomeStatus1h),
+                    PeakDelta = g.Max(c => c.OutcomeMcDeltaPct1h)
+                })
+                .ToDictionaryAsync(x => x.Mint, x => new { x.Outcome, x.PeakDelta });
             _tokensCreated = created.Select(c =>
             {
                 profileMap.TryGetValue(c.Mint, out var prof);
+                outcomeMap.TryGetValue(c.Mint, out var oc);
                 return new TokenCreatedRow(
                     c.Mint, c.Symbol, c.Name, c.ReceivedAtUtc,
-                    prof?.FinalScore, prof?.Status);
+                    prof?.FinalScore, prof?.Status,
+                    oc?.Outcome, oc?.PeakDelta);
             }).ToList();
 
             // Funded out — komu poslal SOL (rug ring detection: ruler → sub-wallets).

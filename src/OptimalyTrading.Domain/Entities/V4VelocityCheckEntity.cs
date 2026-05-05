@@ -69,7 +69,9 @@ public sealed class V4VelocityCheckEntity
     public decimal? OutcomeMcDeltaPct1h { get; set; }
 
     /// <summary>
-    /// Outcome klasifikace po 1h: 0=Unknown (no data), 1=Pump (+30%), 2=Neutral (-30..+30%), 3=Dump (-30%).
+    /// Outcome klasifikace po 1h: 0=NotValidated (worker ještě nezpracoval), 1=Pump (+30%),
+    /// 2=Neutral (-30..+30%), 3=Dump (-30%), 4=Unknown (validation proběhla bez dat).
+    /// V4BacktestWorker filtruje na <c>OutcomeStatus1h == 0</c> aby pickoval jen nezpracované.
     /// </summary>
     public int OutcomeStatus1h { get; set; }
 
