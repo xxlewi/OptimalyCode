@@ -27,47 +27,51 @@ public sealed class ExecutionWorker : BackgroundService
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan InitialDelay = TimeSpan.FromMinutes(2);
-    private const decimal DefaultBuySol = 0.05m; // dev default per docs
 
-    // Take-profit thresholds (multiplier vs entry MC) — kalibrované pro pump.fun realitu.
-    // Předtím 5×/10×/50× = moonshot kalibrace, nikdy se nehit. Dataset v DB ukazuje
-    // že max ROI je obvykle 1.5-3× za hodinu, dál většina padá.
-    private const decimal Tp1Multi = 1.5m;   // sell 33 % — secure first profit
-    private const decimal Tp2Multi = 2.5m;   // sell 33 % — secure majority
-    private const decimal Tp3Multi = 5m;     // sell zbytek 34 % — moon-shot rezerva
-    private const decimal SlMulti = 0.5m;    // -50 % — stop loss (beze změny)
+    // === DEFAULTS — fallback hodnoty pokud AdaptiveSettings neobsahuje override ===
+    // Workery čtou aktuální hodnoty přes _settings.GetCached(key, default).
+    // AdaptiveCalibrator (Phase 3) může tyto hodnoty přepsat na základě Market Regime.
 
-    /// <summary>Time-based exit: pokud pozice drží &gt; 4h a peak nikdy nebyl &gt; 1.2×,
-    /// zavřít. Eliminuje "zombie" pozice co jen chřadnou bez pumpy.</summary>
-    private static readonly TimeSpan MaxHoldDuration = TimeSpan.FromHours(4);
-    private const decimal TimeExitMinPeak = 1.2m;
-
-    /// <summary>Min FinalScore pro live DryRun auto-buy. 75 zachycuje Buy + StrongBuy (kvalitní signál).</summary>
-    private const int MinFinalScoreForAutoBuy = 75;
-
-    /// <summary>Min FinalScore pro retroaktivní backfill — 60 zahrnuje i Watch bracket pro
-    /// statisticky robustnější backtest (~4× víc pozic). Live AutoBuy zůstává přísnější.</summary>
-    private const int MinFinalScoreForBackfill = 60;
+    private const decimal DefaultBuySolDefault = 0.05m;
+    private const decimal Tp1MultiDefault = 1.5m;
+    private const decimal Tp2MultiDefault = 2.5m;
+    private const decimal Tp3MultiDefault = 5m;
+    private const decimal SlMultiDefault = 0.5m;
+    private const decimal MaxHoldHoursDefault = 4m;
+    private const decimal TimeExitMinPeakDefault = 1.2m;
+    private const int MinFinalScoreForAutoBuyDefault = 75;
+    private const int MinFinalScoreForBackfillDefault = 60;
 
     /// <summary>Lookback pro live AutoBuy — decisions z posledních 2h ještě bez pozice.</summary>
     private static readonly TimeSpan AutoBuyLookback = TimeSpan.FromHours(2);
 
-    /// <summary>Jednorázový backfill při startu workeru — vyrobí pozice pro VŠECHNA historická
-    /// decisions (≥ MinFinalScoreForAutoBuy) co ještě pozici nemají. Pak ExecutionWorker
-    /// přirozeně dohydroduje TP/SL/time-exit přes UpdateOpenPositionsAsync.</summary>
+    /// <summary>Jednorázový backfill při startu workeru.</summary>
     private bool _historicalBackfillDone;
+
+    private decimal Tp1Multi => _settings.GetCached(AdaptiveSettingKeys.Tp1Multi, Tp1MultiDefault);
+    private decimal Tp2Multi => _settings.GetCached(AdaptiveSettingKeys.Tp2Multi, Tp2MultiDefault);
+    private decimal Tp3Multi => _settings.GetCached(AdaptiveSettingKeys.Tp3Multi, Tp3MultiDefault);
+    private decimal SlMulti => _settings.GetCached(AdaptiveSettingKeys.SlMulti, SlMultiDefault);
+    private TimeSpan MaxHoldDuration => TimeSpan.FromHours((double)_settings.GetCached(AdaptiveSettingKeys.MaxHoldHours, MaxHoldHoursDefault));
+    private decimal TimeExitMinPeak => _settings.GetCached(AdaptiveSettingKeys.TimeExitMinPeak, TimeExitMinPeakDefault);
+    private int MinFinalScoreForAutoBuy => (int)_settings.GetCached(AdaptiveSettingKeys.MinFinalScoreForAutoBuy, MinFinalScoreForAutoBuyDefault);
+    private int MinFinalScoreForBackfill => (int)_settings.GetCached(AdaptiveSettingKeys.MinFinalScoreForBackfill, MinFinalScoreForBackfillDefault);
+    private decimal DefaultBuySol => _settings.GetCached(AdaptiveSettingKeys.DefaultBuySol, DefaultBuySolDefault);
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ExecutionWorker> _logger;
+    private readonly IAdaptiveSettingsService _settings;
     private readonly bool _autoBuyEnabled;
 
     public ExecutionWorker(
         IServiceScopeFactory scopeFactory,
         IOptions<SolanaOptions> options,
+        IAdaptiveSettingsService settings,
         ILogger<ExecutionWorker> logger)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _settings = settings;
         _autoBuyEnabled = options.Value.ExecutionAutoBuyEnabled;
     }
 

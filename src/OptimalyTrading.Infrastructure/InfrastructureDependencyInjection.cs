@@ -41,6 +41,8 @@ public static class InfrastructureDependencyInjection
         services.AddScoped<IDecisionLogRepository, DecisionLogRepository>();
         services.AddScoped<IPositionRepository, PositionRepository>();
         services.AddScoped<IMarketRegimeRepository, MarketRegimeRepository>();
+        // Adaptive settings = singleton in-memory cache + DB read-through (Phase 2).
+        services.AddSingleton<IAdaptiveSettingsService, AdaptiveSettingsService>();
         // Default executor = DryRun (žádný real trade). Real implementation TBD (PumpPortal Lightning).
         services.AddScoped<IExecutionService, DryRunExecutionService>();
 

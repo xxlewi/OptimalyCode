@@ -24,6 +24,8 @@ public sealed class TradingDbContext : DbContext
     public DbSet<DecisionLogEntity> DecisionLogs => Set<DecisionLogEntity>();
     public DbSet<PositionEntity> Positions => Set<PositionEntity>();
     public DbSet<MarketRegimeSnapshotEntity> MarketRegimeSnapshots => Set<MarketRegimeSnapshotEntity>();
+    public DbSet<AdaptiveSettingEntity> AdaptiveSettings => Set<AdaptiveSettingEntity>();
+    public DbSet<AdaptiveSettingHistoryEntity> AdaptiveSettingHistory => Set<AdaptiveSettingHistoryEntity>();
 
     public TradingDbContext(DbContextOptions<TradingDbContext> options) : base(options) { }
 
@@ -48,7 +50,32 @@ public sealed class TradingDbContext : DbContext
         ConfigureDecisionLogs(modelBuilder);
         ConfigurePositions(modelBuilder);
         ConfigureMarketRegimeSnapshots(modelBuilder);
+        ConfigureAdaptiveSettings(modelBuilder);
         base.OnModelCreating(modelBuilder);
+    }
+
+    private static void ConfigureAdaptiveSettings(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<AdaptiveSettingEntity>(b =>
+        {
+            b.ToTable("adaptive_settings");
+            b.HasKey(x => x.Key);
+            b.Property(x => x.Key).HasMaxLength(100);
+            b.Property(x => x.Value).HasPrecision(18, 6);
+            b.Property(x => x.Source).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(500);
+        });
+        modelBuilder.Entity<AdaptiveSettingHistoryEntity>(b =>
+        {
+            b.ToTable("adaptive_setting_history");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Key).HasMaxLength(100).IsRequired();
+            b.Property(x => x.OldValue).HasPrecision(18, 6);
+            b.Property(x => x.NewValue).HasPrecision(18, 6);
+            b.Property(x => x.Source).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Rationale).HasMaxLength(500);
+            b.HasIndex(x => new { x.Key, x.ChangedAtUtc });
+        });
     }
 
     private static void ConfigureMarketRegimeSnapshots(ModelBuilder modelBuilder)

@@ -18,29 +18,32 @@ namespace OptimalyTrading.Infrastructure.Solana;
 /// </summary>
 public sealed class V4BacktestWorker : BackgroundService
 {
-    /// <summary>Min stáří checku, abychom ho zařadili do validace (= horní hranice okna).
-    /// 90 min dává slušnou pravděpodobnost že nějaký trade v 30-90 min okně byl.</summary>
-    private static readonly TimeSpan ValidationDelay = TimeSpan.FromMinutes(90);
-
-    /// <summary>Spodní hranice validation okna od checkpointu (kde začínáme hledat MC).</summary>
-    private static readonly TimeSpan WindowStartOffset = TimeSpan.FromMinutes(30);
-
-    /// <summary>Horní hranice validation okna (= ValidationDelay).</summary>
-    private static readonly TimeSpan WindowEndOffset = TimeSpan.FromMinutes(90);
+    // Defaults — fallback hodnoty když AdaptiveSettings nemá override.
+    private const decimal ValidationDelayMinDefault = 90m;
+    private const decimal WindowStartOffsetMinDefault = 30m;
+    private const decimal WindowEndOffsetMinDefault = 90m;
+    private const decimal PumpThresholdPctDefault = 30m;
+    private const decimal DumpThresholdPctDefault = -30m;
 
     private static readonly TimeSpan TickInterval = TimeSpan.FromMinutes(5);
-    private const decimal PumpThresholdPct = 30m;
-    private const decimal DumpThresholdPct = -30m;
     private const int BatchSize = 100;
 
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IAdaptiveSettingsService _settings;
     private readonly ILogger<V4BacktestWorker> _logger;
 
-    public V4BacktestWorker(IServiceScopeFactory scopeFactory, ILogger<V4BacktestWorker> logger)
+    public V4BacktestWorker(IServiceScopeFactory scopeFactory, IAdaptiveSettingsService settings, ILogger<V4BacktestWorker> logger)
     {
         _scopeFactory = scopeFactory;
+        _settings = settings;
         _logger = logger;
     }
+
+    private TimeSpan ValidationDelay => TimeSpan.FromMinutes((double)_settings.GetCached(AdaptiveSettingKeys.ValidationDelayMin, ValidationDelayMinDefault));
+    private TimeSpan WindowStartOffset => TimeSpan.FromMinutes((double)_settings.GetCached(AdaptiveSettingKeys.WindowStartOffsetMin, WindowStartOffsetMinDefault));
+    private TimeSpan WindowEndOffset => TimeSpan.FromMinutes((double)_settings.GetCached(AdaptiveSettingKeys.WindowEndOffsetMin, WindowEndOffsetMinDefault));
+    private decimal PumpThresholdPct => _settings.GetCached(AdaptiveSettingKeys.PumpThresholdPct, PumpThresholdPctDefault);
+    private decimal DumpThresholdPct => _settings.GetCached(AdaptiveSettingKeys.DumpThresholdPct, DumpThresholdPctDefault);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

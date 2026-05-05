@@ -1,0 +1,161 @@
+using System.Collections.Concurrent;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using OptimalyTrading.Application.Interfaces;
+using OptimalyTrading.Domain.Entities;
+
+namespace OptimalyTrading.Infrastructure.Persistence;
+
+/// <summary>
+/// Singleton service — drží in-memory cache aktuálních settings.
+/// DB-backed read-through (60s TTL). Write-through invaliduje cache.
+/// Bezpečné pro hot-path čtení v workers (lock-free ConcurrentDictionary).
+/// </summary>
+public sealed class AdaptiveSettingsService : IAdaptiveSettingsService
+{
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(60);
+    private readonly ConcurrentDictionary<string, CacheEntry> _cache = new();
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<AdaptiveSettingsService> _logger;
+
+    public AdaptiveSettingsService(IServiceScopeFactory scopeFactory, ILogger<AdaptiveSettingsService> logger)
+    {
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+    }
+
+    private sealed record CacheEntry(decimal? Value, DateTime ExpiresAtUtc);
+
+    public async Task<decimal> GetAsync(string key, decimal defaultValue, CancellationToken ct = default)
+    {
+        if (_cache.TryGetValue(key, out var entry) && DateTime.UtcNow < entry.ExpiresAtUtc)
+        {
+            return entry.Value ?? defaultValue;
+        }
+
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        var setting = await db.AdaptiveSettings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == key, ct);
+
+        // Manual override expired? Treat jako null (fallback).
+        decimal? value = null;
+        if (setting != null && (setting.ExpiresAtUtc == null || setting.ExpiresAtUtc > DateTime.UtcNow))
+        {
+            value = setting.Value;
+        }
+
+        _cache[key] = new CacheEntry(value, DateTime.UtcNow + CacheTtl);
+        return value ?? defaultValue;
+    }
+
+    public decimal GetCached(string key, decimal defaultValue)
+    {
+        if (_cache.TryGetValue(key, out var entry) && DateTime.UtcNow < entry.ExpiresAtUtc)
+        {
+            return entry.Value ?? defaultValue;
+        }
+        // Cache miss = fallback. Zvažujeme tradeoff: synchronní DB call by blokoval hot path.
+        // Race-condition tolerable — async GetAsync brzy refreshne cache.
+        return defaultValue;
+    }
+
+    public async Task SetAsync(
+        string key, decimal value, string source,
+        string? rationale = null,
+        long? regimeSnapshotId = null,
+        int? sampleSize = null,
+        int? rollingWindowHours = null,
+        DateTime? expiresAtUtc = null,
+        CancellationToken ct = default)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        var existing = await db.AdaptiveSettings.FirstOrDefaultAsync(x => x.Key == key, ct);
+        var oldValue = existing?.Value;
+        var now = DateTime.UtcNow;
+
+        if (existing == null)
+        {
+            db.AdaptiveSettings.Add(new AdaptiveSettingEntity
+            {
+                Key = key,
+                Value = value,
+                Source = source,
+                ComputedAtUtc = now,
+                SampleSize = sampleSize,
+                RollingWindowHours = rollingWindowHours,
+                Notes = rationale,
+                ExpiresAtUtc = expiresAtUtc
+            });
+        }
+        else
+        {
+            existing.Value = value;
+            existing.Source = source;
+            existing.ComputedAtUtc = now;
+            existing.SampleSize = sampleSize;
+            existing.RollingWindowHours = rollingWindowHours;
+            existing.Notes = rationale;
+            existing.ExpiresAtUtc = expiresAtUtc;
+        }
+
+        db.AdaptiveSettingHistory.Add(new AdaptiveSettingHistoryEntity
+        {
+            Key = key,
+            OldValue = oldValue,
+            NewValue = value,
+            Source = source,
+            ChangedAtUtc = now,
+            MarketRegimeSnapshotId = regimeSnapshotId,
+            Rationale = rationale
+        });
+
+        await db.SaveChangesAsync(ct);
+
+        // Invalidate cache.
+        _cache[key] = new CacheEntry(value, now + CacheTtl);
+
+        _logger.LogInformation("AdaptiveSetting {Key}: {Old} → {New} (source={Source}, sample={Sample})",
+            key, oldValue, value, source, sampleSize);
+    }
+
+    public async Task ClearAsync(string key, CancellationToken ct = default)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        var existing = await db.AdaptiveSettings.FirstOrDefaultAsync(x => x.Key == key, ct);
+        if (existing == null) return;
+
+        db.AdaptiveSettingHistory.Add(new AdaptiveSettingHistoryEntity
+        {
+            Key = key,
+            OldValue = existing.Value,
+            NewValue = 0m,
+            Source = "cleared",
+            ChangedAtUtc = DateTime.UtcNow,
+            Rationale = "cleared by user / fallback to default"
+        });
+        db.AdaptiveSettings.Remove(existing);
+        await db.SaveChangesAsync(ct);
+        _cache.TryRemove(key, out _);
+    }
+
+    public async Task<IReadOnlyList<AdaptiveSettingEntity>> GetAllAsync(CancellationToken ct = default)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        return await db.AdaptiveSettings.AsNoTracking().OrderBy(x => x.Key).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<AdaptiveSettingHistoryEntity>> GetHistoryAsync(string key, int limit = 50, CancellationToken ct = default)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        return await db.AdaptiveSettingHistory.AsNoTracking()
+            .Where(x => x.Key == key)
+            .OrderByDescending(x => x.ChangedAtUtc)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
+}
