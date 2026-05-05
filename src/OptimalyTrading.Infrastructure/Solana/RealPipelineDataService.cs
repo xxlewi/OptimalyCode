@@ -349,12 +349,143 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
 
         var decisionDto = decisionEntity != null ? MapDecision(decisionEntity) : null;
 
+        // 5) Latest V2-V6 entities pro detail panely.
+        var v2 = await db.V2DevWalletChecks
+            .Where(c => c.Mint == mint)
+            .OrderByDescending(c => c.CheckedAtUtc)
+            .FirstOrDefaultAsync(ct);
+        var v3 = await db.V3HoldersChecks
+            .Where(c => c.Mint == mint)
+            .OrderByDescending(c => c.CheckedAtUtc)
+            .FirstOrDefaultAsync(ct);
+        var v4Latest = await db.V4VelocityChecks
+            .Where(c => c.Mint == mint)
+            .OrderByDescending(c => c.CheckedAtUtc)
+            .FirstOrDefaultAsync(ct);
+        var v5 = await db.V5SmartMoneyChecks
+            .Where(c => c.Mint == mint)
+            .OrderByDescending(c => c.CheckedAtUtc)
+            .FirstOrDefaultAsync(ct);
+        var v6 = await db.V6SocialChecks
+            .Where(c => c.Mint == mint)
+            .OrderByDescending(c => c.CheckedAtUtc)
+            .FirstOrDefaultAsync(ct);
+
+        // 6) V4 outcomes aggregate (kolik checků s OutcomeStatus 1=Pump / 3=Dump).
+        var outcomes = await db.V4VelocityChecks
+            .Where(c => c.Mint == mint && c.OutcomeStatus1h > 0)
+            .GroupBy(c => 1)
+            .Select(g => new
+            {
+                Pump = g.Count(c => c.OutcomeStatus1h == 1),
+                Dump = g.Count(c => c.OutcomeStatus1h == 3)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        // 7) V7 narrative state per kategorie tokenu (pokud klasifikován).
+        NarrativeStateEntity? narrativeState = null;
+        if (profile != null && profile.NarrativeCategory > 0)
+        {
+            narrativeState = await db.NarrativeStates
+                .Where(s => s.Category == profile.NarrativeCategory)
+                .OrderByDescending(s => s.ComputedAtUtc)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        // 8) DryRun pozice pokud existuje.
+        var position = await db.Positions
+            .FirstOrDefaultAsync(p => p.Mint == mint, ct);
+
+        // 9) Top buyers — z token_trades aggregate by trader, JOIN s SmartWallet + Performance.
+        var since = DateTime.UtcNow.AddHours(-24);
+        var buyersAgg = await db.TokenTrades
+            .Where(t => t.Mint == mint && t.TxType == "buy" && t.ReceivedAtUtc >= since)
+            .GroupBy(t => t.TraderPublicKey)
+            .Select(g => new
+            {
+                Address = g.Key,
+                TotalSol = g.Sum(t => t.SolAmount),
+                TradeCount = g.Count(),
+                FirstBuyAtUtc = g.Min(t => t.ReceivedAtUtc)
+            })
+            .OrderByDescending(x => x.TotalSol)
+            .Take(20)
+            .ToListAsync(ct);
+
+        var buyerAddresses = buyersAgg.Select(b => b.Address).ToList();
+        var smartMap = await db.SmartWallets
+            .Where(w => buyerAddresses.Contains(w.Address))
+            .ToDictionaryAsync(w => w.Address, w => w, ct);
+        var perfMap = await db.WalletPerformances
+            .Where(w => buyerAddresses.Contains(w.Address))
+            .ToDictionaryAsync(w => w.Address, w => w, ct);
+
+        var topBuyers = buyersAgg.Select(b => new TokenBuyerInfo
+        {
+            Address = b.Address,
+            TotalSolBought = b.TotalSol,
+            TradeCount = b.TradeCount,
+            FirstBuyAtUtc = b.FirstBuyAtUtc,
+            Category = smartMap.TryGetValue(b.Address, out var sw) ? sw.Category : 0,
+            PerformanceScore = perfMap.TryGetValue(b.Address, out var perf) ? perf.PerformanceScore : 0,
+            WinRate = perf?.WinRate ?? 0m
+        }).ToList();
+
+        // 10) Top holders — latest V3 snapshot.
+        var latestSnapshotTime = await db.TokenHolderSnapshots
+            .Where(h => h.Mint == mint)
+            .OrderByDescending(h => h.SnapshotAtUtc)
+            .Select(h => h.SnapshotAtUtc)
+            .FirstOrDefaultAsync(ct);
+
+        var topHolders = new List<TokenHolderInfo>();
+        if (latestSnapshotTime != default)
+        {
+            var holders = await db.TokenHolderSnapshots
+                .Where(h => h.Mint == mint && h.SnapshotAtUtc == latestSnapshotTime)
+                .OrderBy(h => h.Rank)
+                .Take(20)
+                .ToListAsync(ct);
+
+            var holderAddresses = holders.Select(h => h.OwnerAddress).ToList();
+            var holderSmartMap = await db.SmartWallets
+                .Where(w => holderAddresses.Contains(w.Address))
+                .ToDictionaryAsync(w => w.Address, w => w.Category, ct);
+
+            topHolders = holders.Select(h => new TokenHolderInfo
+            {
+                Rank = h.Rank,
+                OwnerAddress = h.OwnerAddress,
+                UiAmount = h.UiAmount,
+                PercentOfSupply = h.PercentOfSupply,
+                HolderCategory = h.HolderCategory,
+                IsDeveloper = h.IsDeveloperWallet,
+                IsBondingCurve = h.IsBondingCurve,
+                SmartCategory = holderSmartMap.GetValueOrDefault(h.OwnerAddress, 0)
+            }).ToList();
+        }
+
         return new TokenDetailsDto
         {
             Token = token,
             ScoreHistory = scoreHistory,
             Events = events.OrderByDescending(e => e.OccurredAtUtc).ToList(),
-            Decision = decisionDto
+            Decision = decisionDto,
+            V1 = v1,
+            V2 = v2,
+            V3 = v3,
+            V4 = v4Latest,
+            V5 = v5,
+            V6 = v6,
+            NarrativeState = narrativeState,
+            Position = position,
+            V4PumpOutcomes = outcomes?.Pump ?? 0,
+            V4DumpOutcomes = outcomes?.Dump ?? 0,
+            ClusterMembersBought = profile?.ClusterMembersBought ?? 0,
+            SimilarTokensCount = profile?.SimilarTokensCount ?? 0,
+            SimilarPumpedTokensCount = profile?.SimilarPumpedTokensCount ?? 0,
+            TopBuyers = topBuyers,
+            TopHolders = topHolders
         };
     }
 

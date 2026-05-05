@@ -203,6 +203,325 @@ else
             </div>
         </div>
 
+        <!-- ===== ROW: V1 + V2 + V3 panels ===== -->
+        @if (_details?.V1 != null)
+        {
+            <div class="col-md-4">
+                <h4 class="m-0 mb-2"><i class="ti ti-shield-check text-yellow me-2"></i>V1 Security</h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0">
+                        <div class="kv-grid">
+                            <div class="kv-row"><span>Status</span><span>@(_details.V1.PassedV1 ? "✅ PASS" : "❌ FAIL")</span></div>
+                            <div class="kv-row"><span>Mint authority</span><span>@(_details.V1.MintAuthorityDisabled ? "✅ revoked" : "⚠ active")</span></div>
+                            <div class="kv-row"><span>Freeze authority</span><span>@(_details.V1.FreezeAuthorityDisabled ? "✅ revoked" : "⚠ active")</span></div>
+                            <div class="kv-row"><span>Bonding curve</span><span>@(_details.V1.BondingCurveOk ? "✅ ok" : "⚠ invalid")</span></div>
+                            <div class="kv-row"><span>Token-2022</span><span>@(_details.V1.IsToken2022 ? "yes" : "no")</span></div>
+                            @if (_details.V1.FailReasons != 0)
+                            {
+                                var flags = ((V1FailReason)_details.V1.FailReasons).ToString().Split(", ");
+                                <div class="kv-row kv-multi"><span>Fail flags</span><span class="text-red small">@string.Join(", ", flags)</span></div>
+                            }
+                            <div class="kv-row"><span>Doba</span><span class="text-muted small">@_details.V1.DurationMs ms</span></div>
+                            <div class="kv-row"><span>Kontrola</span><span class="text-muted small">@_details.V1.CheckedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (_details?.V2 != null)
+        {
+            <div class="col-md-4">
+                <h4 class="m-0 mb-2"><i class="ti ti-user text-blue me-2"></i>V2 Dev Wallet</h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0">
+                        <div class="kv-grid">
+                            <div class="kv-row"><span>Score</span><span><span class="@UiFormatters.LayerScoreColor(_details.V2.Score)">@_details.V2.Score</span> /10</span></div>
+                            <div class="kv-row"><span>Total tokenů</span><span>@_details.V2.TotalTokensCount @(_details.V2.TotalTokensCount > 50 ? "🚩" : "")</span></div>
+                            <div class="kv-row"><span>Recent 24h</span><span>@_details.V2.RecentTokensCount @(_details.V2.RecentTokensCount > 5 ? "🚩" : "")</span></div>
+                            <div class="kv-row"><span>Wallet age</span><span>@(_details.V2.WalletAgeDays >= 0 ? $"{_details.V2.WalletAgeDays} dní" : "—")</span></div>
+                            <div class="kv-row"><span>SOL balance</span><span>@_details.V2.SolBalance.ToString("0.0000") SOL</span></div>
+                            @if (_details.V2.FailReasons != 0)
+                            {
+                                <div class="kv-row kv-multi"><span>Flags</span><span class="text-yellow small">@((V2FailReason)_details.V2.FailReasons)</span></div>
+                            }
+                            <div class="kv-row"><span>Wallet</span><span class="font-monospace small">@(_details.V2.DevWallet.Length > 14 ? $"{_details.V2.DevWallet[..6]}…{_details.V2.DevWallet[^4..]}" : _details.V2.DevWallet)</span></div>
+                            <div class="kv-row"><span>Doba</span><span class="text-muted small">@_details.V2.DurationMs ms</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (_details?.V3 != null)
+        {
+            <div class="col-md-4">
+                <h4 class="m-0 mb-2"><i class="ti ti-users text-cyan me-2"></i>V3 Holders</h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0">
+                        <div class="kv-grid">
+                            <div class="kv-row"><span>Score</span><span><span class="@UiFormatters.LayerScoreColor(_details.V3.Score)">@_details.V3.Score</span> /10</span></div>
+                            <div class="kv-row"><span>Top 10 koncentrace</span><span>@_details.V3.Top10ConcentrationPct.ToString("0.0")% @(_details.V3.Top10ConcentrationPct > 50 ? "🚩" : "")</span></div>
+                            <div class="kv-row"><span>Dev holding</span><span>@_details.V3.DevHoldingPct.ToString("0.0")% @(_details.V3.DevHoldingPct > 20 ? "🚩" : "")</span></div>
+                            <div class="kv-row"><span>Bonding curve</span><span>@_details.V3.BondingCurvePct.ToString("0.0")%</span></div>
+                            <div class="kv-row"><span>Top holder</span><span>@_details.V3.TopHolderPct.ToString("0.0")%</span></div>
+                            <div class="kv-row"><span>Holders top N</span><span>@_details.V3.HoldersTopN</span></div>
+                            @if (_details.V3.FailReasons != 0)
+                            {
+                                <div class="kv-row kv-multi"><span>Flags</span><span class="text-yellow small">@((V3FailReason)_details.V3.FailReasons)</span></div>
+                            }
+                            <div class="kv-row"><span>Doba</span><span class="text-muted small">@_details.V3.DurationMs ms</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- ===== ROW: V4 + V5 + V6 panels ===== -->
+        @if (_details?.V4 != null)
+        {
+            <div class="col-md-4">
+                <h4 class="m-0 mb-2"><i class="ti ti-activity text-azure me-2"></i>V4 Velocity</h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0">
+                        <div class="kv-grid">
+                            <div class="kv-row"><span>Score</span><span><span class="@UiFormatters.LayerScoreColor(_details.V4.Score)">@_details.V4.Score</span> /10</span></div>
+                            <div class="kv-row"><span>Trades 5m</span><span>@_details.V4.TradeCount5m</span></div>
+                            <div class="kv-row"><span>Buy / Sell SOL</span><span>@_details.V4.BuySol5m.ToString("0.00") / @_details.V4.SellSol5m.ToString("0.00")</span></div>
+                            <div class="kv-row"><span>Buy/Sell ratio</span><span>@_details.V4.BuySellRatio5m.ToString("0.00")×</span></div>
+                            <div class="kv-row"><span>Trades / min</span><span>@_details.V4.TradesPerMinute5m.ToString("0.0")</span></div>
+                            <div class="kv-row"><span>Unique buyers / sellers</span><span>@_details.V4.UniqueBuyers5m / @_details.V4.UniqueSellers5m</span></div>
+                            <div class="kv-row"><span>Market cap</span><span>@_details.V4.MarketCapSolAtCheck.ToString("0.00") SOL</span></div>
+                            <div class="kv-row"><span>Smart / Whale</span><span class="@(_details.V4.SmartBuyersCount5m > 0 ? "text-green" : "")">@_details.V4.SmartBuyersCount5m / @_details.V4.WhaleBuyersCount5m</span></div>
+                            <div class="kv-row"><span>Sniper / Developer</span><span class="@(_details.V4.DeveloperBuyersCount5m > 0 ? "text-red" : "text-muted")">@_details.V4.SniperBuyersCount5m / @_details.V4.DeveloperBuyersCount5m</span></div>
+                            <div class="kv-row"><span>Avg buy size</span><span>@_details.V4.AvgBuyTradeSizeSol.ToString("0.0000") SOL</span></div>
+                            <div class="kv-row"><span>Big trades (>0.5 SOL)</span><span>@_details.V4.BigTradesCount5m</span></div>
+                            <div class="kv-row"><span>Wash trading</span><span class="@(_details.V4.WashTradingDetected ? "text-red fw-bold" : "text-muted")">@(_details.V4.WashTradingDetected ? "⚠ DETECTED" : "no")</span></div>
+                            @if (_details.V4.OutcomeStatus1h > 0)
+                            {
+                                var outcomeLbl = _details.V4.OutcomeStatus1h switch { 1 => "🚀 Pump", 2 => "→ Neutral", 3 => "💀 Dump", _ => "?" };
+                                <div class="kv-row"><span>Outcome 1h</span><span>@outcomeLbl @(_details.V4.OutcomeMcDeltaPct1h?.ToString("+0.0;-0.0;0") ?? "—")%</span></div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (_details?.V5 != null)
+        {
+            <div class="col-md-4">
+                <h4 class="m-0 mb-2"><i class="ti ti-flame text-orange me-2"></i>V5 Smart Money</h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0">
+                        <div class="kv-grid">
+                            <div class="kv-row"><span>Score</span><span><span class="@UiFormatters.LayerScoreColor(_details.V5.Score)">@_details.V5.Score</span> /10</span></div>
+                            <div class="kv-row"><span>Total smart buyers</span><span class="@(_details.V5.TotalSmartBuyers >= 3 ? "text-green fw-bold" : "")">@_details.V5.TotalSmartBuyers</span></div>
+                            <div class="kv-row"><span>KOL buys</span><span>@_details.V5.KolBuysCount</span></div>
+                            <div class="kv-row"><span>Whale buys</span><span>@_details.V5.WhaleBuysCount</span></div>
+                            <div class="kv-row"><span>Smart Money buys</span><span class="@(_details.V5.SmartMoneyBuysCount > 0 ? "text-green" : "")">@_details.V5.SmartMoneyBuysCount</span></div>
+                            <div class="kv-row"><span>Sniper buys</span><span class="@(_details.V5.SniperBuysCount > 0 ? "text-yellow" : "text-muted")">@_details.V5.SniperBuysCount</span></div>
+                            <div class="kv-row"><span>Developer flags</span><span class="@(_details.V5.DeveloperFlagsCount > 0 ? "text-red" : "text-muted")">@_details.V5.DeveloperFlagsCount</span></div>
+                            <div class="kv-row"><span>Doba</span><span class="text-muted small">@_details.V5.DurationMs ms</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (_details?.V6 != null)
+        {
+            <div class="col-md-4">
+                <h4 class="m-0 mb-2"><i class="ti ti-share text-purple me-2"></i>V6 Social</h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0">
+                        <div class="kv-grid">
+                            <div class="kv-row"><span>Score</span><span><span class="@UiFormatters.LayerScoreColor(_details.V6.Score)">@_details.V6.Score</span> /10</span></div>
+                            <div class="kv-row"><span>DexScreener pair</span><span>@(_details.V6.HasDexScreenerPair ? "✅" : "—")</span></div>
+                            <div class="kv-row"><span>Twitter</span><span>@(string.IsNullOrEmpty(_details.V6.TwitterUrl) ? "—" : "🐦")</span></div>
+                            @if (!string.IsNullOrEmpty(_details.V6.TwitterUrl))
+                            {
+                                <div class="kv-row kv-multi"><span></span><span class="text-muted small"><a href="@_details.V6.TwitterUrl" target="_blank">@_details.V6.TwitterUrl</a></span></div>
+                            }
+                            <div class="kv-row"><span>Telegram</span><span>@(string.IsNullOrEmpty(_details.V6.TelegramUrl) ? "—" : "💬")</span></div>
+                            @if (!string.IsNullOrEmpty(_details.V6.TelegramUrl))
+                            {
+                                <div class="kv-row kv-multi"><span></span><span class="text-muted small"><a href="@_details.V6.TelegramUrl" target="_blank">@_details.V6.TelegramUrl</a></span></div>
+                            }
+                            <div class="kv-row"><span>Website</span><span>@(string.IsNullOrEmpty(_details.V6.WebsiteUrl) ? "—" : "🌐")</span></div>
+                            @if (!string.IsNullOrEmpty(_details.V6.WebsiteUrl))
+                            {
+                                <div class="kv-row kv-multi"><span></span><span class="text-muted small"><a href="@_details.V6.WebsiteUrl" target="_blank">@_details.V6.WebsiteUrl</a></span></div>
+                            }
+                            <div class="kv-row"><span>Volume 24h USD</span><span>@(_details.V6.Volume24hUsd.HasValue ? $"${_details.V6.Volume24hUsd.Value:N0}" : "—")</span></div>
+                            @if (!string.IsNullOrEmpty(_details.V6.Labels))
+                            {
+                                <div class="kv-row kv-multi"><span>Labels</span><span class="text-muted small">@_details.V6.Labels</span></div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- ===== ROW: Narrative + Network + DryRun position ===== -->
+        @if (_details?.NarrativeState != null || _details?.Token.NarrativeMultiplier != 1.0)
+        {
+            <div class="col-md-4">
+                <h4 class="m-0 mb-2"><i class="ti ti-trending-up text-orange me-2"></i>V7 Narrative</h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0">
+                        <div class="kv-grid">
+                            <div class="kv-row"><span>Kategorie</span><span>@UiFormatters.NarrativeLabel(_details.Token.Narrative)</span></div>
+                            <div class="kv-row"><span>Multiplier</span><span class="@(_details.Token.NarrativeMultiplier >= 1.3 ? "text-green fw-bold" : _details.Token.NarrativeMultiplier <= 0.85 ? "text-red" : "text-muted")">×@_details.Token.NarrativeMultiplier.ToString("0.00")</span></div>
+                            @if (_details.NarrativeState != null)
+                            {
+                                <div class="kv-row"><span>Lifecycle</span><span>@((NarrativeLifecycle)_details.NarrativeState.Lifecycle)</span></div>
+                                <div class="kv-row"><span>Dominant?</span><span>@(_details.NarrativeState.IsDominant ? "✅ ano (top)" : "—")</span></div>
+                                <div class="kv-row"><span>Volume 24h</span><span>@_details.NarrativeState.Volume24hSol.ToString("0.0") SOL</span></div>
+                                <div class="kv-row"><span>Trend vs prev</span><span class="@(_details.NarrativeState.TrendPct > 0 ? "text-green" : "text-red")">@((_details.NarrativeState.TrendPct * 100).ToString("+0.0;-0.0;0"))%</span></div>
+                                <div class="kv-row"><span>Tokenů v kategorii</span><span>@_details.NarrativeState.TokenCount24h</span></div>
+                                <div class="kv-row"><span>Pumps 24h</span><span>@_details.NarrativeState.PumpOutcomeCount24h</span></div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="col-md-4">
+            <h4 class="m-0 mb-2"><i class="ti ti-network text-purple me-2"></i>Network signals</h4>
+            <div class="card pipe-card">
+                <div class="card-body p-0">
+                    <div class="kv-grid">
+                        <div class="kv-row"><span>Cluster members koupili</span><span class="@(_details?.ClusterMembersBought >= 3 ? "text-green fw-bold" : "")">@(_details?.ClusterMembersBought ?? 0)</span></div>
+                        <div class="kv-row"><span>Similar tokens</span><span>@(_details?.SimilarTokensCount ?? 0)</span></div>
+                        <div class="kv-row"><span>Z toho pumped</span><span class="@(_details?.SimilarPumpedTokensCount > 0 ? "text-green" : "text-muted")">@(_details?.SimilarPumpedTokensCount ?? 0) (follow-the-money)</span></div>
+                        <div class="kv-row"><span>V4 Pump outcomes</span><span class="@(_details?.V4PumpOutcomes >= 2 ? "text-green fw-bold" : "")">@(_details?.V4PumpOutcomes ?? 0)</span></div>
+                        <div class="kv-row"><span>V4 Dump outcomes</span><span class="@(_details?.V4DumpOutcomes > 0 ? "text-red" : "text-muted")">@(_details?.V4DumpOutcomes ?? 0)</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (_details?.Position != null)
+        {
+            var pos = _details.Position;
+            var multi = pos.EntryMarketCapSol > 0 ? pos.CurrentMarketCapSol / pos.EntryMarketCapSol : 1m;
+            var peakMulti = pos.EntryMarketCapSol > 0 ? pos.PeakMarketCapSol / pos.EntryMarketCapSol : 1m;
+            var statusLabel = pos.Status switch { 0 => "🟢 Open", 1 => "✓ Closed", 2 => "✗ Failed", _ => "?" };
+            <div class="col-md-4">
+                <h4 class="m-0 mb-2"><i class="ti ti-coin text-green me-2"></i>DryRun Position <span class="badge bg-purple ms-1">DRY</span></h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0">
+                        <div class="kv-grid">
+                            <div class="kv-row"><span>Status</span><span>@statusLabel</span></div>
+                            <div class="kv-row"><span>Invested</span><span>@pos.InvestedSol.ToString("0.0000") SOL ($@pos.InvestedUsd.ToString("0.00"))</span></div>
+                            <div class="kv-row"><span>Entry MC</span><span>@pos.EntryMarketCapSol.ToString("0.00") SOL</span></div>
+                            <div class="kv-row"><span>Current MC</span><span>@pos.CurrentMarketCapSol.ToString("0.00") SOL (@multi.ToString("0.00")×)</span></div>
+                            <div class="kv-row"><span>Peak MC</span><span class="@(peakMulti >= 5 ? "text-green fw-bold" : "")">@pos.PeakMarketCapSol.ToString("0.00") SOL (@peakMulti.ToString("0.00")×)</span></div>
+                            <div class="kv-row"><span>TP1 (5×) / TP2 (10×) / TP3 (50×)</span><span>@(pos.TakeProfit1Hit ? "✅" : "—") / @(pos.TakeProfit2Hit ? "✅" : "—") / @(pos.TakeProfit3Hit ? "✅" : "—")</span></div>
+                            <div class="kv-row"><span>Stop-loss (-50%)</span><span class="@(pos.StopLossHit ? "text-red fw-bold" : "text-muted")">@(pos.StopLossHit ? "⚠ HIT" : "—")</span></div>
+                            <div class="kv-row"><span>Realized P&amp;L</span><span class="@(pos.RealizedPnLUsd >= 0 ? "text-green" : "text-red")">@(pos.RealizedPnLSol.ToString("+0.0000;-0.0000;0")) SOL ($@pos.RealizedPnLUsd.ToString("+0.00;-0.00;0"))</span></div>
+                            <div class="kv-row"><span>Entry / Closed</span><span class="text-muted small">@pos.EntryAtUtc.ToLocalTime().ToString("HH:mm:ss") @(pos.ClosedAtUtc.HasValue ? "→ " + pos.ClosedAtUtc.Value.ToLocalTime().ToString("HH:mm:ss") : "(stále open)")</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- ===== Wallet Network: Top Buyers + Top Holders ===== -->
+        @if (_details?.TopBuyers.Count > 0)
+        {
+            <div class="col-lg-6">
+                <h4 class="m-0 mb-2">
+                    <i class="ti ti-shopping-bag text-cyan me-2"></i>Top Buyers (24h)
+                    <HelpIcon Text="Top 20 wallets co kupily tento token (by SOL volume). Klikatelně do wallet detailu — uvidíš jejich profil, win rate, co-buyer cluster, kým byly financovány." />
+                </h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0 pipe-scroll" style="max-height:400px">
+                        <table class="table table-sm table-vcenter mb-0 small">
+                            <thead class="sticky-top" style="background:var(--tblr-body-bg)">
+                                <tr>
+                                    <th>Wallet</th>
+                                    <th class="text-center">Kategorie</th>
+                                    <th class="text-end">SOL</th>
+                                    <th class="text-end">Trades</th>
+                                    <th class="text-end">Perf</th>
+                                    <th class="text-end">Win%</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var b in _details.TopBuyers)
+                                {
+                                    <tr style="cursor:pointer" @onclick="@(() => GoToWallet(b.Address))">
+                                        <td class="font-monospace small" title="@b.Address">@(b.Address.Length > 14 ? $"{b.Address[..6]}…{b.Address[^4..]}" : b.Address)</td>
+                                        <td class="text-center"><span class="badge @CategoryBadge(b.Category)">@CategoryLabel(b.Category)</span></td>
+                                        <td class="text-end font-monospace">@b.TotalSolBought.ToString("0.0000")</td>
+                                        <td class="text-end">@b.TradeCount</td>
+                                        <td class="text-end @(b.PerformanceScore >= 50 ? "text-green" : b.PerformanceScore >= 25 ? "text-yellow" : "text-muted")">
+                                            @(b.PerformanceScore > 0 ? b.PerformanceScore.ToString() : "—")
+                                        </td>
+                                        <td class="text-end small">@(b.WinRate > 0 ? b.WinRate.ToString("0%") : "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (_details?.TopHolders.Count > 0)
+        {
+            <div class="col-lg-6">
+                <h4 class="m-0 mb-2">
+                    <i class="ti ti-users text-blue me-2"></i>Top Holders (V3 snapshot)
+                    <HelpIcon Text="Aktuální top 20 držitelů tokenu z V3 snapshotu. Klikatelně do wallet detailu. Vyznačeno: 🏗 dev, 🔒 bonding curve. Smart kategorie vidíš jako badge." />
+                </h4>
+                <div class="card pipe-card">
+                    <div class="card-body p-0 pipe-scroll" style="max-height:400px">
+                        <table class="table table-sm table-vcenter mb-0 small">
+                            <thead class="sticky-top" style="background:var(--tblr-body-bg)">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Owner</th>
+                                    <th class="text-end">% supply</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-center">Smart</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var h in _details.TopHolders)
+                                {
+                                    <tr style="cursor:pointer" @onclick="@(() => GoToWallet(h.OwnerAddress))">
+                                        <td>@h.Rank</td>
+                                        <td class="font-monospace small" title="@h.OwnerAddress">
+                                            @(h.OwnerAddress.Length > 14 ? $"{h.OwnerAddress[..6]}…{h.OwnerAddress[^4..]}" : h.OwnerAddress)
+                                            @if (h.IsDeveloper) { <span title="developer wallet">🏗</span> }
+                                            @if (h.IsBondingCurve) { <span title="bonding curve">🔒</span> }
+                                        </td>
+                                        <td class="text-end @(h.PercentOfSupply > 10 ? "text-yellow fw-bold" : "")">@h.PercentOfSupply.ToString("0.00")%</td>
+                                        <td class="text-end font-monospace small text-muted">@h.UiAmount.ToString("N0")</td>
+                                        <td class="text-center">
+                                            @if (h.SmartCategory > 0)
+                                            {
+                                                <span class="badge @CategoryBadge(h.SmartCategory)">@CategoryLabel(h.SmartCategory)</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted">—</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
         <!-- ===== Live Activity ===== -->
         <div class="col-lg-12">
             <h3 class="m-0 mb-2">
@@ -269,9 +588,10 @@ else
 
 @code {
     [Parameter] public string? Mint { get; set; }
-    private TokenDto? _token;
-    private List<ScoreSnapshotDto> _history = new();
-    private List<PipelineEventDto> _events = new();
+    private TokenDetailsDto? _details;
+    private TokenDto? _token => _details?.Token;
+    private List<ScoreSnapshotDto> _history => _details?.ScoreHistory.ToList() ?? new();
+    private List<PipelineEventDto> _events => _details?.Events.ToList() ?? new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -291,15 +611,10 @@ else
     {
         if (string.IsNullOrEmpty(Mint))
         {
-            _token = null;
-            _history.Clear();
-            _events.Clear();
+            _details = null;
             return;
         }
-        var details = await PipelineService.GetTokenDetailsAsync(Mint);
-        _token = details?.Token;
-        _history = details?.ScoreHistory.ToList() ?? new();
-        _events = details?.Events.ToList() ?? new();
+        _details = await PipelineService.GetTokenDetailsAsync(Mint);
     }
 
     private static string CategoryBadge(string cat) => cat switch
@@ -316,8 +631,31 @@ else
         _ => "bg-secondary"
     };
 
+    /// <summary>SmartWalletCategory enum int → badge class.</summary>
+    private static string CategoryBadge(int cat) => cat switch
+    {
+        1 => "bg-cyan",      // KOL
+        2 => "bg-blue",      // Whale
+        3 => "bg-green",     // SmartMoney
+        4 => "bg-yellow",    // Sniper
+        5 => "bg-red",       // Developer
+        _ => "bg-secondary"
+    };
+
+    private static string CategoryLabel(int cat) => cat switch
+    {
+        1 => "KOL",
+        2 => "Whale",
+        3 => "Smart",
+        4 => "Sniper",
+        5 => "Dev",
+        _ => "—"
+    };
+
     public void Dispose()
     {
         PipelineService.OnPipelineUpdated -= HandleUpdated;
     }
+
+    private void GoToWallet(string address) => Nav.NavigateTo("/wallet/" + address);
 }

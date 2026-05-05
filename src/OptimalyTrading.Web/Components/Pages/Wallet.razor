@@ -157,12 +157,121 @@
                         </div>
                     </div>
 
+                    <!-- Tokens created by this wallet (pokud je dev) -->
+                    @if (_tokensCreated.Count > 0)
+                    {
+                        <div class="col-12">
+                            <div class="card bg-dark border-secondary">
+                                <div class="card-header py-2 d-flex">
+                                    <strong>🏗 Tokens Created (@_tokensCreated.Count)</strong>
+                                    <span class="ms-auto small text-muted">tato wallet vytvořila tyto tokeny — sleduj rugpull pattern</span>
+                                </div>
+                                <div class="card-body p-0">
+                                    <table class="table table-sm table-dark mb-0 small">
+                                        <thead>
+                                            <tr>
+                                                <th>Created</th>
+                                                <th>Ticker</th>
+                                                <th>Name</th>
+                                                <th>Mint</th>
+                                                <th class="text-end">Final Score</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var c in _tokensCreated)
+                                            {
+                                                <tr style="cursor:pointer" @onclick="@(() => GoToToken(c.Mint))">
+                                                    <td>@c.ReceivedAtUtc.ToLocalTime().ToString("dd.MM HH:mm")</td>
+                                                    <td><strong>$@c.Symbol</strong></td>
+                                                    <td class="text-muted">@c.Name</td>
+                                                    <td class="font-monospace small">@ShortAddr(c.Mint)</td>
+                                                    <td class="text-end">
+                                                        @if (c.FinalScore.HasValue)
+                                                        {
+                                                            <span class="@(c.FinalScore >= 100 ? "text-green fw-bold" : c.FinalScore >= 75 ? "text-green" : c.FinalScore >= 60 ? "text-yellow" : "text-muted")">
+                                                                @c.FinalScore / 150
+                                                            </span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="text-muted">—</span>
+                                                        }
+                                                    </td>
+                                                    <td>
+                                                        @if (c.Status == 2) { <span class="badge bg-green">SIGNAL</span> }
+                                                        else if (c.Status == 1) { <span class="badge bg-yellow-lt">WATCH</span> }
+                                                        else if (c.Status.HasValue) { <span class="badge bg-secondary">SKIP</span> }
+                                                        else { <span class="text-muted">—</span> }
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Funded out — komu poslal SOL (rug ring detection) -->
+                    @if (_fundedOut.Count > 0)
+                    {
+                        <div class="col-md-6">
+                            <div class="card bg-dark border-secondary">
+                                <div class="card-header py-2 d-flex">
+                                    <strong>💸 Funded out (@_fundedOut.Count)</strong>
+                                    <span class="ms-auto small text-muted">komu poslal SOL — rug ring</span>
+                                </div>
+                                <div class="card-body p-0">
+                                    <table class="table table-sm table-dark mb-0 small">
+                                        <thead>
+                                            <tr>
+                                                <th>Recipient</th>
+                                                <th class="text-end">SOL</th>
+                                                <th>When</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var f in _fundedOut)
+                                            {
+                                                <tr style="cursor:pointer" @onclick="@(() => GoToWallet(f.FundedWallet))">
+                                                    <td class="font-monospace small">@ShortAddr(f.FundedWallet)</td>
+                                                    <td class="text-end">@f.AmountSol.ToString("0.000")</td>
+                                                    <td class="text-muted small">@(f.FundedAtUtc?.ToLocalTime().ToString("dd.MM HH:mm") ?? "—")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Cluster summary — aggregate co-buyer profile -->
+                    @if (_edges.Count > 0)
+                    {
+                        <div class="col-md-@(_fundedOut.Count > 0 ? "6" : "12")">
+                            <div class="card bg-dark border-secondary">
+                                <div class="card-header py-2"><strong>🕸 Cluster Summary</strong></div>
+                                <div class="card-body p-2 small">
+                                    <div><strong>Co-buyer partneři:</strong> @_edges.Count</div>
+                                    <div><strong>Z toho Smart/KOL/Whale:</strong> <span class="text-green">@_clusterSmartCount</span></div>
+                                    <div><strong>Z toho Sniper/Dev:</strong> <span class="@(_clusterRiskyCount > 0 ? "text-red" : "text-muted")">@_clusterRiskyCount</span></div>
+                                    <div><strong>Avg Performance Score:</strong> @_clusterAvgPerf.ToString("0")</div>
+                                    <div><strong>Sdílené winning tokeny (top edge):</strong>
+                                        <span class="text-green">@(_edges.FirstOrDefault()?.SharedWinningTokensCount ?? 0)</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
                     <!-- Recent trades -->
                     <div class="col-12">
                         <div class="card bg-dark border-secondary">
                             <div class="card-header py-2 d-flex">
                                 <strong>Recent Trades (@_recentTrades.Count)</strong>
-                                <span class="ms-auto small text-muted">poslední aktivita</span>
+                                <span class="ms-auto small text-muted">klik → token detail</span>
                             </div>
                             <div class="card-body p-0">
                                 @if (_recentTrades.Count == 0)
@@ -184,7 +293,7 @@
                                         <tbody>
                                             @foreach (var t in _recentTrades)
                                             {
-                                                <tr>
+                                                <tr style="cursor:pointer" @onclick="@(() => GoToToken(t.Mint))">
                                                     <td>@t.ReceivedAtUtc.ToLocalTime().ToString("HH:mm:ss")</td>
                                                     <td class="font-monospace small">@ShortAddr(t.Mint)</td>
                                                     <td class="@(t.TxType == "buy" ? "text-green" : "text-red")">@t.TxType</td>
@@ -215,6 +324,13 @@
     private WalletFunderEdgeEntity? _funder;
     private List<WalletCoBuyerEdgeEntity> _edges = new();
     private List<TokenTradeEntity> _recentTrades = new();
+    private List<TokenCreatedRow> _tokensCreated = new();
+    private List<WalletFunderEdgeEntity> _fundedOut = new();
+    private int _clusterSmartCount;
+    private int _clusterRiskyCount;
+    private double _clusterAvgPerf;
+
+    private record TokenCreatedRow(string Mint, string Symbol, string Name, DateTime ReceivedAtUtc, int? FinalScore, int? Status);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -241,6 +357,53 @@
                 .OrderByDescending(t => t.ReceivedAtUtc)
                 .Take(30)
                 .ToListAsync();
+
+            // Tokens created by this wallet (dev pattern detection).
+            var created = await db.PumpPortalCreateEvents
+                .Where(e => e.TraderPublicKey == Address)
+                .OrderByDescending(e => e.ReceivedAtUtc)
+                .Take(50)
+                .Select(e => new { e.Mint, e.Symbol, e.Name, e.ReceivedAtUtc })
+                .ToListAsync();
+            var createdMints = created.Select(c => c.Mint).ToList();
+            var profileMap = await db.TokenProfiles
+                .Where(p => createdMints.Contains(p.Mint))
+                .Select(p => new { p.Mint, p.FinalScore, p.Status })
+                .ToDictionaryAsync(p => p.Mint, p => p);
+            _tokensCreated = created.Select(c =>
+            {
+                profileMap.TryGetValue(c.Mint, out var prof);
+                return new TokenCreatedRow(
+                    c.Mint, c.Symbol, c.Name, c.ReceivedAtUtc,
+                    prof?.FinalScore, prof?.Status);
+            }).ToList();
+
+            // Funded out — komu poslal SOL (rug ring detection: ruler → sub-wallets).
+            _fundedOut = await db.WalletFunderEdges
+                .Where(e => e.FunderWallet == Address)
+                .OrderByDescending(e => e.AmountSol)
+                .Take(20)
+                .ToListAsync();
+
+            // Cluster summary — aggregate co-buyer perf.
+            if (_edges.Count > 0)
+            {
+                var partnerAddresses = _edges
+                    .Select(e => e.WalletA == Address ? e.WalletB : e.WalletA)
+                    .Distinct()
+                    .ToList();
+                var partnerSmart = await db.SmartWallets
+                    .Where(w => partnerAddresses.Contains(w.Address))
+                    .Select(w => w.Category)
+                    .ToListAsync();
+                _clusterSmartCount = partnerSmart.Count(c => c == 1 || c == 2 || c == 3); // KOL/Whale/SmartMoney
+                _clusterRiskyCount = partnerSmart.Count(c => c == 4 || c == 5);            // Sniper/Developer
+                var partnerPerf = await db.WalletPerformances
+                    .Where(w => partnerAddresses.Contains(w.Address))
+                    .Select(w => w.PerformanceScore)
+                    .ToListAsync();
+                _clusterAvgPerf = partnerPerf.Count > 0 ? partnerPerf.Average() : 0;
+            }
         }
         catch (Exception)
         {
@@ -251,6 +414,9 @@
     }
 
     private static string ShortAddr(string a) => a.Length > 8 ? a[..6] + "…" + a[^4..] : a;
+
+    private void GoToToken(string mint) => Nav.NavigateTo("/token/" + mint);
+    private void GoToWallet(string address) => Nav.NavigateTo("/wallet/" + address);
 
     private static string CategoryLabel(int cat) => cat switch
     {

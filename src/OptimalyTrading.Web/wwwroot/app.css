@@ -229,6 +229,45 @@ body {
     white-space: nowrap;
 }
 
+/* ===== Key-Value detail grid (V1-V7 panels v Token detail) ===== */
+.kv-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.kv-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    padding: 6px 12px;
+    align-items: center;
+    font-size: 0.82rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.kv-row:last-child {
+    border-bottom: none;
+}
+
+.kv-row > span:first-child {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 0.75rem;
+}
+
+.kv-row > span:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.kv-row.kv-multi {
+    grid-template-columns: 1fr;
+}
+
+.kv-row.kv-multi > span:last-child {
+    text-align: left;
+    word-break: break-all;
+}
+
 /* Skip token "lingering" v Analysis tabulce 1 min — červené pozadí, v UI je vidět že přechází do Eliminated. */
 .analysis-table tr.row-eliminating {
     background: rgba(240, 107, 107, 0.08) !important;
