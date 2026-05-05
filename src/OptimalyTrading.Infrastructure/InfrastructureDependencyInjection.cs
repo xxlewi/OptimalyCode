@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OptimalyTrading.Application.Interfaces;
+using OptimalyTrading.Infrastructure.Execution;
 using OptimalyTrading.Infrastructure.Persistence;
 using OptimalyTrading.Infrastructure.PumpPortal;
 using OptimalyTrading.Infrastructure.Solana;
@@ -47,8 +48,21 @@ public static class InfrastructureDependencyInjection
         // Helius API budget tracker — singleton counter, flushuje do DB každých 60s (Phase 8.0).
         services.AddSingleton<IHeliusUsageTracker, HeliusUsageTracker>();
         services.AddTransient<HeliusUsageHandler>();
-        // Default executor = DryRun (žádný real trade). Real implementation TBD (PumpPortal Lightning).
-        services.AddScoped<IExecutionService, DryRunExecutionService>();
+        // Phase 8.5 Lightning real executor — opt-in přes "Execution:Lightning:Enabled" + ApiKey.
+        // Default DryRun (žádný real trade). Switching: pokud Enabled=true && ApiKey set → Lightning.
+        services.Configure<LightningExecutionOptions>(configuration.GetSection(LightningExecutionOptions.SectionName));
+        var lightningSection = configuration.GetSection(LightningExecutionOptions.SectionName);
+        var lightningEnabled = lightningSection.GetValue<bool>("Enabled");
+        var lightningApiKey = lightningSection.GetValue<string>("ApiKey");
+        if (lightningEnabled && !string.IsNullOrEmpty(lightningApiKey))
+        {
+            services.AddHttpClient<LightningExecutionService>();
+            services.AddScoped<IExecutionService>(sp => sp.GetRequiredService<LightningExecutionService>());
+        }
+        else
+        {
+            services.AddScoped<IExecutionService, DryRunExecutionService>();
+        }
 
         // Phase 8.1 strategy foundation — singleton bus + registry + consumer worker.
         // Strategie samotné (smart-follow, reputation-gate, cluster) přibývají v Phase 8.2-8.4.
