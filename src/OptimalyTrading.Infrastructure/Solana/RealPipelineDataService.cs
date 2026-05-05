@@ -428,7 +428,8 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
             FirstBuyAtUtc = b.FirstBuyAtUtc,
             Category = smartMap.TryGetValue(b.Address, out var sw) ? sw.Category : 0,
             PerformanceScore = perfMap.TryGetValue(b.Address, out var perf) ? perf.PerformanceScore : 0,
-            WinRate = perf?.WinRate ?? 0m
+            WinRate = perf?.WinRate ?? 0m,
+            Reputation = sw?.Reputation ?? 0
         }).ToList();
 
         // 10) Top holders — latest V3 snapshot.

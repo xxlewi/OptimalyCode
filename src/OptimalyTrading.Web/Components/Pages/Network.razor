@@ -54,6 +54,80 @@
 else
 {
     <div class="row g-3">
+        <!-- ===== Trusted (Follow) ===== -->
+        <div class="col-lg-6">
+            <h4 class="m-0 mb-2">
+                <i class="ti ti-circle-check text-green me-2"></i>🟢 Trusted (Follow)
+                <HelpIcon Text="Auto-classified wallets se silnými pozitivními signály — perf score ≥ 50 NEBO 3+ winning shared tokens v cluster NEBO successful dev (3+ tokens avg peak ≥ 5×). Tyto wallets dávají +15 bonus token score (3+ trusted = strong signal)." />
+            </h4>
+            <div class="card pipe-card" style="border:1px solid rgba(34,197,94,0.4)">
+                <div class="card-body p-0 pipe-scroll" style="max-height:380px">
+                    <table class="table table-sm table-vcenter mb-0 small">
+                        <thead class="sticky-top" style="background:var(--tblr-body-bg)">
+                            <tr>
+                                <th>#</th>
+                                <th>Wallet</th>
+                                <th class="text-center">Cat</th>
+                                <th>Důvod</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_trusted.Count == 0)
+                            {
+                                <tr><td colspan="4" class="text-muted text-center py-3">Žádné trusted wallets ještě (čeká na perf score nebo cluster wins).</td></tr>
+                            }
+                            @foreach (var (t, idx) in _trusted.Select((t, i) => (t, i)))
+                            {
+                                <tr style="cursor:pointer" @onclick="@(() => GoWallet(t.Address))">
+                                    <td>@(idx + 1)</td>
+                                    <td class="font-monospace small" title="@t.Address">@Short(t.Address)</td>
+                                    <td class="text-center"><span class="badge @CatBadge(t.Category)">@CatLabel(t.Category)</span></td>
+                                    <td class="small text-muted">@t.ReputationReason</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Blacklist (Avoid) ===== -->
+        <div class="col-lg-6">
+            <h4 class="m-0 mb-2">
+                <i class="ti ti-circle-x text-red me-2"></i>🔴 Blacklist (Avoid)
+                <HelpIcon Text="Auto-classified wallets se silnými negativními signály — confirmed serial rugger (5+ tokens avg peak < 1.5×) NEBO rug ring member (funded by known ring leader). Token kde 3+ blacklisted wallets nakoupili → -20 penalty (red flag)." />
+            </h4>
+            <div class="card pipe-card" style="border:1px solid rgba(220,38,38,0.4)">
+                <div class="card-body p-0 pipe-scroll" style="max-height:380px">
+                    <table class="table table-sm table-vcenter mb-0 small">
+                        <thead class="sticky-top" style="background:var(--tblr-body-bg)">
+                            <tr>
+                                <th>#</th>
+                                <th>Wallet</th>
+                                <th class="text-center">Cat</th>
+                                <th>Důvod</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_blacklisted.Count == 0)
+                            {
+                                <tr><td colspan="4" class="text-muted text-center py-3">Žádný blacklisted wallet — buď máme čisté wallets, nebo ještě nevyhrály signály.</td></tr>
+                            }
+                            @foreach (var (b, idx) in _blacklisted.Select((b, i) => (b, i)))
+                            {
+                                <tr style="cursor:pointer" @onclick="@(() => GoWallet(b.Address))">
+                                    <td>@(idx + 1)</td>
+                                    <td class="font-monospace small" title="@b.Address">@Short(b.Address)</td>
+                                    <td class="text-center"><span class="badge @CatBadge(b.Category)">@CatLabel(b.Category)</span></td>
+                                    <td class="small text-muted">@b.ReputationReason</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- ===== Top Performers ===== -->
         <div class="col-lg-6">
             <h4 class="m-0 mb-2">
@@ -289,6 +363,8 @@ else
     private List<ClusterInfo> _clusters = new();
     private List<RugRingRow> _rugRings = new();
     private List<NarrativeMapRow> _narrativeMap = new();
+    private List<SmartWalletEntity> _trusted = new();
+    private List<SmartWalletEntity> _blacklisted = new();
     private Dictionary<string, int> _walletCat = new();
 
     protected override async Task OnInitializedAsync()
@@ -342,6 +418,18 @@ else
 
             // 7) Narrative × Smart Category map
             _narrativeMap = await ComputeNarrativeMapAsync(db);
+
+            // 8) Trusted + Blacklisted wallets (auto-classified by WalletReputationScorer).
+            _trusted = await db.SmartWallets
+                .Where(s => s.IsActive && s.Reputation == 1)
+                .OrderByDescending(s => s.ReputationUpdatedAtUtc)
+                .Take(30)
+                .ToListAsync();
+            _blacklisted = await db.SmartWallets
+                .Where(s => s.IsActive && s.Reputation == 3)
+                .OrderByDescending(s => s.ReputationUpdatedAtUtc)
+                .Take(30)
+                .ToListAsync();
         }
         catch
         {

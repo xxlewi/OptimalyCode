@@ -49,4 +49,15 @@ public sealed class SmartWalletEntity
 
     /// <summary>Total SOL spent na buys (proxy "size" walletu).</summary>
     public decimal TotalBuySolVolume { get; set; }
+
+    // === Reputation (auto-derived by WalletReputationScorer) ===
+
+    /// <summary>Composite reputation int z WalletReputation enum (0=Unknown, 1=Trusted, 2=Risky, 3=Blacklisted).</summary>
+    public int Reputation { get; set; }
+
+    /// <summary>Čitelný důvod proč ta reputace (pro UI tooltip).</summary>
+    public string? ReputationReason { get; set; }
+
+    /// <summary>Kdy byla reputace naposled přepočítána.</summary>
+    public DateTime? ReputationUpdatedAtUtc { get; set; }
 }

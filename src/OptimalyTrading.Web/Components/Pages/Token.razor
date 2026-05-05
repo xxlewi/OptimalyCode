@@ -444,25 +444,23 @@ else
                             <thead class="sticky-top" style="background:var(--tblr-body-bg)">
                                 <tr>
                                     <th>Wallet</th>
-                                    <th class="text-center">Kategorie</th>
+                                    <th class="text-center">Cat</th>
+                                    <th class="text-center">Rep</th>
                                     <th class="text-end">SOL</th>
-                                    <th class="text-end">Trades</th>
                                     <th class="text-end">Perf</th>
-                                    <th class="text-end">Win%</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach (var b in _details.TopBuyers)
                                 {
-                                    <tr style="cursor:pointer" @onclick="@(() => GoToWallet(b.Address))">
+                                    <tr class="@RepRowClass(b.Reputation)" style="cursor:pointer" @onclick="@(() => GoToWallet(b.Address))">
                                         <td class="font-monospace small" title="@b.Address">@(b.Address.Length > 14 ? $"{b.Address[..6]}…{b.Address[^4..]}" : b.Address)</td>
                                         <td class="text-center"><span class="badge @CategoryBadge(b.Category)">@CategoryLabel(b.Category)</span></td>
+                                        <td class="text-center">@RepIcon(b.Reputation)</td>
                                         <td class="text-end font-monospace">@b.TotalSolBought.ToString("0.0000")</td>
-                                        <td class="text-end">@b.TradeCount</td>
                                         <td class="text-end @(b.PerformanceScore >= 50 ? "text-green" : b.PerformanceScore >= 25 ? "text-yellow" : "text-muted")">
                                             @(b.PerformanceScore > 0 ? b.PerformanceScore.ToString() : "—")
                                         </td>
-                                        <td class="text-end small">@(b.WinRate > 0 ? b.WinRate.ToString("0%") : "—")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -658,4 +656,20 @@ else
     }
 
     private void GoToWallet(string address) => Nav.NavigateTo("/wallet/" + address);
+
+    /// <summary>WalletReputation int → row CSS (Trusted = green tint, Blacklisted = red tint).</summary>
+    private static string RepRowClass(int rep) => rep switch
+    {
+        1 => "row-trusted",
+        3 => "row-blacklisted",
+        _ => ""
+    };
+
+    private static MarkupString RepIcon(int rep) => new(rep switch
+    {
+        1 => "<span title=\"Trusted (proven winner)\" class=\"text-green fw-bold\">🟢</span>",
+        2 => "<span title=\"Risky (sniper bot pattern)\" class=\"text-yellow\">🟡</span>",
+        3 => "<span title=\"Blacklisted (rugger / rug ring)\" class=\"text-red fw-bold\">🔴</span>",
+        _ => "<span class=\"text-muted\">—</span>"
+    });
 }

@@ -86,6 +86,12 @@ public sealed class TokenProfileEntity
     /// </summary>
     public int ClusterPumpHistoryScore { get; set; }
 
+    /// <summary>Reputation: kolik Trusted walletů koupilo (≥3 → +15 bonus).</summary>
+    public int TrustedBuyersCount { get; set; }
+
+    /// <summary>Reputation: kolik Blacklisted walletů koupilo (≥3 → -20 penalty).</summary>
+    public int BlacklistedBuyersCount { get; set; }
+
     // === V7 Narrative Rotace ===
 
     /// <summary>Klasifikace tokenu podle name/symbol (Narrative enum int). 0 = None.</summary>

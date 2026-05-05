@@ -17,8 +17,20 @@
         <span class="font-monospace small text-muted">@Address</span>
         @if (_smartWallet != null)
         {
-            <span class="ms-auto">
+            <span class="ms-auto d-flex align-items-center gap-2">
                 <span class="badge @CategoryBadge(_smartWallet.Category)">@CategoryLabel(_smartWallet.Category)</span>
+                @if (_smartWallet.Reputation == 1)
+                {
+                    <span class="badge bg-green" title="@_smartWallet.ReputationReason">🟢 TRUSTED — @_smartWallet.ReputationReason</span>
+                }
+                else if (_smartWallet.Reputation == 2)
+                {
+                    <span class="badge bg-yellow" title="@_smartWallet.ReputationReason">🟡 RISKY — @_smartWallet.ReputationReason</span>
+                }
+                else if (_smartWallet.Reputation == 3)
+                {
+                    <span class="badge bg-red" title="@_smartWallet.ReputationReason">🔴 BLACKLISTED — @_smartWallet.ReputationReason</span>
+                }
             </span>
         }
     </div>

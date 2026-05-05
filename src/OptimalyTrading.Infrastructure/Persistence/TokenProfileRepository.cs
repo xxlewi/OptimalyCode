@@ -71,6 +71,8 @@ public sealed class TokenProfileRepository : ITokenProfileRepository
                 ent.SimilarTokensCount = pf.SimilarTokensCount;
                 ent.SimilarPumpedTokensCount = pf.SimilarPumpedTokensCount;
                 ent.ClusterPumpHistoryScore = pf.ClusterPumpHistoryScore;
+                ent.TrustedBuyersCount = pf.TrustedBuyersCount;
+                ent.BlacklistedBuyersCount = pf.BlacklistedBuyersCount;
                 ent.NarrativeCategory = pf.NarrativeCategory;
                 ent.NarrativeMultiplier = pf.NarrativeMultiplier;
                 ent.Subtotal = pf.Subtotal;

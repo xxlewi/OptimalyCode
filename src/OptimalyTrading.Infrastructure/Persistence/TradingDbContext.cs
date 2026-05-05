@@ -413,9 +413,14 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.WinCount).IsRequired();
             b.Property(x => x.TokensCreatedCount).IsRequired();
             b.Property(x => x.TotalBuySolVolume).HasColumnType("numeric(38,9)").IsRequired();
+            // Reputation — auto-derived by WalletReputationScorer
+            b.Property(x => x.Reputation).IsRequired();
+            b.Property(x => x.ReputationReason).HasMaxLength(256);
+            b.Property(x => x.ReputationUpdatedAtUtc).HasColumnType("timestamptz");
 
             b.HasIndex(x => x.Address).IsUnique();
             b.HasIndex(x => new { x.IsActive, x.Category });
+            b.HasIndex(x => new { x.Reputation, x.IsActive });
         });
     }
 
@@ -578,6 +583,8 @@ public sealed class TradingDbContext : DbContext
             b.Property(x => x.SimilarTokensCount).IsRequired();
             b.Property(x => x.SimilarPumpedTokensCount).IsRequired();
             b.Property(x => x.ClusterPumpHistoryScore).IsRequired();
+            b.Property(x => x.TrustedBuyersCount).IsRequired();
+            b.Property(x => x.BlacklistedBuyersCount).IsRequired();
             // V7 Narrative Rotace
             b.Property(x => x.NarrativeCategory).IsRequired();
             b.Property(x => x.NarrativeMultiplier).HasColumnType("numeric(4,2)").IsRequired();

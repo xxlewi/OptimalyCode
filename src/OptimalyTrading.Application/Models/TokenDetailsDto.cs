@@ -61,6 +61,8 @@ public sealed record TokenBuyerInfo
     public int Category { get; init; }
     public int PerformanceScore { get; init; }
     public decimal WinRate { get; init; }
+    /// <summary>WalletReputation enum int (0=Unknown, 1=Trusted, 2=Risky, 3=Blacklisted).</summary>
+    public int Reputation { get; init; }
 }
 
 /// <summary>Top holder pro Token detail — z latest TokenHolderSnapshot.</summary>

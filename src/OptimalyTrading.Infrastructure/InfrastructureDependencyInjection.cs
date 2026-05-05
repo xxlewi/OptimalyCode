@@ -160,6 +160,8 @@ public static class InfrastructureDependencyInjection
             services.AddHostedService<TokenSimilarityDetector>();
             // V7 Narrative rotation detector — periodic 30 min computation per category.
             services.AddHostedService<NarrativeRotationDetector>();
+            // Wallet reputation scorer — 15 min tick, classifies smart wallets do Trusted/Risky/Blacklisted.
+            services.AddHostedService<WalletReputationScorer>();
             // Master aggregator: per-token profile combining V1-V6 + network signals + narrative multiplier.
             services.AddHostedService<TokenProfileAggregator>();
             // Decision outcome rater — periodicky (10 min) doplňuje peak multipliery + rating

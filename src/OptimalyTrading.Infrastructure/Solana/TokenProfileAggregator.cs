@@ -141,6 +141,12 @@ public sealed class TokenProfileAggregator : BackgroundService
             .Select(g => g.OrderByDescending(c => c.CheckedAtUtc).First())
             .ToDictionaryAsync(c => c.Mint, c => c, ct);
 
+        // 6c) Reputation map (Trusted/Blacklisted) — pro buyer-based bonus/penalty.
+        var reputationMap = await db.SmartWallets
+            .Where(s => s.IsActive && (s.Reputation == 1 || s.Reputation == 3))
+            .Select(s => new { s.Address, s.Reputation })
+            .ToDictionaryAsync(s => s.Address, s => s.Reputation, ct);
+
         // 7) Cluster members signal — kolik buyers tokenu jsou v cluster (aspoň 1 edge ≥ 3 shared).
         var clusterMembers = await db.WalletCoBuyerEdges
             .Where(e => e.SharedTokensCount >= 3)
@@ -163,6 +169,8 @@ public sealed class TokenProfileAggregator : BackgroundService
 
         var clusterCountByMint = new Dictionary<string, int>();
         var clusterPumpHistoryByMint = new Dictionary<string, int>();
+        var trustedBuyersByMint = new Dictionary<string, int>();
+        var blacklistedBuyersByMint = new Dictionary<string, int>();
         foreach (var mint in mints)
         {
             var buyers = await db.TokenTrades
@@ -176,6 +184,12 @@ public sealed class TokenProfileAggregator : BackgroundService
             // Phase C: součet wins history napříč buyery — replication signal.
             var pumpHistory = buyers.Sum(b => winHistoryByWallet.GetValueOrDefault(b, 0));
             clusterPumpHistoryByMint[mint] = pumpHistory;
+
+            // Reputation counts — kolik Trusted (1) a Blacklisted (3) buyerů.
+            var trustedCount = buyers.Count(b => reputationMap.TryGetValue(b, out var r) && r == 1);
+            var blacklistedCount = buyers.Count(b => reputationMap.TryGetValue(b, out var r) && r == 3);
+            trustedBuyersByMint[mint] = trustedCount;
+            blacklistedBuyersByMint[mint] = blacklistedCount;
         }
 
         // 8) Similarity counts per mint.
@@ -209,6 +223,8 @@ public sealed class TokenProfileAggregator : BackgroundService
             v6Map.TryGetValue(v1.Mint, out var v6);
             clusterCountByMint.TryGetValue(v1.Mint, out var clusterCount);
             clusterPumpHistoryByMint.TryGetValue(v1.Mint, out var clusterPumpHistory);
+            trustedBuyersByMint.TryGetValue(v1.Mint, out var trustedBuyers);
+            blacklistedBuyersByMint.TryGetValue(v1.Mint, out var blacklistedBuyers);
             similarCountByMint.TryGetValue(v1.Mint, out var similar);
 
             var pf = new TokenProfileEntity
@@ -249,6 +265,8 @@ public sealed class TokenProfileAggregator : BackgroundService
                 V6Volume24hUsd = v6?.Volume24hUsd,
                 ClusterMembersBought = clusterCount,
                 ClusterPumpHistoryScore = clusterPumpHistory,
+                TrustedBuyersCount = trustedBuyers,
+                BlacklistedBuyersCount = blacklistedBuyers,
                 SimilarTokensCount = similar.total,
                 SimilarPumpedTokensCount = similar.pumpRelated
             };
@@ -370,7 +388,7 @@ public sealed class TokenProfileAggregator : BackgroundService
         var v6Pts = p.V6Score;                            // 0-10
         var subtotal = v2Pts + v3Pts + v4Pts + v5Pts + v6Pts;
 
-        // Network bonus 0-30 (přidaný nad rámec 100 — proven follow-the-money má váhu).
+        // Network bonus 0-45 (přidaný nad rámec 100 — proven follow-the-money má váhu).
         int networkBonus = 0;
         if (p.ClusterMembersBought >= 3) networkBonus += 8;
         else if (p.ClusterMembersBought >= 1) networkBonus += 4;
@@ -378,6 +396,11 @@ public sealed class TokenProfileAggregator : BackgroundService
         // Phase C: cluster pump history — buyers v cluster s historickými winners.
         if (p.ClusterPumpHistoryScore >= 10) networkBonus += 15;       // strong replication signal
         else if (p.ClusterPumpHistoryScore >= 3) networkBonus += 8;    // moderate
+        // Reputation: trusted/blacklisted buyers signal (auto-classified WalletReputationScorer).
+        if (p.TrustedBuyersCount >= 3) networkBonus += 15;             // 3+ proven winners koupili
+        else if (p.TrustedBuyersCount >= 1) networkBonus += 5;
+        if (p.BlacklistedBuyersCount >= 3) networkBonus -= 20;         // rug ring members buying = avoid
+        else if (p.BlacklistedBuyersCount >= 1) networkBonus -= 5;
         subtotal += networkBonus;
 
         // Hard penalties (rug indicators).
@@ -388,7 +411,7 @@ public sealed class TokenProfileAggregator : BackgroundService
         // Hard bonuses (proven pumping pattern).
         if (p.V4PumpOutcomes >= 2) subtotal += 10;
 
-        subtotal = Math.Clamp(subtotal, 0, 130); // bonus headroom nad 100 (až +30 z cluster wins + similar pumps)
+        subtotal = Math.Clamp(subtotal, 0, 145); // headroom: +30 cluster + +15 trusted (penalty -20 max)
 
         // V7 Narrative multiplier (0.7-1.5). 1.0 = neutral default.
         var multiplier = p.NarrativeMultiplier > 0m ? p.NarrativeMultiplier : 1.0m;
@@ -416,6 +439,8 @@ public sealed class TokenProfileAggregator : BackgroundService
         if (p.SimilarPumpedTokensCount > 0) parts.Add($"follows {p.SimilarPumpedTokensCount} pump");
         if (p.ClusterMembersBought >= 3) parts.Add($"cluster ({p.ClusterMembersBought})");
         if (p.ClusterPumpHistoryScore >= 3) parts.Add($"cluster wins ({p.ClusterPumpHistoryScore})");
+        if (p.TrustedBuyersCount >= 1) parts.Add($"🟢 trusted ({p.TrustedBuyersCount})");
+        if (p.BlacklistedBuyersCount >= 1) parts.Add($"🔴 blacklist ({p.BlacklistedBuyersCount})");
         if (p.V3DeveloperSubWallets > 0) parts.Add($"⚠ devSubWallet ({p.V3DeveloperSubWallets})");
         if (p.V4DeveloperBuyers > 0) parts.Add("⚠ dev buying");
         if (p.V4DumpOutcomes > 0) parts.Add($"dump x{p.V4DumpOutcomes}");

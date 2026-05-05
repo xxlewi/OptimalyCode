@@ -383,6 +383,16 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
 
+                    b.Property<int>("Reputation")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReputationReason")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTime?>("ReputationUpdatedAtUtc")
+                        .HasColumnType("timestamptz");
+
                     b.Property<string>("Source")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -405,6 +415,8 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("IsActive", "Category");
+
+                    b.HasIndex("Reputation", "IsActive");
 
                     b.ToTable("smart_wallets", (string)null);
                 });
@@ -473,6 +485,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
                         .HasColumnType("bigint");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("BlacklistedBuyersCount")
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("BondingCurvePct")
                         .HasColumnType("numeric(5,2)");
@@ -548,6 +563,9 @@ namespace OptimalyTrading.Infrastructure.Migrations
 
                     b.Property<decimal>("Top10ConcentrationPct")
                         .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("TrustedBuyersCount")
+                        .HasColumnType("integer");
 
                     b.Property<int>("V1FailReasons")
                         .HasColumnType("integer");
