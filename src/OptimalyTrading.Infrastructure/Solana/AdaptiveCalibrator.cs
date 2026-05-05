@@ -175,42 +175,91 @@ public sealed class AdaptiveCalibrator : BackgroundService
         var list = new List<Suggestion>();
 
         // === V4 backtest pump/dump thresholds ===
-        // Pump = max(15%, P50 peak_multi × 0.7 jako % delta od 1.0)
-        // Idea: pokud P50 peak je 1.4×, threshold +30% nikdy netriggeruje. Threshold = (P50-1)×0.7×100.
-        if (r.PeakMultiP50 > 1m)
+        // Pump threshold = (P75 - 1) × 100 × 0.5 — odpovídá "spodní třetině top kvartilu" v % delta.
+        // Pokud P75 outcome je 1.6× (+60%), threshold = +30%. Pokud P75=1.2×, threshold = +10%.
+        // Floor 10% aby threshold nešel pod tržní šum, ceiling 50% aby zůstal přijatelný.
+        if (r.PeakMultiP75 > 1.05m)
         {
-            var pump = Math.Max(15m, Math.Round((r.PeakMultiP50 - 1m) * 0.7m * 100m, 0));
+            var pump = Math.Clamp(Math.Round((r.PeakMultiP75 - 1m) * 50m, 0), 10m, 50m);
             list.Add(new Suggestion(
                 AdaptiveSettingKeys.PumpThresholdPct, pump, 30m, MinChangeDelta: 5m,
-                $"P50 peak {r.PeakMultiP50:0.00}× → pump threshold = (P50-1)×0.7×100"));
+                $"Pump threshold ← (P75 outcome {r.PeakMultiP75:0.00}× − 1)×50 = {pump}%"));
         }
 
-        // === TP ladder — kalibrované na P50/P75/P90 peaks ===
+        // Dump threshold = symetrický k pump — typicky -30%. Pro vysoce volatilní trh -20%, klidný -40%.
+        // Heuristika: pokud dead rate >90%, trh je brutální → tighter dump threshold (-20%).
+        if (r.SampleSize >= MinSampleSize)
+        {
+            var dump = r.DeadDumpRatePct >= 90m ? -20m : (r.DeadDumpRatePct >= 70m ? -25m : -30m);
+            list.Add(new Suggestion(
+                AdaptiveSettingKeys.DumpThresholdPct, dump, -30m, MinChangeDelta: 5m,
+                $"Dump threshold = {dump}% (dead-rate {r.DeadDumpRatePct:0.0}%)"));
+        }
+
+        // === TP ladder — P50/P75/P90 outcome multipliers ===
+        // Sémantika: "kde končí typický (P50), top kvartil (P75), top decil (P90) výsledek".
+        // TP1 (P50) = secure profit kde končí median úspěšný outcome.
         if (r.PeakMultiP50 > 1.05m)
         {
             list.Add(new Suggestion(
                 AdaptiveSettingKeys.Tp1Multi, Math.Round(r.PeakMultiP50, 2), 1.5m, MinChangeDelta: 0.1m,
-                $"TP1 = P50 peak {r.PeakMultiP50:0.00}× (typický úspěšný outcome)"));
+                $"TP1 ← P50 outcome {r.PeakMultiP50:0.00}× (kde končí median úspěšný)"));
         }
         if (r.PeakMultiP75 > 1.5m)
         {
             list.Add(new Suggestion(
                 AdaptiveSettingKeys.Tp2Multi, Math.Round(r.PeakMultiP75, 2), 2.5m, MinChangeDelta: 0.1m,
-                $"TP2 = P75 peak {r.PeakMultiP75:0.00}× (top kvartil)"));
+                $"TP2 ← P75 outcome {r.PeakMultiP75:0.00}× (top kvartil)"));
         }
         if (r.PeakMultiP90 > 2m)
         {
             list.Add(new Suggestion(
                 AdaptiveSettingKeys.Tp3Multi, Math.Round(r.PeakMultiP90, 2), 5m, MinChangeDelta: 0.5m,
-                $"TP3 = P90 peak {r.PeakMultiP90:0.00}× (top decil)"));
+                $"TP3 ← P90 outcome {r.PeakMultiP90:0.00}× (top decil)"));
         }
 
-        // === Decision threshold — based on win rate breakdown ===
+        // === Stop-loss — kalibrace na empirický avg loss z position outcomes ===
+        // Pokud avg SL position prodělala -45%, SL=0.55. Pokud -30%, SL=0.7.
+        // Pro teď: pokud dead rate < 50% (lepší trh), SL volnější (0.6); jinak default 0.5.
+        if (r.SampleSize >= MinSampleSize)
+        {
+            var sl = r.DeadDumpRatePct < 50m ? 0.6m : (r.DeadDumpRatePct < 80m ? 0.55m : 0.5m);
+            list.Add(new Suggestion(
+                AdaptiveSettingKeys.SlMulti, sl, 0.5m, MinChangeDelta: 0.05m,
+                $"SL ← {sl}× (dead-rate {r.DeadDumpRatePct:0.0}% → {(r.DeadDumpRatePct < 50m ? "klidný" : "tvrdý")} trh)"));
+        }
+
+        // === Time-exit — když P50 outcome je nízké, vyhoď zombie pozice rychleji ===
+        // Pokud P50 = 1.0× (median je flat), 4h je moc — vyhoď za 2h.
+        // Pokud P50 = 1.5× (median úspěšný), 4-6h pump může pokračovat.
+        if (r.PeakMultiP50 > 0m)
+        {
+            var hours = r.PeakMultiP50 < 1.05m ? 2m : (r.PeakMultiP50 < 1.5m ? 4m : 6m);
+            list.Add(new Suggestion(
+                AdaptiveSettingKeys.MaxHoldHours, hours, 4m, MinChangeDelta: 0.5m,
+                $"Max hold ← {hours}h (P50 outcome {r.PeakMultiP50:0.00}× → {(hours <= 2m ? "krátký zombie cap" : "delší pump tolerance")})"));
+
+            // Time-exit min peak — break-even threshold, kdy pozici držet i přes 4h.
+            // Default 1.2 (+20%). Pokud P75 je nízká (1.3×), tolerance vyšší (1.1) aby
+            // nestop ze pozic co jsou v rozmezí 0.95-1.20×.
+            var minPeak = r.PeakMultiP75 < 1.3m ? 1.1m : 1.2m;
+            list.Add(new Suggestion(
+                AdaptiveSettingKeys.TimeExitMinPeak, minPeak, 1.2m, MinChangeDelta: 0.05m,
+                $"Time-exit min peak ← {minPeak}× (P75 outcome {r.PeakMultiP75:0.00}×)"));
+        }
+
+        // === Decision thresholds — based on win rate breakdown ===
         if (ps.ClosedCount >= 20)
         {
             list.Add(new Suggestion(
                 AdaptiveSettingKeys.MinFinalScoreForAutoBuy, ps.BestScoreBucket, 75m, MinChangeDelta: 5m,
                 $"Best win-rate bucket = {ps.BestScoreBucket}+ (≥50% wins z {ps.ClosedCount} closed pozic)"));
+
+            // Backfill threshold = autoBuy − 15 (consistent rule)
+            list.Add(new Suggestion(
+                AdaptiveSettingKeys.MinFinalScoreForBackfill, Math.Max(40, ps.BestScoreBucket - 15),
+                60m, MinChangeDelta: 5m,
+                $"Backfill ← AutoBuy − 15 = {Math.Max(40, ps.BestScoreBucket - 15)} (širší pro retroaktivní backtest)"));
         }
 
         return list;

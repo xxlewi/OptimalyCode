@@ -7,6 +7,7 @@
 @using OptimalyTrading.Application.Interfaces
 @using OptimalyTrading.Domain.Entities
 @using OptimalyTrading.Infrastructure.Persistence
+@using OptimalyTrading.Infrastructure.Solana
 @using OptimalyTrading.Web.Helpers
 
 <PageTitle>Adaptivní — OptimalyTrading</PageTitle>
@@ -92,24 +93,52 @@
             <tbody>
                 @if (_pendingSuggestions.Count == 0)
                 {
-                    <tr><td colspan="7" class="text-center text-muted py-3">Žádná pending suggestion. Calibrator tikne každou hodinu.</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted py-3">
+                        Žádná pending suggestion. Calibrator tikne každou hodinu.<br />
+                        <small>Pokud Market Regime sample size &lt; 50, calibrator skipuje (zabránění overreact na malý vzorek).</small>
+                    </td></tr>
+                }
+                @if (_pendingSuggestions.Count > 1)
+                {
+                    <tr style="background:rgba(245,158,11,0.05)">
+                        <td colspan="7" class="text-end">
+                            <button class="btn btn-sm btn-success" @onclick="ApproveAll" title="Aplikuj všechny pending">✓ Aplikuj všechny (@_pendingSuggestions.Count)</button>
+                        </td>
+                    </tr>
                 }
                 @foreach (var s in _pendingSuggestions)
                 {
                     var changePct = s.OldValue.HasValue && s.OldValue.Value != 0
                         ? Math.Round((s.NewValue - s.OldValue.Value) / s.OldValue.Value * 100, 1)
                         : 0m;
+                    var (boundsOk, boundsReason) = AdaptiveSettingBounds.Validate(s.Key, s.NewValue, s.OldValue ?? s.NewValue);
                     <tr>
                         <td class="small text-muted">@s.ChangedAtUtc.ToLocalTime().ToString("dd.MM HH:mm")</td>
                         <td><code class="small">@s.Key</code></td>
                         <td class="text-end font-monospace small">@(s.OldValue?.ToString("0.0##") ?? "—")</td>
-                        <td class="text-end font-monospace fw-bold">@s.NewValue.ToString("0.0##")</td>
+                        <td class="text-end font-monospace fw-bold">
+                            @s.NewValue.ToString("0.0##")
+                            @if (!boundsOk)
+                            {
+                                <span class="badge bg-red ms-1" title="@boundsReason">⚠</span>
+                            }
+                        </td>
                         <td class="text-end small @(changePct > 0 ? "text-green" : changePct < 0 ? "text-red" : "text-muted")">
                             @(changePct >= 0 ? "+" : "")@changePct.ToString("0.0")%
                         </td>
-                        <td class="small text-muted" style="max-width:400px">@s.Rationale</td>
+                        <td class="small text-muted" style="max-width:400px">
+                            @s.Rationale
+                            @if (!boundsOk)
+                            {
+                                <div class="text-red small mt-1">⚠ @boundsReason</div>
+                            }
+                        </td>
                         <td class="text-end">
-                            <button class="btn btn-sm btn-success me-1" @onclick="@(() => ApproveSuggestion(s))" title="Aplikovat">✓ Aplikuj</button>
+                            <button class="btn btn-sm @(boundsOk ? "btn-success" : "btn-outline-warning") me-1"
+                                    @onclick="@(() => ApproveSuggestion(s))"
+                                    title="@(boundsOk ? "Aplikovat" : "Aplikovat I když mimo bounds (manual override)")">
+                                ✓ @(boundsOk ? "Aplikuj" : "Force")
+                            </button>
                             <button class="btn btn-sm btn-outline-secondary" @onclick="@(() => DismissSuggestion(s.Id))" title="Zamítnout">✗</button>
                         </td>
                     </tr>
@@ -199,9 +228,32 @@
     {
         await using var scope = ScopeFactory.CreateAsyncScope();
         var settingsSvc = scope.ServiceProvider.GetRequiredService<IAdaptiveSettingsService>();
-        await settingsSvc.SetAsync(s.Key, s.NewValue, "manual",
-            rationale: $"approved suggestion: {s.Rationale}",
+        // Bounds violation = "manual" override smí — admin escape hatch.
+        // Bounds OK = "auto" zachovává historii že to bylo data-driven.
+        var (ok, _) = AdaptiveSettingBounds.Validate(s.Key, s.NewValue, s.OldValue ?? s.NewValue);
+        var source = ok ? "auto" : "manual";
+        var prefix = ok ? "approved auto" : "force approved (out of bounds)";
+        await settingsSvc.SetAsync(s.Key, s.NewValue, source,
+            rationale: $"{prefix}: {s.Rationale}",
             regimeSnapshotId: s.MarketRegimeSnapshotId);
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task ApproveAll()
+    {
+        var snapshot = _pendingSuggestions.ToList();
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var settingsSvc = scope.ServiceProvider.GetRequiredService<IAdaptiveSettingsService>();
+        foreach (var s in snapshot)
+        {
+            var (ok, _) = AdaptiveSettingBounds.Validate(s.Key, s.NewValue, s.OldValue ?? s.NewValue);
+            // Bulk approve = jen bounds-OK suggestions. Out-of-bounds vyžadují individuální Force klik.
+            if (!ok) continue;
+            await settingsSvc.SetAsync(s.Key, s.NewValue, "auto",
+                rationale: $"bulk-approved: {s.Rationale}",
+                regimeSnapshotId: s.MarketRegimeSnapshotId);
+        }
         await LoadAsync();
         StateHasChanged();
     }

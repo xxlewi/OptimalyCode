@@ -182,4 +182,27 @@ public sealed class AdaptiveSettingsService : IAdaptiveSettingsService
             .Take(limit)
             .ToListAsync(ct);
     }
+
+    public async Task RefreshCacheAsync(CancellationToken ct = default)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+        var all = await db.AdaptiveSettings.AsNoTracking().ToListAsync(ct);
+        var now = DateTime.UtcNow;
+        var expires = now + CacheTtl;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in all)
+        {
+            // Manual override expired? Treat jako null (fallback na default).
+            decimal? value = (s.ExpiresAtUtc == null || s.ExpiresAtUtc > now) ? s.Value : null;
+            _cache[s.Key] = new CacheEntry(value, expires);
+            seen.Add(s.Key);
+        }
+        // Evict klíče co už nejsou v DB (po Clear).
+        foreach (var k in _cache.Keys.ToList())
+        {
+            if (!seen.Contains(k)) _cache.TryRemove(k, out _);
+        }
+        _logger.LogInformation("AdaptiveSettings cache refreshed: {Count} entries", all.Count);
+    }
 }

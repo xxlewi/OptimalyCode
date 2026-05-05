@@ -35,6 +35,11 @@ public interface IAdaptiveSettingsService
 
     /// <summary>History entries pro klíč (newest first).</summary>
     Task<IReadOnlyList<AdaptiveSettingHistoryEntity>> GetHistoryAsync(string key, int limit = 50, CancellationToken ct = default);
+
+    /// <summary>Refresh celé in-memory cache z DB. Volá AdaptiveSettingsCacheWarmer
+    /// při startu + periodicky každých 60s, aby <see cref="GetCached"/> nikdy
+    /// nevracel default kvůli cache miss.</summary>
+    Task RefreshCacheAsync(CancellationToken ct = default);
 }
 
 /// <summary>Centralizovaný registr klíčů — type-safe konstanty místo magic stringů.</summary>

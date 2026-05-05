@@ -186,6 +186,10 @@ public static class InfrastructureDependencyInjection
         // — peak distribution, pump rate, win rate — pro adaptivní kalibraci + UI dashboardy.
         services.AddHostedService<MarketRegimeAggregator>();
 
+        // Cache warmer pro AdaptiveSettings (Phase 2 audit fix): pre-load při startu
+        // + 60s refresh, aby workers nikdy nepoužívali default kvůli cache miss.
+        services.AddHostedService<AdaptiveSettingsCacheWarmer>();
+
         // Adaptive calibrator (Phase 3): hodinová auto-kalibrace prahů z Market Regime
         // + Performance dat. Default: suggest-only mode (loguje doporučení, neaplikuje).
         services.AddHostedService<AdaptiveCalibrator>();

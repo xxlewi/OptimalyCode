@@ -54,22 +54,23 @@ public sealed class MarketRegimeAggregator : BackgroundService
     private async Task TickAsync(CancellationToken ct)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        using var scope = _scopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
-        var repo = scope.ServiceProvider.GetRequiredService<IMarketRegimeRepository>();
-
         var now = DateTime.UtcNow;
 
-        foreach (var windowHours in WindowHoursList)
+        // Paralelizace přes okna — každé používá vlastní scope/DbContext (EF Core není thread-safe per-context).
+        var tasks = WindowHoursList.Select(async windowHours =>
         {
-            if (ct.IsCancellationRequested) break;
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+            var repo = scope.ServiceProvider.GetRequiredService<IMarketRegimeRepository>();
             var snap = await ComputeSnapshotAsync(db, now, windowHours, ct);
             await repo.AddAsync(snap, ct);
-        }
+            return windowHours;
+        });
+        var done = await Task.WhenAll(tasks);
 
         sw.Stop();
         _logger.LogInformation("MarketRegimeAggregator: snapshots persisted for windows {Windows}, dur={Dur}ms",
-            string.Join(",", WindowHoursList), sw.ElapsedMilliseconds);
+            string.Join(",", done), sw.ElapsedMilliseconds);
     }
 
     private static async Task<MarketRegimeSnapshotEntity> ComputeSnapshotAsync(
