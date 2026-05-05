@@ -35,8 +35,13 @@ public sealed class ExecutionWorker : BackgroundService
     private const decimal Tp3Multi = 50m;
     private const decimal SlMulti = 0.5m;
 
-    // Filtr: kupujeme jen StrongBuy (final ≥ 100 → ekvivalent 10/15 score). Buy (75-100) jen sleduje.
-    private const int MinFinalScoreForAutoBuy = 100;
+    /// <summary>Min FinalScore pro DryRun auto-buy. 75 zachycuje Buy + StrongBuy (FinalScore 75+).
+    /// Před: 100 → 1 pozice za dny. Po: 75 → ~10 pozic / den (víc backtest signálu).</summary>
+    private const int MinFinalScoreForAutoBuy = 75;
+
+    /// <summary>Jak daleko do minulosti hledáme decisions co ještě nemají pozici.
+    /// Rozšířeno z 30 min na 2h aby ExecutionWorker zachytil i offline období.</summary>
+    private static readonly TimeSpan AutoBuyLookback = TimeSpan.FromHours(2);
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ExecutionWorker> _logger;
@@ -87,8 +92,8 @@ public sealed class ExecutionWorker : BackgroundService
 
     private async Task AutoBuyNewDecisionsAsync(TradingDbContext db, IPositionRepository positionRepo, IExecutionService executor, CancellationToken ct)
     {
-        // Decisions z poslední 30 min co mají FinalScore ≥ MinFinalScoreForAutoBuy a ještě bez pozice.
-        var since = DateTime.UtcNow.AddMinutes(-30);
+        // Decisions v lookback okně co mají FinalScore ≥ MinFinalScoreForAutoBuy a ještě bez pozice.
+        var since = DateTime.UtcNow - AutoBuyLookback;
         var candidates = await db.DecisionLogs
             .Where(d => d.DecidedAtUtc >= since
                      && d.FinalScore >= MinFinalScoreForAutoBuy

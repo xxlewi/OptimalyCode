@@ -65,6 +65,15 @@ public sealed class V4VelocityService : IV4VelocityService
                 notes.Add("no trades in 5m window");
             }
 
+            // MC fallback: pokud 5m okno je prázdné, zkusit poslední známé MC pro mint.
+            // Bez fallback by 87% checků mělo MC=0 a propadlo z V4BacktestWorker poolu.
+            var mcAtCheck = m5.LatestMarketCapSol;
+            if (mcAtCheck == 0m)
+            {
+                mcAtCheck = await _tradeRepo.GetLastKnownMcAsync(mint, ct);
+                if (mcAtCheck > 0m) notes.Add("mc fallback from last known");
+            }
+
             var buySellRatio = m5.SellSol > 0 ? m5.BuySol / m5.SellSol : (m5.BuySol > 0 ? 999m : 0m);
             var tradesPerMin = m5.TradeCount / 5m;
 
@@ -159,7 +168,7 @@ public sealed class V4VelocityService : IV4VelocityService
                 Notes = notes.Count > 0 ? string.Join("; ", notes) : null,
                 DurationMs = (int)sw.ElapsedMilliseconds,
                 CheckedAtUtc = DateTime.UtcNow,
-                MarketCapSolAtCheck = m5.LatestMarketCapSol,
+                MarketCapSolAtCheck = mcAtCheck,
                 SmartBuyersCount5m = smartCount,
                 WhaleBuysCount5m = whaleCount,
                 SniperBuyersCount5m = sniperCount,

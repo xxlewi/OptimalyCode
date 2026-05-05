@@ -18,7 +18,16 @@ namespace OptimalyTrading.Infrastructure.Solana;
 /// </summary>
 public sealed class V4BacktestWorker : BackgroundService
 {
-    private static readonly TimeSpan ValidationDelay = TimeSpan.FromMinutes(60);
+    /// <summary>Min stáří checku, abychom ho zařadili do validace (= horní hranice okna).
+    /// 90 min dává slušnou pravděpodobnost že nějaký trade v 30-90 min okně byl.</summary>
+    private static readonly TimeSpan ValidationDelay = TimeSpan.FromMinutes(90);
+
+    /// <summary>Spodní hranice validation okna od checkpointu (kde začínáme hledat MC).</summary>
+    private static readonly TimeSpan WindowStartOffset = TimeSpan.FromMinutes(30);
+
+    /// <summary>Horní hranice validation okna (= ValidationDelay).</summary>
+    private static readonly TimeSpan WindowEndOffset = TimeSpan.FromMinutes(90);
+
     private static readonly TimeSpan TickInterval = TimeSpan.FromMinutes(5);
     private const decimal PumpThresholdPct = 30m;
     private const decimal DumpThresholdPct = -30m;
@@ -80,25 +89,29 @@ public sealed class V4BacktestWorker : BackgroundService
 
         if (pending.Count == 0) return;
 
-        int pumpCount = 0, dumpCount = 0, neutralCount = 0, unknownCount = 0;
+        int pumpCount = 0, dumpCount = 0, neutralCount = 0, deadDumpCount = 0;
 
         foreach (var check in pending)
         {
             if (ct.IsCancellationRequested) break;
 
-            // Aktuální MC = nejnovější trade pro mint v 5m okně kolem CheckedAtUtc + 1h.
-            var validateAt = check.CheckedAtUtc + ValidationDelay;
-            var window = validateAt.AddMinutes(-5);
-            var metrics = await tradeRepo.GetWindowMetricsAsync(check.Mint, window, ct);
+            // Validation window: 30-90 min od checkpointu (1h target ± 30 min tolerance).
+            // Široké okno řeší fakt že memecoiny obchodují sporadicky — 5m exact window selhával 100%.
+            var windowStart = check.CheckedAtUtc + WindowStartOffset;
+            var windowEnd = check.CheckedAtUtc + WindowEndOffset;
+            var validatedMc = await tradeRepo.GetLatestMcInRangeAsync(check.Mint, windowStart, windowEnd, ct);
 
-            if (metrics.LatestMarketCapSol == 0m)
+            if (validatedMc == 0m)
             {
-                check.OutcomeStatus1h = (int)V4OutcomeStatus.Unknown;
-                unknownCount++;
+                // Žádný trade v 30-90 min okně = token de-facto mrtvý (rug, dead, no liquidity).
+                // Klasifikujeme jako Dump s -100% delta (effective total loss).
+                check.OutcomeStatus1h = (int)V4OutcomeStatus.Dump;
+                check.OutcomeMcDeltaPct1h = -100m;
+                deadDumpCount++;
                 continue;
             }
 
-            var deltaPct = (metrics.LatestMarketCapSol / check.MarketCapSolAtCheck - 1m) * 100m;
+            var deltaPct = (validatedMc / check.MarketCapSolAtCheck - 1m) * 100m;
             check.OutcomeMcDeltaPct1h = deltaPct;
 
             if (deltaPct >= PumpThresholdPct) { check.OutcomeStatus1h = (int)V4OutcomeStatus.Pump; pumpCount++; }
@@ -108,7 +121,7 @@ public sealed class V4BacktestWorker : BackgroundService
 
         await db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("V4 backtest: validated {Total} checks (pump={Pump} neutral={Neutral} dump={Dump} unknown={Unknown})",
-            pending.Count, pumpCount, neutralCount, dumpCount, unknownCount);
+        _logger.LogInformation("V4 backtest: validated {Total} checks (pump={Pump} neutral={Neutral} dump={Dump} deadDump={DeadDump})",
+            pending.Count, pumpCount, neutralCount, dumpCount, deadDumpCount);
     }
 }

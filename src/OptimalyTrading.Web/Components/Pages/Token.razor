@@ -365,7 +365,7 @@ else
         }
 
         <!-- ===== ROW: Narrative + Network + DryRun position ===== -->
-        @if (_details?.NarrativeState != null || _details?.Token.NarrativeMultiplier != 1.0)
+        @if (_details != null && (_details.NarrativeState != null || _details.Token.NarrativeMultiplier != 1.0))
         {
             <div class="col-md-4">
                 <h4 class="m-0 mb-2"><i class="ti ti-trending-up text-orange me-2"></i>V7 Narrative</h4>

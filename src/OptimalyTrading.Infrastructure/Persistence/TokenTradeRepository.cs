@@ -103,4 +103,18 @@ public sealed class TokenTradeRepository : ITokenTradeRepository
             .Select(t => t.TraderPublicKey)
             .Distinct()
             .ToListAsync(ct);
+
+    public async Task<decimal> GetLatestMcInRangeAsync(string mint, DateTime fromUtc, DateTime untilUtc, CancellationToken ct = default) =>
+        await _db.TokenTrades
+            .Where(t => t.Mint == mint && t.ReceivedAtUtc >= fromUtc && t.ReceivedAtUtc <= untilUtc && t.MarketCapSol > 0m)
+            .OrderByDescending(t => t.ReceivedAtUtc)
+            .Select(t => (decimal?)t.MarketCapSol)
+            .FirstOrDefaultAsync(ct) ?? 0m;
+
+    public async Task<decimal> GetLastKnownMcAsync(string mint, CancellationToken ct = default) =>
+        await _db.TokenTrades
+            .Where(t => t.Mint == mint && t.MarketCapSol > 0m)
+            .OrderByDescending(t => t.ReceivedAtUtc)
+            .Select(t => (decimal?)t.MarketCapSol)
+            .FirstOrDefaultAsync(ct) ?? 0m;
 }

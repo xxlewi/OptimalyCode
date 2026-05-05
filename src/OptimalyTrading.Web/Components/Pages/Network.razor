@@ -594,6 +594,13 @@ else
         return degree;
     }
 
+    /// <summary>
+    /// Walletky s tolika partnery jsou super-huby (PDA / hot wallet / mainstream sniper bot).
+    /// Pokud je necháme v Union-Find, spojí všechny mikro-klastery do jednoho mega-clusteru.
+    /// Empiricky: 248 walletek má 100+ partnerů, ty proto z grafu vyřízneme.
+    /// </summary>
+    private const int ClusterSuperHubDegreeThreshold = 100;
+
     private async Task<List<ClusterInfo>> ComputeClustersAsync(TradingDbContext db)
     {
         // Union-Find on co-buyer edges with shared >= 3.
@@ -604,6 +611,20 @@ else
 
         if (edges.Count == 0) return new List<ClusterInfo>();
 
+        // Pre-filter super-huby: spočítáme degree, vyloučíme uzly nad threshold.
+        var degree = new Dictionary<string, int>();
+        foreach (var e in edges)
+        {
+            degree[e.WalletA] = degree.GetValueOrDefault(e.WalletA) + 1;
+            degree[e.WalletB] = degree.GetValueOrDefault(e.WalletB) + 1;
+        }
+        var superHubs = degree.Where(kv => kv.Value >= ClusterSuperHubDegreeThreshold)
+            .Select(kv => kv.Key)
+            .ToHashSet();
+        var filteredEdges = edges.Where(e => !superHubs.Contains(e.WalletA) && !superHubs.Contains(e.WalletB)).ToList();
+
+        if (filteredEdges.Count == 0) return new List<ClusterInfo>();
+
         var parent = new Dictionary<string, string>();
         string Find(string x)
         {
@@ -613,7 +634,7 @@ else
         }
         void Union(string a, string b) { var ra = Find(a); var rb = Find(b); if (ra != rb) parent[ra] = rb; }
 
-        foreach (var e in edges) { Union(e.WalletA, e.WalletB); }
+        foreach (var e in filteredEdges) { Union(e.WalletA, e.WalletB); }
 
         var groups = parent.Keys.GroupBy(Find).ToList();
         var bigClusters = groups
