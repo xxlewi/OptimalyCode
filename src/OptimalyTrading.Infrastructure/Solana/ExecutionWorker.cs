@@ -11,15 +11,12 @@ using OptimalyTrading.Infrastructure.Persistence;
 namespace OptimalyTrading.Infrastructure.Solana;
 
 /// <summary>
-/// Execution worker — periodicky (1 min tick):
-///  1. AUTO-BUY: nové StrongBuy/Buy decisions bez ještě otevřené pozice → BUY (DryRun nebo Real)
-///  2. UPDATE: existující open positions → spočítej current MC z token_trades, zkontroluj take-profit ladder
+/// Phase 8.8: Execution worker zpracovává pouze AUTO-BUY (legacy score path).
+/// Update open positions (TP/SL/trail/time-exit) byl přesunut do <see cref="PositionPriceMonitor"/>
+/// které reaguje event-driven na TradeStream (sub-second exits místo 5s polling).
 ///
-/// Take-profit ladder per docs/01-DETEKCE/99-scoring-algoritmus.md:
-///   5×: prodej 50% (TP1)
-///   10×: prodej 25% (TP2)
-///   50×: prodej zbytek (TP3)
-///   -50%: stop-loss prodej vše (SL)
+/// AutoBuy běží každých 60s (gated AutoBuyInterval), DecisionLogs nepotřebují vyšší frekvenci.
+/// TickInterval 5s zachycuje nový backfill po startup a checkne podmínky.
 ///
 /// Idempotent — pozice je 1:1 per mint, opětovný BUY no-op.
 /// </summary>
@@ -129,26 +126,23 @@ public sealed class ExecutionWorker : BackgroundService
 
     private async Task TickAsync(CancellationToken ct)
     {
+        // Phase 8.8: Update positions (TP/SL/trail/time-exit) přesunuto do PositionPriceMonitor.
+        // ExecutionWorker dělá pouze AutoBuy z legacy score path (DecisionLogs).
+        if (!_autoBuyEnabled) return;
+        if ((DateTime.UtcNow - _lastAutoBuyAtUtc) < AutoBuyInterval) return;
+
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
         var positionRepo = scope.ServiceProvider.GetRequiredService<IPositionRepository>();
         var executor = scope.ServiceProvider.GetRequiredService<IExecutionService>();
 
-        // AutoBuy běží jen každých AutoBuyInterval (60s), nezávisle na TickInterval (5s pro update positions).
-        // Důvod: tick=5s je nutný pro TP/SL latency, ale DecisionLog auto-buy nepotřebuje takovou frekvenci.
-        if (_autoBuyEnabled && (DateTime.UtcNow - _lastAutoBuyAtUtc) >= AutoBuyInterval)
+        if (!_historicalBackfillDone)
         {
-            if (!_historicalBackfillDone)
-            {
-                await BackfillHistoricalDecisionsAsync(db, executor, ct);
-                _historicalBackfillDone = true;
-            }
-            await AutoBuyNewDecisionsAsync(db, positionRepo, executor, ct);
-            _lastAutoBuyAtUtc = DateTime.UtcNow;
+            await BackfillHistoricalDecisionsAsync(db, executor, ct);
+            _historicalBackfillDone = true;
         }
-
-        // UpdateOpenPositions běží každých 5s — kritické pro zachycení peak při TP fire.
-        await UpdateOpenPositionsAsync(db, positionRepo, executor, ct);
+        await AutoBuyNewDecisionsAsync(db, positionRepo, executor, ct);
+        _lastAutoBuyAtUtc = DateTime.UtcNow;
     }
 
     private async Task BackfillHistoricalDecisionsAsync(TradingDbContext db, IExecutionService executor, CancellationToken ct)

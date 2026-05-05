@@ -223,9 +223,12 @@ public static class InfrastructureDependencyInjection
         }
 
         // Execution worker (Phase 7) — DryRun simulation pozic, take-profit ladder.
+        // Phase 8.8: ExecutionWorker = AutoBuy only. Update positions (TP/SL/trail) přesunuto do
+        // PositionPriceMonitor (event-driven přes TradeStream broadcast, sub-second exits).
         if (solanaOpts.ExecutionEnabled)
         {
             services.AddHostedService<ExecutionWorker>();
+            services.AddHostedService<PositionPriceMonitor>();
         }
 
         // Market regime aggregator (Phase 1.1): periodicky snapshotuje "stav trhu"
