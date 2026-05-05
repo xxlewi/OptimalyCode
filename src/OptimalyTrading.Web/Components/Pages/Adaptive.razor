@@ -228,12 +228,13 @@
     {
         await using var scope = ScopeFactory.CreateAsyncScope();
         var settingsSvc = scope.ServiceProvider.GetRequiredService<IAdaptiveSettingsService>();
-        // Bounds violation = "manual" override smí — admin escape hatch.
-        // Bounds OK = "auto" zachovává historii že to bylo data-driven.
-        var (ok, _) = AdaptiveSettingBounds.Validate(s.Key, s.NewValue, s.OldValue ?? s.NewValue);
-        var source = ok ? "auto" : "manual";
-        var prefix = ok ? "approved auto" : "force approved (out of bounds)";
-        await settingsSvc.SetAsync(s.Key, s.NewValue, source,
+        // Source = "manual" vždy (user akce). Rationale text rozlišuje typ schválení.
+        // Bounds violation = source musí být "manual" aby SetAsync.bypassoval validation gate.
+        var (ok, reason) = AdaptiveSettingBounds.Validate(s.Key, s.NewValue, s.OldValue ?? s.NewValue);
+        var prefix = ok
+            ? "user approved auto-suggestion"
+            : $"user FORCE-approved (bounds violation: {reason})";
+        await settingsSvc.SetAsync(s.Key, s.NewValue, "manual",
             rationale: $"{prefix}: {s.Rationale}",
             regimeSnapshotId: s.MarketRegimeSnapshotId);
         await LoadAsync();
@@ -250,8 +251,8 @@
             var (ok, _) = AdaptiveSettingBounds.Validate(s.Key, s.NewValue, s.OldValue ?? s.NewValue);
             // Bulk approve = jen bounds-OK suggestions. Out-of-bounds vyžadují individuální Force klik.
             if (!ok) continue;
-            await settingsSvc.SetAsync(s.Key, s.NewValue, "auto",
-                rationale: $"bulk-approved: {s.Rationale}",
+            await settingsSvc.SetAsync(s.Key, s.NewValue, "manual",
+                rationale: $"user bulk-approved auto-suggestion: {s.Rationale}",
                 regimeSnapshotId: s.MarketRegimeSnapshotId);
         }
         await LoadAsync();
