@@ -146,9 +146,9 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
         var decisionEntities = await decisionRepo.GetRecentAsync(200, ct);
         var decisions = decisionEntities.Select(MapDecision).ToList();
 
-        // 6) Positions — open + recent closed (24h).
+        // 6) Positions — open + closed last 30 days (rozšířeno z 24h pro retroaktivní backtest visibility).
         var openPositionsEnt = await positionRepo.GetOpenAsync(ct);
-        var closedPositionsEnt = await positionRepo.GetClosedSinceAsync(now.AddHours(-24), ct);
+        var closedPositionsEnt = await positionRepo.GetClosedSinceAsync(now.AddDays(-30), ct);
         var openPositions = openPositionsEnt.Select(MapPosition).ToList();
         var closedPositions = closedPositionsEnt.Select(MapPosition).ToList();
 
@@ -186,7 +186,8 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
             TakeProfit1Hit = p.TakeProfit1Hit,
             TakeProfit2Hit = p.TakeProfit2Hit,
             TakeProfit3Hit = p.TakeProfit3Hit,
-            StopLossHit = p.StopLossHit
+            StopLossHit = p.StopLossHit,
+            IsTimeExit = p.StopLossHit && (p.Notes?.Contains("time-exit") ?? false)
         };
     }
 

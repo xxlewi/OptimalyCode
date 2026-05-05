@@ -21,6 +21,9 @@ public sealed record PositionDto
     public bool TakeProfit2Hit { get; init; }
     public bool TakeProfit3Hit { get; init; }
     public bool StopLossHit { get; init; }
+    /// <summary>True když poslední exit byl time-based (4h+ hold bez 1.2× peak).
+    /// Internally se sdílí s StopLossHit=true, ale Notes obsahují "time-exit" prefix.</summary>
+    public bool IsTimeExit { get; init; }
 
     public int SmartMoneyExitedCount { get; init; }
     public int SmartMoneyOriginalCount { get; init; }

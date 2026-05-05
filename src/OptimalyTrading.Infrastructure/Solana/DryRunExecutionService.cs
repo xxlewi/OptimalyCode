@@ -44,12 +44,15 @@ public sealed class DryRunExecutionService : IExecutionService
             return null;
         }
 
+        // EntryAtUtc = decision time (ne now) — kritické pro retroaktivní backfill backtest:
+        // worker pak správně spočítá held_duration a může time-exitovat staré pozice.
+        // Pro live AutoBuy (decision z poslední 2h) je rozdíl zanedbatelný.
         var pos = new PositionEntity
         {
             Mint = decision.Mint,
             Symbol = decision.Symbol,
             DecisionLogId = decision.Id,
-            EntryAtUtc = DateTime.UtcNow,
+            EntryAtUtc = decision.DecidedAtUtc,
             EntryMarketCapSol = entryMc,
             CurrentMarketCapSol = entryMc,
             PeakMarketCapSol = entryMc,
@@ -80,13 +83,9 @@ public sealed class DryRunExecutionService : IExecutionService
         position.RealizedPnLSol += pnlPortionSol;
         position.RealizedPnLUsd = position.RealizedPnLSol * SolPriceUsd;
 
-        // Closed pokud zůstává <= 0 z pozice (TP3 nebo SL = 100%).
-        var totalSold = position.TakeProfit1Hit
-            ? (position.TakeProfit2Hit
-                ? (position.TakeProfit3Hit || position.StopLossHit ? 100m : 75m)
-                : 50m)
-            : (position.StopLossHit ? 100m : 0m);
-        if (totalSold + percentToSell >= 100m)
+        // Final exits: TP3 (full ladder), SL nebo time-exit (oba se markují StopLossHit=true)
+        // → pozice se zavírá. TP1/TP2 jen sníží zbývající podíl, pozice zůstává Open.
+        if (position.TakeProfit3Hit || position.StopLossHit)
         {
             position.Status = (int)PositionStatus.Closed;
             position.ClosedAtUtc = DateTime.UtcNow;

@@ -179,11 +179,11 @@
         </div>
     </div>
 
-    <!-- ===== BOTTOM: Closed today ===== -->
+    <!-- ===== BOTTOM: Closed (last 30d) ===== -->
     <div class="col-12">
         <h3 class="m-0 mt-2">
-            <i class="ti ti-history text-muted me-2"></i>Uzavřené (@_closed.Count)
-            <HelpIcon Text="Pozice uzavřené během dneška — buď úspěšným exitem (TP3, TP1+manual close) nebo stop-lossem (-50%). P&L pro každou je finální realized zisk/ztráta." />
+            <i class="ti ti-history text-muted me-2"></i>Uzavřené (@_closed.Count) <small class="text-muted">posledních 30 dní</small>
+            <HelpIcon Text="Pozice uzavřené posledních 30 dní — buď úspěšným exitem (TP1/TP2/TP3, prahy 1.5×/2.5×/5×), stop-lossem (-50%), nebo time-exitem (4h hold bez 1.2× peak). P&L pro každou je finální realized zisk/ztráta. Sloupec Outcome rozlišuje typ exitu." />
         </h3>
 
         <div class="card pipe-card h-positions-closed">
@@ -204,7 +204,8 @@
                     <tbody>
                         @foreach (var p in _closed)
                         {
-                            var outcome = p.StopLossHit ? "🛑 Stop loss"
+                            var outcome = p.IsTimeExit ? "⏱ Time exit (4h+)"
+                                : p.StopLossHit ? "🛑 Stop loss"
                                 : p.TakeProfit3Hit ? "🚀 Full exit (TP3)"
                                 : p.TakeProfit2Hit ? "✅ TP2"
                                 : p.TakeProfit1Hit ? "✅ TP1"

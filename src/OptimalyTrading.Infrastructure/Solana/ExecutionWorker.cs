@@ -29,19 +29,29 @@ public sealed class ExecutionWorker : BackgroundService
     private static readonly TimeSpan InitialDelay = TimeSpan.FromMinutes(2);
     private const decimal DefaultBuySol = 0.05m; // dev default per docs
 
-    // Take-profit thresholds (multiplier vs entry MC).
-    private const decimal Tp1Multi = 5m;
-    private const decimal Tp2Multi = 10m;
-    private const decimal Tp3Multi = 50m;
-    private const decimal SlMulti = 0.5m;
+    // Take-profit thresholds (multiplier vs entry MC) — kalibrované pro pump.fun realitu.
+    // Předtím 5×/10×/50× = moonshot kalibrace, nikdy se nehit. Dataset v DB ukazuje
+    // že max ROI je obvykle 1.5-3× za hodinu, dál většina padá.
+    private const decimal Tp1Multi = 1.5m;   // sell 33 % — secure first profit
+    private const decimal Tp2Multi = 2.5m;   // sell 33 % — secure majority
+    private const decimal Tp3Multi = 5m;     // sell zbytek 34 % — moon-shot rezerva
+    private const decimal SlMulti = 0.5m;    // -50 % — stop loss (beze změny)
 
-    /// <summary>Min FinalScore pro DryRun auto-buy. 75 zachycuje Buy + StrongBuy (FinalScore 75+).
-    /// Před: 100 → 1 pozice za dny. Po: 75 → ~10 pozic / den (víc backtest signálu).</summary>
+    /// <summary>Time-based exit: pokud pozice drží &gt; 4h a peak nikdy nebyl &gt; 1.2×,
+    /// zavřít. Eliminuje "zombie" pozice co jen chřadnou bez pumpy.</summary>
+    private static readonly TimeSpan MaxHoldDuration = TimeSpan.FromHours(4);
+    private const decimal TimeExitMinPeak = 1.2m;
+
+    /// <summary>Min FinalScore pro DryRun auto-buy. 75 zachycuje Buy + StrongBuy (FinalScore 75+).</summary>
     private const int MinFinalScoreForAutoBuy = 75;
 
-    /// <summary>Jak daleko do minulosti hledáme decisions co ještě nemají pozici.
-    /// Rozšířeno z 30 min na 2h aby ExecutionWorker zachytil i offline období.</summary>
+    /// <summary>Lookback pro live AutoBuy — decisions z posledních 2h ještě bez pozice.</summary>
     private static readonly TimeSpan AutoBuyLookback = TimeSpan.FromHours(2);
+
+    /// <summary>Jednorázový backfill při startu workeru — vyrobí pozice pro VŠECHNA historická
+    /// decisions (≥ MinFinalScoreForAutoBuy) co ještě pozici nemají. Pak ExecutionWorker
+    /// přirozeně dohydroduje TP/SL/time-exit přes UpdateOpenPositionsAsync.</summary>
+    private bool _historicalBackfillDone;
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ExecutionWorker> _logger;
@@ -84,10 +94,50 @@ public sealed class ExecutionWorker : BackgroundService
 
         if (_autoBuyEnabled)
         {
+            // První tick po startu: backfill všech historických decisions co ještě nemají pozici.
+            if (!_historicalBackfillDone)
+            {
+                await BackfillHistoricalDecisionsAsync(db, executor, ct);
+                _historicalBackfillDone = true;
+            }
             await AutoBuyNewDecisionsAsync(db, positionRepo, executor, ct);
         }
 
         await UpdateOpenPositionsAsync(db, positionRepo, executor, ct);
+    }
+
+    private async Task BackfillHistoricalDecisionsAsync(TradingDbContext db, IExecutionService executor, CancellationToken ct)
+    {
+        // VŠECHNA decisions co prošla buy thresholdem a ještě nemají pozici.
+        // Naprosto bez time filtru — chceme retroaktivní backtest na všech historických signálech.
+        var historicalDecisions = await db.DecisionLogs
+            .Where(d => d.FinalScore >= MinFinalScoreForAutoBuy && d.MarketCapSolAtDecision > 0)
+            .OrderBy(d => d.DecidedAtUtc)  // chronologicky kvůli "as-if-live" simulaci
+            .ToListAsync(ct);
+
+        if (historicalDecisions.Count == 0) return;
+
+        var existingMints = await db.Positions
+            .Select(p => p.Mint)
+            .ToListAsync(ct);
+        var existingSet = existingMints.ToHashSet();
+
+        var toBackfill = historicalDecisions.Where(d => !existingSet.Contains(d.Mint)).ToList();
+        if (toBackfill.Count == 0)
+        {
+            _logger.LogInformation("Historical backfill: 0 nových (všechna decisions už mají pozici)");
+            return;
+        }
+
+        _logger.LogInformation("Historical backfill: vytvářím {Count} pozic z historie", toBackfill.Count);
+        int created = 0;
+        foreach (var d in toBackfill)
+        {
+            if (ct.IsCancellationRequested) break;
+            var pos = await executor.BuyAsync(d, DefaultBuySol, ct);
+            if (pos != null) created++;
+        }
+        _logger.LogInformation("Historical backfill done: {Created} pozic, dohydrouduji TP/SL/time-exit přes update tick", created);
     }
 
     private async Task AutoBuyNewDecisionsAsync(TradingDbContext db, IPositionRepository positionRepo, IExecutionService executor, CancellationToken ct)
@@ -169,38 +219,52 @@ public sealed class ExecutionWorker : BackgroundService
             }
 
             // Take-profit ladder (peakMulti = nikdy nezpětně, jen post-fact ladder).
+            // Po Phase A+C: 1.5×/2.5×/5× kalibrované pro pump.fun realitu.
             if (peakMulti >= Tp3Multi && !pos.TakeProfit3Hit)
             {
                 pos.TakeProfit3Hit = true;
                 await positionRepo.UpdateAsync(pos, ct);
-                await executor.SellAsync(pos, 25m, $"TP3 {peakMulti:0.00}× peak", ct);
+                await executor.SellAsync(pos, PercentToSellAtSL(pos), $"TP3 {peakMulti:0.00}× peak", ct);
             }
             else if (peakMulti >= Tp2Multi && !pos.TakeProfit2Hit)
             {
                 pos.TakeProfit2Hit = true;
                 await positionRepo.UpdateAsync(pos, ct);
-                await executor.SellAsync(pos, 25m, $"TP2 {peakMulti:0.00}× peak", ct);
+                await executor.SellAsync(pos, 33m, $"TP2 {peakMulti:0.00}× peak", ct);
             }
             else if (peakMulti >= Tp1Multi && !pos.TakeProfit1Hit)
             {
                 pos.TakeProfit1Hit = true;
                 await positionRepo.UpdateAsync(pos, ct);
-                await executor.SellAsync(pos, 50m, $"TP1 {peakMulti:0.00}× peak", ct);
+                await executor.SellAsync(pos, 33m, $"TP1 {peakMulti:0.00}× peak", ct);
             }
             else
             {
-                // Jen update current/peak MC bez SELL.
-                await positionRepo.UpdateAsync(pos, ct);
+                // Time-based exit: pozice drží > 4h a peak < 1.2× → "zombie", close out.
+                // Označujeme StopLossHit=true (semantic: forced exit) — UI ukáže 🛑 badge,
+                // ale Notes obsahují "time-exit" pro odlišení v reportech.
+                var heldFor = DateTime.UtcNow - pos.EntryAtUtc;
+                if (heldFor > MaxHoldDuration && peakMulti < TimeExitMinPeak)
+                {
+                    pos.StopLossHit = true;
+                    await positionRepo.UpdateAsync(pos, ct);
+                    await executor.SellAsync(pos, PercentToSellAtSL(pos), $"time-exit {heldFor.TotalHours:0.0}h peak={peakMulti:0.00}×", ct);
+                }
+                else
+                {
+                    // Jen update current/peak MC bez SELL.
+                    await positionRepo.UpdateAsync(pos, ct);
+                }
             }
         }
     }
 
     private static decimal PercentToSellAtSL(PositionEntity pos)
     {
-        // Prodej co zbývá (nesoldnuté procenta).
-        var soldPct = (pos.TakeProfit1Hit ? 50m : 0m)
-                    + (pos.TakeProfit2Hit ? 25m : 0m)
-                    + (pos.TakeProfit3Hit ? 25m : 0m);
+        // Prodej co zbývá (nesoldnuté procenta) — TP1=33%, TP2=33%, TP3=34%.
+        var soldPct = (pos.TakeProfit1Hit ? 33m : 0m)
+                    + (pos.TakeProfit2Hit ? 33m : 0m)
+                    + (pos.TakeProfit3Hit ? 34m : 0m);
         return Math.Max(0m, 100m - soldPct);
     }
 }
