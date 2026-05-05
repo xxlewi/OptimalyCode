@@ -28,8 +28,9 @@ public static class UiFormatters
             DecisionAction.Disqualified => "VYŘAZEN",
             DecisionAction.Executing => "EXECUTING",
             DecisionAction.Bought => "BOUGHT",
-            DecisionAction.Analyzing => "Analyzuji",
-            _ => "Čeká"
+            DecisionAction.Analyzing => "počítám score…",
+            DecisionAction.Pending => "analyzuji…",
+            _ => "analyzuji…"
         };
 
     public static string TrendIcon(ScoreTrend t) =>
@@ -116,6 +117,9 @@ public static class UiFormatters
             RejectReason.SybilPattern => "Sybil pattern",
             RejectReason.LowQualitySignals => "Nízké skóre",
             RejectReason.StagnantLiquidity => "Stagnující likvidita",
+            RejectReason.RpcUnavailable => "RPC nedostupné",
+            RejectReason.InvalidLayout => "Neplatný layout",
+            RejectReason.QueueOverflow => "Queue overflow",
             _ => "Jiný důvod"
         };
 

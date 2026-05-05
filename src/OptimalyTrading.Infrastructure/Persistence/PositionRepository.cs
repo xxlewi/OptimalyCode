@@ -43,12 +43,11 @@ public sealed class PositionRepository : IPositionRepository
 
     public async Task<decimal> GetTodayRealizedPnLUsdAsync(CancellationToken ct = default)
     {
+        // SumAsync vrátí 0 pro empty set — DefaultIfEmpty není potřeba (a EF Core ho neumí přeložit).
         var since = DateTime.UtcNow.Date;
         return await _db.Positions
             .Where(p => p.ClosedAtUtc != null && p.ClosedAtUtc >= since)
-            .Select(p => p.RealizedPnLUsd)
-            .DefaultIfEmpty(0m)
-            .SumAsync(ct);
+            .SumAsync(p => p.RealizedPnLUsd, ct);
     }
 
     public async Task AddAsync(PositionEntity entity, CancellationToken ct = default)

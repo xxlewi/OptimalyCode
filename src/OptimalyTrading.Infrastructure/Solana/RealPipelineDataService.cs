@@ -25,7 +25,9 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
 {
     private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan InitialDelay = TimeSpan.FromSeconds(2);
-    private const int RecentEventsLimit = 500;
+    private const int RecentEventsLimit = 3000;
+    /// <summary>Skip token zůstane v Analysis stage tuto dobu (zvýrazněn červeně), pak přejde do Eliminated.</summary>
+    private static readonly TimeSpan SkipLingerWindow = TimeSpan.FromMinutes(1);
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IV4SubscriptionManager _v4Sub;
@@ -106,7 +108,7 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
         {
             v1Map.TryGetValue(ev.Mint, out var v1);
             profileMap.TryGetValue(ev.Mint, out var profile);
-            tokens.Add(MapToken(ev, v1, profile, tracked.Contains(ev.Mint)));
+            tokens.Add(MapToken(ev, v1, profile, tracked.Contains(ev.Mint), now));
         }
 
         // 4) Stats agregace.
@@ -274,7 +276,7 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
 
         var token = MapToken(
             new EventRow(creator.Mint, creator.Symbol, creator.Name, creator.TraderPublicKey, creator.ReceivedAtUtc),
-            v1, profile, isTracked);
+            v1, profile, isTracked, DateTime.UtcNow);
 
         // 3) Score history z V4 checks (last 200, oldest → newest).
         var v4Rows = await db.V4VelocityChecks
@@ -359,9 +361,9 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
     private static string ShortAddress(string addr) =>
         addr.Length > 14 ? $"{addr[..6]}…{addr[^4..]}" : addr;
 
-    private static TokenDto MapToken(EventRow ev, V1SecurityCheckEntity? v1, TokenProfileEntity? profile, bool isTracked)
+    private static TokenDto MapToken(EventRow ev, V1SecurityCheckEntity? v1, TokenProfileEntity? profile, bool isTracked, DateTime now)
     {
-        var stage = DeriveStage(v1, profile, isTracked, ev.ReceivedAtUtc);
+        var stage = DeriveStage(v1, profile, isTracked, now);
         var action = DeriveAction(v1, profile);
         var rejectReason = DeriveRejectReason(v1);
         var trend = DeriveTrend(profile);
@@ -393,15 +395,23 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
         };
     }
 
-    private static PipelineStage DeriveStage(V1SecurityCheckEntity? v1, TokenProfileEntity? profile, bool isTracked, DateTime receivedAt)
+    private static PipelineStage DeriveStage(V1SecurityCheckEntity? v1, TokenProfileEntity? profile, bool isTracked, DateTime now)
     {
         // Žádný V1 check ještě → Firehose (čekáme).
         if (v1 == null)
             return PipelineStage.Firehose;
-        // V1 fail → Dropped.
+        // V1 fail → Dropped (security gate).
         if (!v1.PassedV1)
             return PipelineStage.Dropped;
-        // V1 pass + tracked v V4 LRU pool → Analysis (běží continuous monitoring).
+        // V1 pass + Skip status: zůstane lingering v Analysis 1 min (červený), pak Eliminated.
+        if (profile != null && profile.Status == (int)TokenProfileStatus.Skip)
+        {
+            var ageSinceSkip = now - profile.LastUpdatedAtUtc;
+            return ageSinceSkip <= SkipLingerWindow
+                ? PipelineStage.Analysis
+                : PipelineStage.Eliminated;
+        }
+        // V1 pass + tracked v V4 LRU pool → Analysis (continuous monitoring).
         if (isTracked || profile != null)
             return PipelineStage.Analysis;
         // V1 pass, ne tracked yet → QuickFilter (mezi V1 PASS a V4 subscribe).
@@ -436,6 +446,12 @@ public sealed class RealPipelineDataService : BackgroundService, IPipelineDataSe
         if (f.HasFlag(V1FailReason.MintCloseAuthorityActive)) return RejectReason.Honeypot;
         if (f.HasFlag(V1FailReason.DefaultFrozenStateActive)) return RejectReason.Honeypot;
         if (f.HasFlag(V1FailReason.BondingCurveComplete)) return RejectReason.StagnantLiquidity;
+        if (f.HasFlag(V1FailReason.MintRpcUnavailable) || f.HasFlag(V1FailReason.BondingCurveRpcUnavailable))
+            return RejectReason.RpcUnavailable;
+        if (f.HasFlag(V1FailReason.MintLayoutInvalid) || f.HasFlag(V1FailReason.BondingCurveInvalid))
+            return RejectReason.InvalidLayout;
+        if (f.HasFlag(V1FailReason.QueueOverflow)) return RejectReason.QueueOverflow;
+        if (f.HasFlag(V1FailReason.Exception)) return RejectReason.Other;
         return RejectReason.Other;
     }
 

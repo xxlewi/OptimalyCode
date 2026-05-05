@@ -50,10 +50,10 @@
     <div class="col-12 d-flex flex-column gap-3">
         <h3 class="m-0"><i class="ti ti-shopping-cart text-orange me-2"></i>Detection Pipeline</h3>
 
-        <!-- ROW 1: Firehose + Quick Filter side-by-side -->
+        <!-- ROW 1: Firehose + Quick Filter + Eliminated (3 sloupce) -->
         <div class="row g-3">
             <!-- Stage 0: Firehose -->
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <div class="card pipe-card h-stage-sm">
                     <div class="card-header bg-orange-lt py-2 px-2">
                         <span class="fs-3 me-2">🔥</span>
@@ -61,19 +61,19 @@
                         <HelpIcon Text="Vstupní bod — PumpPortal WebSocket detekuje každý nově vytvořený token na Pump.fun. ~20 tokenů/minutu, žádná filtrace, jen zachycení adresy + creator wallety. Zde token zůstává <1 sekundu." />
                         <span class="badge bg-orange ms-auto" title="Tokenů za posledních 60 sekund">@_stats.FirehoseLast60s/min</span>
                     </div>
-                    <div class="card-body p-0 pipe-scroll">
+                    <div class="card-body p-0 pipe-stream">
                         <div class="firehose-grid">
                             <div class="firehose-head">
                                 <span>Čas</span>
                                 <span>Ticker</span>
                                 <span>Creator</span>
                             </div>
-                            @foreach (var t in _recentFirehose.Take(20))
+                            @foreach (var t in _recentFirehose.Take(8))
                             {
                                 <div class="firehose-row" @onclick="() => NavigateToken(t.Address)">
                                     <span class="firehose-time">@t.CreatedAtUtc.LocalDateTime.ToString("HH:mm:ss")</span>
                                     <span class="firehose-ticker">$@t.Ticker</span>
-                                    <span class="firehose-creator">@t.ShortCreator</span>
+                                    <span class="firehose-creator" title="@t.CreatorWallet">@t.CreatorWallet</span>
                                 </div>
                             }
                             @if (_recentFirehose.Count == 0)
@@ -86,7 +86,7 @@
             </div>
 
             <!-- Stage 1: Quick Filter -->
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <div class="card pipe-card h-stage-sm">
                     <div class="card-header bg-yellow-lt py-2 px-2">
                         <span class="fs-3 me-2">🛡️</span>
@@ -94,7 +94,7 @@
                         <HelpIcon Text="Bezpečnostní filtr. 4 binární kontroly (~500ms): mint authority zrušená, freeze authority zrušená, LP burned/locked, honeypot simulace prodeje. Když cokoliv selže = AUTO-FAIL. Eliminuje ~80% tokenů včetně všech známých scam patternů." />
                         <span class="badge bg-yellow ms-auto" title="Mint / freeze / honeypot kontrola">~80% drop</span>
                     </div>
-                    <div class="card-body p-0 pipe-scroll">
+                    <div class="card-body p-0 pipe-stream">
                         <div class="filter-grid">
                             <div class="filter-head">
                                 <span class="filter-head-cell border-end">
@@ -110,9 +110,9 @@
                             </div>
                             <div class="filter-body">
                                 <div class="filter-col filter-col-left">
-                                    @foreach (var t in _droppedRecent.Take(10))
+                                    @foreach (var t in _droppedRecent.Take(8))
                                     {
-                                        <div class="filter-item filter-item-rejected">
+                                        <div class="filter-item filter-item-rejected" style="cursor:pointer" @onclick="() => NavigateToken(t.Address)" title="@t.Address">
                                             <span class="filter-ticker">❌ $@t.Ticker</span>
                                             <span class="filter-reason">@UiFormatters.ReasonLabel(t.RejectReason)</span>
                                         </div>
@@ -123,16 +123,24 @@
                                     }
                                 </div>
                                 <div class="filter-col">
-                                    @foreach (var t in _quickFilter.Take(3))
+                                    @{
+                                        var pendingTake = Math.Min(2, _quickFilter.Count);
+                                        var passedTake = 8 - pendingTake;
+                                    }
+                                    @foreach (var t in _quickFilter.Take(pendingTake))
                                     {
-                                        <div class="filter-item filter-item-pending">
-                                            <span class="filter-ticker">🟡 $@t.Ticker</span>
+                                        <div class="filter-item filter-item-pending" style="cursor:pointer" @onclick="() => NavigateToken(t.Address)" title="@t.Address">
+                                            <span class="filter-ticker">$@t.Ticker</span>
+                                            <span class="filter-score text-end"><ScoreBadge Score="t.CurrentScore" Compact="true" /></span>
+                                            <span class="filter-status"><TokenStatusBadge Token="t" ShowScore="false" /></span>
                                         </div>
                                     }
-                                    @foreach (var t in _analysisRecent.Take(10))
+                                    @foreach (var t in _analysisRecent.Take(passedTake))
                                     {
-                                        <div class="filter-item filter-item-passed">
-                                            <span class="filter-ticker">✅ $@t.Ticker</span>
+                                        <div class="filter-item filter-item-passed" style="cursor:pointer" @onclick="() => NavigateToken(t.Address)" title="@t.Address">
+                                            <span class="filter-ticker">$@t.Ticker</span>
+                                            <span class="filter-score text-end"><ScoreBadge Score="t.CurrentScore" Compact="true" /></span>
+                                            <span class="filter-status"><TokenStatusBadge Token="t" ShowScore="false" /></span>
                                         </div>
                                     }
                                     @if (_quickFilter.Count == 0 && _analysisRecent.Count == 0)
@@ -141,6 +149,41 @@
                                     }
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stage Eliminated: V1 pass + Skip status z analýzy -->
+            <div class="col-md-4">
+                <div class="card pipe-card h-stage-sm">
+                    <div class="card-header bg-red-lt py-2 px-2">
+                        <span class="fs-3 me-2">🗑️</span>
+                        <strong>Eliminated</strong>
+                        <HelpIcon Text="Tokeny co prošly V1 bezpečností (nebyly scam), ale analýza V2-V6 je odmítla — slabé skóre (FinalScore < 60). Jsou bezpečné, ale my je nekupujeme. Sloupec ukazuje proč: nízké V2/V3/V4." />
+                        <span class="badge bg-red ms-auto" title="V1 pass ale Skip v analýze">post-analysis skip</span>
+                    </div>
+                    <div class="card-body p-0 pipe-stream">
+                        <div class="eliminated-grid">
+                            <div class="eliminated-head">
+                                <span>Čas</span>
+                                <span>Ticker</span>
+                                <span class="text-end">Score</span>
+                                <span>Proč</span>
+                            </div>
+                            @foreach (var t in _eliminated.Take(8))
+                            {
+                                <div class="eliminated-row" style="cursor:pointer" @onclick="() => NavigateToken(t.Address)" title="@t.Address">
+                                    <span class="eliminated-time">@t.CreatedAtUtc.LocalDateTime.ToString("HH:mm:ss")</span>
+                                    <span class="eliminated-ticker">$@t.Ticker</span>
+                                    <span class="eliminated-score text-end"><ScoreBadge Score="t.CurrentScore" Compact="true" /></span>
+                                    <span class="eliminated-reason text-muted">@EliminatedReason(t)</span>
+                                </div>
+                            }
+                            @if (_eliminated.Count == 0)
+                            {
+                                <div class="text-muted text-center py-3 small">Žádný post-analysis skip</div>
+                            }
                         </div>
                     </div>
                 </div>
@@ -161,8 +204,9 @@ V6 Social (T+150s)
 Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre >75 nebo timeout T+5min." />
                 <span class="text-muted small ms-2">re-eval každých 30s</span>
                 <span class="ms-auto d-flex align-items-center">
-                    <span class="badge bg-azure me-2">@_stats.InAnalysisNow / @_stats.AnalysisCapacity</span>
-                    <div class="progress progress-sm" style="width:100px">
+                    <span class="badge bg-azure me-2" title="Tokeny v aktivní analýze (Watch/Signal). Skip tokeny vidíš v Eliminated panelu.">@_analysis.Count v analýze</span>
+                    <span class="text-muted small me-2" title="V4 LRU pool — kolik tokenů aktivně streamujeme z WebSocketu (max 50). Některé z nich mají Status=Skip a jsou v Eliminated.">V4 pool: @_stats.InAnalysisNow / @_stats.AnalysisCapacity</span>
+                    <div class="progress progress-sm" style="width:80px">
                         <div class="progress-bar bg-azure" style="width:@(((double)_stats.InAnalysisNow / _stats.AnalysisCapacity * 100).ToString("0"))%"></div>
                     </div>
                 </span>
@@ -185,9 +229,9 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var t in _analysis.Take(30))
+                        @foreach (var t in _analysis.Take(50))
                         {
-                            <tr style="cursor:pointer" @onclick="() => NavigateToken(t.Address)">
+                            <tr class="@(t.Action == DecisionAction.Skip ? "row-eliminating" : "")" style="cursor:pointer" @onclick="() => NavigateToken(t.Address)">
                                 <td><strong>$@t.Ticker</strong></td>
                                 <td class="text-muted">@t.AgeDisplay</td>
                                 <td class="text-center"><span class="@UiFormatters.LayerScoreColor(t.DevWalletScore)">@(t.DevWalletScore > 0 ? t.DevWalletScore.ToString() : "—")</span></td>
@@ -206,17 +250,13 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
                                 <td class="text-center"><span class="@UiFormatters.LayerScoreColor(t.SocialScore)">@(t.SocialScore > 0 ? t.SocialScore.ToString() : "—")</span></td>
                                 <td class="text-center text-muted small">@t.NarrativeMultiplier.ToString("0.0")</td>
                                 <td class="text-end">
-                                    <span class="@UiFormatters.FinalScoreClass(t.CurrentScore)">
-                                        @UiFormatters.FormatFinalScore(t.CurrentScore)
-                                    </span>
+                                    <ScoreBadge Score="t.CurrentScore" />
                                 </td>
                                 <td class="text-center @UiFormatters.TrendCss(t.Trend) fs-3">
                                     @UiFormatters.TrendIcon(t.Trend)
                                 </td>
                                 <td>
-                                    <span class="badge @UiFormatters.ActionBadgeClass(t.Action)">
-                                        @UiFormatters.ActionLabel(t.Action)
-                                    </span>
+                                    <TokenStatusBadge Token="t" ShowIcon="false" BadgeStyle="true" />
                                 </td>
                             </tr>
                         }
@@ -229,34 +269,6 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
             </div>
         </div>
 
-        <!-- ROW 3: Dropped (full width) — execution sekce skryta, dokud nemáme trading layer -->
-        <div class="card pipe-card h-stage-sm">
-            <div class="card-header bg-red-lt py-2">
-                <span class="fs-3 me-2">🗑️</span>
-                <strong>Dropped (poslední)</strong>
-                <HelpIcon Text="Vyřazené tokeny — selhaly v V1 Quick Filteru nebo dosáhly nízkého skóre v analýze. Důvod vyřazení vidíš za tickerem. Po 5 minutách se z UI odstraňují (zůstávají v DB pro analýzu rejection patterns)." />
-                <span class="badge bg-red ms-auto">@_stats.RejectedTotal</span>
-            </div>
-            <div class="card-body p-0 pipe-scroll">
-                <div class="dropped-grid">
-                    <div class="dropped-head">
-                        <span>Ticker</span>
-                        <span>Důvod vyřazení</span>
-                    </div>
-                    @foreach (var t in _droppedRecent.Take(40))
-                    {
-                        <div class="dropped-row">
-                            <span class="dropped-ticker">❌ $@t.Ticker</span>
-                            <span class="dropped-reason">@UiFormatters.ReasonLabel(t.RejectReason)</span>
-                        </div>
-                    }
-                    @if (_droppedRecent.Count == 0)
-                    {
-                        <div class="text-muted small text-center py-3">Žádné</div>
-                    }
-                </div>
-            </div>
-        </div>
     </div>
 
 </div>
@@ -268,6 +280,7 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
     private List<TokenDto> _analysis = new();
     private List<TokenDto> _droppedRecent = new();
     private List<TokenDto> _analysisRecent = new();
+    private List<TokenDto> _eliminated = new();
 
     protected override void OnInitialized()
     {
@@ -291,14 +304,37 @@ Skóre se vyvíjí v čase, šipka ukazuje trend ↗→↘. Decision při skóre
             .OrderByDescending(t => t.CreatedAtUtc)
             .ToList();
         _quickFilter = PipelineService.GetTokensInStage(PipelineStage.QuickFilter).ToList();
+        // Stage 2-6 = jen tokeny s kalkulovanými V2-V6 score. Pending (čekají na V4) jsou
+        // viditelné v Stage 1 Passed pravé koloně jako "🟡 analyzuji…" — duplicita by tam nedávala smysl.
         _analysis = PipelineService.GetTokensInStage(PipelineStage.Analysis)
             .OrderByDescending(t => t.CurrentScore ?? 0)
             .ToList();
         _droppedRecent = PipelineService.GetTokensInStage(PipelineStage.Dropped).Take(40).ToList();
-        _analysisRecent = _analysis.Take(6).ToList();
+        _eliminated = PipelineService.GetTokensInStage(PipelineStage.Eliminated)
+            .OrderByDescending(t => t.CreatedAtUtc)
+            .Take(8)
+            .ToList();
+        // Passed kolona: top-N podle skóre (nejlepší kandidáti nahoře, slabší vypadnou).
+        _analysisRecent = _analysis.OrderByDescending(t => t.CurrentScore ?? 0).Take(10).ToList();
     }
 
     private void NavigateToken(string mint) => Nav.NavigateTo($"/token/{mint}");
+
+    /// <summary>Stručný důvod proč Eliminated — nejslabší vrstva.</summary>
+    private static string EliminatedReason(TokenDto t)
+    {
+        // Najdi nejnižší layer score a popiš.
+        var layers = new[]
+        {
+            ("V2", t.DevWalletScore),
+            ("V3", t.HolderScore),
+            ("V4", t.VelocityScore),
+            ("V5", t.SmartMoneyScore),
+            ("V6", t.SocialScore)
+        };
+        var weakest = layers.OrderBy(l => l.Item2).First();
+        return weakest.Item2 == 0 ? $"{weakest.Item1}=—" : $"{weakest.Item1}={weakest.Item2}";
+    }
 
     public void Dispose()
     {

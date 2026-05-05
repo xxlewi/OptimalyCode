@@ -1,0 +1,26 @@
+@using OptimalyTrading.Web.Helpers
+
+@*
+    Sdílený badge pro FinalScore 0-15 (interní 0-150 / 10).
+    Barvy: ≥10 strong (zelený), ≥7.5 buy (lime), ≥5 watch (yellow), <5 skip (red), null empty (muted).
+    Používá UiFormatters.FinalScoreClass pro konzistenci napříč Pipeline / Token detail / Eliminated / Historie.
+*@
+
+@code {
+    [Parameter, EditorRequired] public double? Score { get; set; }
+
+    /// <summary>Pokud true, přidá " /15" zaměřením na max scale.</summary>
+    [Parameter] public bool ShowMaxScale { get; set; } = false;
+
+    /// <summary>Menší padding/font — pro hustá UI prostředí (Stage 1, Eliminated).</summary>
+    [Parameter] public bool Compact { get; set; } = false;
+
+    private string CssClass =>
+        UiFormatters.FinalScoreClass(Score) + (Compact ? " final-score-sm" : "");
+}
+
+<span class="@CssClass">
+    @UiFormatters.FormatFinalScore(Score)@if (ShowMaxScale) {
+        <small style="opacity:0.6">/15</small>
+    }
+</span>

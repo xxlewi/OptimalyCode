@@ -1,0 +1,73 @@
+@using OptimalyTrading.Application.Models
+@using OptimalyTrading.Domain.Enums
+@using OptimalyTrading.Web.Helpers
+
+@*
+    Jednotná reprezentace stavu tokenu napříč UI (Stage 1 Passed kolona, Stage 2-6 status sloupec, Token detail).
+    Eliminuje desync mezi různými views.
+
+    Stavy lifecycle:
+      Pending     → 🟡 analyzuji…           (V1 pass, čeká na V3/V4 worker)
+      Analyzing   → 🟡 počítám score…       (V4 tracked, čeká na TokenProfileAggregator)
+      Watch       → 🟡 7.2 · WATCH          (FinalScore 60-75)
+      Buy         → 🟢 8.5 · BUY            (FinalScore 75-100)
+      StrongBuy   → 🟢 9.7 · STRONG BUY     (FinalScore 100+)
+      Skip        → ⚪ 4.1 · SKIP           (přesun do Eliminated)
+      Disqualified→ ❌ VYŘAZEN              (V1 fail)
+*@
+
+@code {
+    [Parameter, EditorRequired] public TokenDto Token { get; set; } = default!;
+    [Parameter] public bool ShowIcon { get; set; } = true;
+    [Parameter] public bool ShowScore { get; set; } = true;
+    [Parameter] public bool BadgeStyle { get; set; } = false;
+
+    private string Icon => Token.Action switch
+    {
+        DecisionAction.StrongBuy => "🟢",
+        DecisionAction.Buy => "🟢",
+        DecisionAction.Watch => "🟡",
+        DecisionAction.Skip => "⚪",
+        DecisionAction.Disqualified => "❌",
+        // Pending/Analyzing/default = ještě bez score → 🟡
+        _ => "🟡"
+    };
+
+    private string Label
+    {
+        get
+        {
+            var actionLabel = UiFormatters.ActionLabel(Token.Action);
+            return ShowScore && Token.CurrentScore.HasValue
+                ? $"{Token.CurrentScore.Value:0.0} · {actionLabel}"
+                : actionLabel;
+        }
+    }
+
+    private string TextClass => Token.Action switch
+    {
+        DecisionAction.StrongBuy => "text-green fw-bold",
+        DecisionAction.Buy => "text-green",
+        DecisionAction.Watch => "text-yellow",
+        DecisionAction.Disqualified => "text-red",
+        // Pending/Analyzing/Skip → muted
+        _ => "text-muted"
+    };
+
+    private string BadgeClass => UiFormatters.ActionBadgeClass(Token.Action);
+}
+
+@if (BadgeStyle)
+{
+    <span class="badge @BadgeClass">
+        @if (ShowIcon) { @Icon }
+        @Label
+    </span>
+}
+else
+{
+    <span class="@TextClass" style="white-space:nowrap">
+        @if (ShowIcon) { <span class="me-1">@Icon</span> }
+        @Label
+    </span>
+}

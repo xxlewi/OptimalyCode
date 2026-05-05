@@ -4,6 +4,7 @@
 @inject NavigationManager Nav
 @implements IDisposable
 @using OptimalyTrading.Web.Helpers
+@using System.Globalization
 
 <PageTitle>@(_token?.Ticker ?? "Token") — Detail</PageTitle>
 
@@ -38,9 +39,7 @@ else
                 <div class="col">
                     <div class="text-muted small">Action</div>
                     <div class="h3 mb-0">
-                        <span class="badge @UiFormatters.ActionBadgeClass(_token.Action) fs-5">
-                            @UiFormatters.ActionLabel(_token.Action)
-                        </span>
+                        <TokenStatusBadge Token="_token" ShowIcon="false" ShowScore="false" BadgeStyle="true" />
                     </div>
                 </div>
                 <div class="col">
@@ -86,26 +85,39 @@ else
                 <div class="card-body p-3">
                     @if (_history.Count > 1)
                     {
+                        const double svgW = 600;
+                        const double svgH = 200;
+                        const double maxScore = 10; // V4 score scale 0-10
+                        var n = _history.Count;
+                        string Pt(int i, double score) =>
+                            FormattableString.Invariant($"{(double)i / Math.Max(1, n - 1) * svgW:0.##},{svgH - Math.Min(score, maxScore) / maxScore * svgH:0.##}");
+                        string Y(double v) => FormattableString.Invariant($"{svgH - v / maxScore * svgH:0.##}");
+                        var polyPoints = string.Join(' ', _history.Select((s, i) => Pt(i, s.Score)));
+
                         <svg viewBox="0 0 600 200" class="w-100 h-100" preserveAspectRatio="none" style="min-height:240px">
-                            <line x1="0" y1="@(200 - 10/15.0*200)" x2="600" y2="@(200 - 10/15.0*200)" stroke="#22c55e" stroke-dasharray="2,4" stroke-width="0.5" opacity="0.5" />
-                            <line x1="0" y1="@(200 - 7.5/15.0*200)" x2="600" y2="@(200 - 7.5/15.0*200)" stroke="#84cc16" stroke-dasharray="2,4" stroke-width="0.5" opacity="0.5" />
-                            <line x1="0" y1="@(200 - 5/15.0*200)" x2="600" y2="@(200 - 5/15.0*200)" stroke="#eab308" stroke-dasharray="2,4" stroke-width="0.5" opacity="0.5" />
-                            <text x="5" y="@(200 - 10/15.0*200 - 2)" fill="#22c55e" font-size="9">STRONG 10</text>
-                            <text x="5" y="@(200 - 7.5/15.0*200 - 2)" fill="#84cc16" font-size="9">BUY 7.5</text>
-                            <text x="5" y="@(200 - 5/15.0*200 - 2)" fill="#eab308" font-size="9">WATCH 5</text>
-                            <polyline fill="none" stroke="#4dabf7" stroke-width="2"
-                                points="@string.Join(' ', _history.Select((s, i) => $"{(double)i / Math.Max(1, _history.Count - 1) * 600:0},{200 - Math.Min(s.Score, 15) / 15.0 * 200:0.0}"))" />
+                            <!-- threshold lines (V4 score scale 0-10) -->
+                            <line x1="0" y1="@Y(8)" x2="600" y2="@Y(8)" stroke="#22c55e" stroke-dasharray="2,4" stroke-width="0.5" opacity="0.5" />
+                            <line x1="0" y1="@Y(6)" x2="600" y2="@Y(6)" stroke="#eab308" stroke-dasharray="2,4" stroke-width="0.5" opacity="0.5" />
+                            <line x1="0" y1="@Y(4)" x2="600" y2="@Y(4)" stroke="#f06b6b" stroke-dasharray="2,4" stroke-width="0.5" opacity="0.4" />
+                            <text x="5" y="@(double.Parse(Y(8), CultureInfo.InvariantCulture) - 2)" fill="#22c55e" font-size="9">STRONG 8+</text>
+                            <text x="5" y="@(double.Parse(Y(6), CultureInfo.InvariantCulture) - 2)" fill="#eab308" font-size="9">BUY 6+</text>
+                            <text x="5" y="@(double.Parse(Y(4), CultureInfo.InvariantCulture) - 2)" fill="#f06b6b" font-size="9">SKIP &lt;4</text>
+                            <!-- area pod čarou pro lepší čitelnost -->
+                            <polyline fill="rgba(77, 171, 247, 0.12)" stroke="none"
+                                points="0,200 @polyPoints 600,200" />
+                            <polyline fill="none" stroke="#4dabf7" stroke-width="2" stroke-linejoin="round"
+                                points="@polyPoints" />
                             @foreach (var (s, i) in _history.Select((v, i) => (v, i)))
                             {
-                                <circle cx="@((double)i / Math.Max(1, _history.Count - 1) * 600)"
-                                        cy="@(200 - Math.Min(s.Score, 15) / 15.0 * 200)"
-                                        r="3" fill="#4dabf7" />
+                                var cx = FormattableString.Invariant($"{(double)i / Math.Max(1, n - 1) * svgW:0.##}");
+                                var cy = FormattableString.Invariant($"{svgH - Math.Min(s.Score, maxScore) / maxScore * svgH:0.##}");
+                                <circle cx="@cx" cy="@cy" r="3" fill="#4dabf7" />
                             }
                         </svg>
                     }
                     else
                     {
-                        <div class="text-center text-muted py-5">Sbírám data... počkej pár sekund.</div>
+                        <div class="text-center text-muted py-5">Sbírám data… počkej pár sekund.</div>
                     }
                 </div>
             </div>
@@ -115,34 +127,45 @@ else
         <div class="col-lg-5">
             <h3 class="m-0 mb-2">
                 <i class="ti ti-microscope text-purple me-2"></i>Layer Breakdown
-                <HelpIcon Text="Aktuální skóre 0-10 každé vrstvy + váha. Subtotal je vážený průměr (0.25×V2 + 0.25×V3 + 0.20×V4 + 0.20×V5 + 0.10×V6). Final = Subtotal × Narrative multiplier (0.7-1.5)." />
+                <HelpIcon Text="Per docs/01-DETEKCE/99-scoring-algoritmus.md: subtotal = V2*2.5 + V3*2.5 + V4*2 + V5*2 + V6*1 (max 100) ± network bonus/penalties. FinalScore = subtotal × narrative multiplier (0.7-1.5), max 150." />
             </h3>
+            @{
+                // Per-layer doc-compliant points.
+                var v2Pts = Math.Round(_token.DevWalletScore * 2.5, 1);
+                var v3Pts = Math.Round(_token.HolderScore * 2.5, 1);
+                var v4Pts = _token.VelocityScore * 2;
+                var v5Pts = _token.SmartMoneyScore * 2;
+                var v6Pts = _token.SocialScore;
+                var layerSubtotal = v2Pts + v3Pts + v4Pts + v5Pts + v6Pts;
+                // Final score v interní 0-150 scale (CurrentScore = FinalScore/10).
+                var finalRaw = (_token.CurrentScore ?? 0) * 10;
+            }
             <div class="card pipe-card h-detail-chart">
                 <div class="card-header py-2 px-2">
                     <strong>Vrstvy V2-V6</strong>
-                    <span class="badge bg-purple ms-auto">@_token.Subtotal.ToString("0.00") subtotal</span>
+                    <span class="badge bg-purple ms-auto">@layerSubtotal.ToString("0") / 100 subtotal</span>
                 </div>
                 <div class="card-body p-0 pipe-scroll">
                     <div class="layer-grid">
                         <div class="layer-head">
                             <span>Vrstva</span>
                             <span class="text-center">Score</span>
-                            <span class="text-end">Váha</span>
+                            <span class="text-end">Body</span>
                         </div>
                         <div class="layer-row">
                             <span class="layer-name">V2 Dev Wallet</span>
                             <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.DevWalletScore)">@_token.DevWalletScore</span> <span class="text-muted small">/10</span></span>
-                            <span class="text-end text-muted small">25%</span>
+                            <span class="text-end text-muted small">@v2Pts.ToString("0") / 25</span>
                         </div>
                         <div class="layer-row">
                             <span class="layer-name">V3 Holders</span>
                             <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.HolderScore)">@_token.HolderScore</span> <span class="text-muted small">/10</span></span>
-                            <span class="text-end text-muted small">25%</span>
+                            <span class="text-end text-muted small">@v3Pts.ToString("0") / 25</span>
                         </div>
                         <div class="layer-row">
                             <span class="layer-name">V4 Velocity</span>
                             <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.VelocityScore)">@_token.VelocityScore</span> <span class="text-muted small">/10</span></span>
-                            <span class="text-end text-muted small">20%</span>
+                            <span class="text-end text-muted small">@v4Pts / 20</span>
                         </div>
                         <div class="layer-row">
                             <span class="layer-name">
@@ -150,32 +173,30 @@ else
                                 @if (_token.SmartMoneyScore >= 9) { <span class="badge bg-orange ms-1">🔥</span> }
                             </span>
                             <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.SmartMoneyScore)">@_token.SmartMoneyScore</span> <span class="text-muted small">/10</span></span>
-                            <span class="text-end text-muted small">20%</span>
+                            <span class="text-end text-muted small">@v5Pts / 20</span>
                         </div>
                         <div class="layer-row">
                             <span class="layer-name">V6 Social</span>
                             <span class="text-center"><span class="@UiFormatters.LayerScoreColor(_token.SocialScore)">@_token.SocialScore</span> <span class="text-muted small">/10</span></span>
-                            <span class="text-end text-muted small">10%</span>
+                            <span class="text-end text-muted small">@v6Pts / 10</span>
                         </div>
                         <div class="layer-divider"></div>
                         <div class="layer-row layer-summary">
-                            <span class="layer-name">Subtotal</span>
-                            <span class="text-center"><strong>@_token.Subtotal.ToString("0.00")</strong></span>
-                            <span class="text-end text-muted small">/10</span>
+                            <span class="layer-name">Subtotal (V2-V6)</span>
+                            <span class="text-center"><strong>@layerSubtotal.ToString("0")</strong></span>
+                            <span class="text-end text-muted small">/ 100</span>
                         </div>
                         <div class="layer-row layer-summary">
                             <span class="layer-name">× Narrative</span>
-                            <span class="text-center"><strong>@_token.NarrativeMultiplier.ToString("0.0")</strong></span>
-                            <span class="text-end text-muted small">multi</span>
+                            <span class="text-center"><strong>×@_token.NarrativeMultiplier.ToString("0.00")</strong></span>
+                            <span class="text-end text-muted small">0.7–1.5</span>
                         </div>
                         <div class="layer-row layer-final">
                             <span class="layer-name"><strong>= Final</strong></span>
                             <span class="text-center">
-                                <span class="@UiFormatters.FinalScoreClass(_token.CurrentScore)" style="font-size:1rem">
-                                    @UiFormatters.FormatFinalScore(_token.CurrentScore)
-                                </span>
+                                <ScoreBadge Score="_token.CurrentScore" />
                             </span>
-                            <span class="text-end text-muted small">/15</span>
+                            <span class="text-end text-muted small">@finalRaw.ToString("0") / 150</span>
                         </div>
                     </div>
                 </div>
@@ -219,20 +240,26 @@ else
             </div>
         </div>
 
-        <!-- ===== Actions ===== -->
+        <!-- ===== External links ===== -->
         <div class="col-12">
             <div class="card">
-                <div class="card-body">
+                <div class="card-body py-2">
                     <div class="btn-list">
-                        <button class="btn btn-success" disabled><i class="ti ti-bolt me-1"></i>Execute Buy (mock)</button>
-                        <button class="btn btn-warning" disabled><i class="ti ti-eye me-1"></i>Watch manually</button>
-                        <button class="btn btn-danger" disabled><i class="ti ti-ban me-1"></i>Blacklist creator</button>
-                        <a href="https://dexscreener.com/solana/@_token.Address" target="_blank" class="btn btn-outline-primary">
+                        <a href="https://dexscreener.com/solana/@_token.Address" target="_blank" class="btn btn-outline-primary btn-sm">
                             <i class="ti ti-external-link me-1"></i>DexScreener
                         </a>
-                        <a href="https://gmgn.ai/sol/token/@_token.Address" target="_blank" class="btn btn-outline-primary">
+                        <a href="https://gmgn.ai/sol/token/@_token.Address" target="_blank" class="btn btn-outline-primary btn-sm">
                             <i class="ti ti-external-link me-1"></i>GMGN
                         </a>
+                        <a href="https://pump.fun/coin/@_token.Address" target="_blank" class="btn btn-outline-primary btn-sm">
+                            <i class="ti ti-external-link me-1"></i>Pump.fun
+                        </a>
+                        <a href="https://solscan.io/token/@_token.Address" target="_blank" class="btn btn-outline-primary btn-sm">
+                            <i class="ti ti-external-link me-1"></i>Solscan
+                        </a>
+                        <span class="ms-auto text-muted small align-self-center">
+                            Trading layer není napojený — pozice vznikají v DryRun automaticky pro StrongBuy decisions.
+                        </span>
                     </div>
                 </div>
             </div>
