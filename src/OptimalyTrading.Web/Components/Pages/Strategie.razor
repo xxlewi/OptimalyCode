@@ -1,0 +1,216 @@
+@page "/strategie"
+@rendermode InteractiveServer
+@inject IServiceScopeFactory ScopeFactory
+@inject IStrategyRegistry StrategyRegistry
+@inject IExecutionService Executor
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.DependencyInjection
+@using OptimalyTrading.Application.Interfaces
+@using OptimalyTrading.Domain.Entities
+@using OptimalyTrading.Domain.Enums
+@using OptimalyTrading.Infrastructure.Persistence
+@using OptimalyTrading.Web.Helpers
+
+<PageTitle>Strategie — OptimalyTrading</PageTitle>
+
+<!-- ===== EXECUTOR MODE BADGE + STRATEGY REGISTRY ===== -->
+<div class="card pipe-card mt-3 mb-3" style="border:1px solid rgba(99,102,241,0.4)">
+    <div class="card-header py-2 d-flex flex-wrap align-items-center gap-2">
+        <strong>🎯 Strategie</strong>
+        <HelpIcon Text="Phase 8 fast-track strategie + production executor. Smart Money Follow / Reputation Gate / Cluster Sniper publikují signaly, StrategySignalConsumerWorker je převádí na pozice. Latency timestampy umožňují per-strategy performance analysis." />
+        <span class="ms-auto small">
+            Executor:
+            @{
+                var modeName = (ExecutionMode)Executor.ExecutionMode;
+                var modeBadgeClass = modeName == ExecutionMode.Real ? "bg-red" : modeName == ExecutionMode.Manual ? "bg-yellow" : "bg-blue-lt";
+                var modeIcon = modeName == ExecutionMode.Real ? "ti-bolt-filled" : modeName == ExecutionMode.Manual ? "ti-hand-click" : "ti-test-pipe";
+            }
+            <span class="badge @modeBadgeClass ms-1"><i class="ti @modeIcon me-1"></i>@modeName</span>
+        </span>
+    </div>
+    <div class="card-body py-2">
+        <div class="table-responsive">
+            <table class="table table-sm table-vcenter mb-0">
+                <thead>
+                    <tr>
+                        <th>Strategy</th>
+                        <th>Status</th>
+                        <th class="text-muted">Popis</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in StrategyRegistry.All)
+                    {
+                        <tr>
+                            <td><code>@s.Name</code></td>
+                            <td>
+                                @if (s.Enabled)
+                                {
+                                    <span class="badge bg-green-lt">Enabled</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Disabled</span>
+                                }
+                            </td>
+                            <td class="text-muted small">@s.Description</td>
+                        </tr>
+                    }
+                    @if (StrategyRegistry.All.Count == 0)
+                    {
+                        <tr><td colspan="3" class="text-muted text-center">Žádné strategie registrované.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ===== PER-STRATEGY P&L + LATENCY ===== -->
+<div class="card pipe-card mb-3">
+    <div class="card-header py-2 d-flex align-items-center gap-2">
+        <strong>📊 Per-strategy P&L + Latency</strong>
+        <HelpIcon Text="Agregace pozic dle StrategyName. Win rate = closed positions s positive RealizedPnL. Latence p50/p95: Detect→Decision (jak rychle strategy emituje), Decision→Execute (jak rychle se vytvoří pozice)." />
+        <button class="btn btn-sm btn-outline-secondary ms-auto" @onclick="RefreshAsync" disabled="@_loading">
+            <i class="ti ti-refresh @(_loading ? "spin" : "")"></i> Refresh
+        </button>
+    </div>
+    <div class="card-body py-2">
+        <div class="table-responsive">
+            <table class="table table-sm table-vcenter mb-0">
+                <thead>
+                    <tr>
+                        <th>Strategy</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Open</th>
+                        <th class="text-end">Closed</th>
+                        <th class="text-end">PnL SOL</th>
+                        <th class="text-end">Win rate</th>
+                        <th class="text-end" title="Detect → Decision (strategy emit)">D→Dec p50/p95</th>
+                        <th class="text-end" title="Decision → BuyExecuted (position write)">Dec→Exec p50/p95</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (_rows.Count == 0)
+                    {
+                        <tr><td colspan="8" class="text-muted text-center">Načítání…</td></tr>
+                    }
+                    @foreach (var r in _rows)
+                    {
+                        <tr>
+                            <td><code>@r.Strategy</code></td>
+                            <td class="text-end font-monospace">@r.Total</td>
+                            <td class="text-end font-monospace">@r.Open</td>
+                            <td class="text-end font-monospace">@r.Closed</td>
+                            <td class="text-end font-monospace @(r.PnLSol >= 0 ? "text-green" : "text-red")">
+                                @(r.PnLSol >= 0 ? "+" : "")@r.PnLSol.ToString("0.0000")
+                            </td>
+                            <td class="text-end font-monospace">
+                                @if (r.Closed > 0)
+                                {
+                                    <span class="@(r.WinRatePct >= 50 ? "text-green" : "text-muted")">@r.WinRatePct.ToString("0")%</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="text-end font-monospace small">@FormatLatency(r.DetectToDecisionP50Ms, r.DetectToDecisionP95Ms)</td>
+                            <td class="text-end font-monospace small">@FormatLatency(r.DecisionToExecuteP50Ms, r.DecisionToExecuteP95Ms)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<StrategyStatsRow> _rows = new();
+    private bool _loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_loading) return;
+        _loading = true;
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+
+            // Load + compute aggregate per StrategyName.
+            var positions = await db.Positions.AsNoTracking().ToListAsync();
+            var grouped = positions
+                .GroupBy(p => string.IsNullOrEmpty(p.StrategyName) ? "score" : p.StrategyName)
+                .Select(g => new StrategyStatsRow
+                {
+                    Strategy = g.Key,
+                    Total = g.Count(),
+                    Open = g.Count(p => p.Status == (int)PositionStatus.Open),
+                    Closed = g.Count(p => p.Status == (int)PositionStatus.Closed),
+                    PnLSol = g.Sum(p => p.RealizedPnLSol),
+                    WinRatePct = ComputeWinRate(g),
+                    DetectToDecisionP50Ms = Percentile(g, 0.5, p => DiffMs(p.DetectedAtUtc, p.DecisionAtUtc)),
+                    DetectToDecisionP95Ms = Percentile(g, 0.95, p => DiffMs(p.DetectedAtUtc, p.DecisionAtUtc)),
+                    DecisionToExecuteP50Ms = Percentile(g, 0.5, p => DiffMs(p.DecisionAtUtc, p.BuyExecutedAtUtc)),
+                    DecisionToExecuteP95Ms = Percentile(g, 0.95, p => DiffMs(p.DecisionAtUtc, p.BuyExecutedAtUtc))
+                })
+                .OrderByDescending(r => r.Total)
+                .ToList();
+            _rows = grouped;
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private static decimal ComputeWinRate(IEnumerable<PositionEntity> positions)
+    {
+        var closed = positions.Where(p => p.Status == (int)PositionStatus.Closed).ToList();
+        if (closed.Count == 0) return 0m;
+        var wins = closed.Count(p => p.RealizedPnLSol > 0);
+        return wins * 100m / closed.Count;
+    }
+
+    private static long? Percentile(IEnumerable<PositionEntity> positions, double pct, Func<PositionEntity, long?> selector)
+    {
+        var values = positions.Select(selector).Where(v => v.HasValue).Select(v => v!.Value).OrderBy(v => v).ToList();
+        if (values.Count == 0) return null;
+        var idx = (int)Math.Floor(pct * (values.Count - 1));
+        return values[Math.Clamp(idx, 0, values.Count - 1)];
+    }
+
+    private static long? DiffMs(DateTime? from, DateTime? to)
+    {
+        if (!from.HasValue || !to.HasValue) return null;
+        var ms = (long)(to.Value - from.Value).TotalMilliseconds;
+        return ms < 0 ? null : ms;
+    }
+
+    private static string FormatLatency(long? p50, long? p95)
+    {
+        if (!p50.HasValue || !p95.HasValue) return "—";
+        return $"{p50}ms / {p95}ms";
+    }
+
+    private sealed class StrategyStatsRow
+    {
+        public string Strategy { get; set; } = "";
+        public int Total { get; set; }
+        public int Open { get; set; }
+        public int Closed { get; set; }
+        public decimal PnLSol { get; set; }
+        public decimal WinRatePct { get; set; }
+        public long? DetectToDecisionP50Ms { get; set; }
+        public long? DetectToDecisionP95Ms { get; set; }
+        public long? DecisionToExecuteP50Ms { get; set; }
+        public long? DecisionToExecuteP95Ms { get; set; }
+    }
+}
