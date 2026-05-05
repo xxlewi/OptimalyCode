@@ -102,7 +102,59 @@
                 {
                     <tr style="background:rgba(245,158,11,0.05)">
                         <td colspan="7" class="text-end">
-                            <button class="btn btn-sm btn-success" @onclick="ApproveAll" title="Aplikuj všechny pending">✓ Aplikuj všechny (@_pendingSuggestions.Count)</button>
+                            @if (!_showPreview)
+                            {
+                                <button class="btn btn-sm btn-outline-warning me-1" @onclick="@(() => _showPreview = true)" title="Náhled změn před aplikací">👁 Náhled změn</button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-secondary me-1" @onclick="@(() => _showPreview = false)">Skrýt náhled</button>
+                            }
+                            <button class="btn btn-sm btn-success" @onclick="ApproveAll" title="Aplikuj všechny pending (jen bounds-OK)">✓ Aplikuj všechny (@_pendingSuggestions.Count(s => IsBoundsOk(s)))</button>
+                        </td>
+                    </tr>
+                }
+                @if (_showPreview && _pendingSuggestions.Count > 0)
+                {
+                    <tr style="background:rgba(13,110,253,0.05)">
+                        <td colspan="7" class="p-3">
+                            <strong class="d-block mb-2">📊 Comparison preview — co se změní po Aplikuj všechny:</strong>
+                            <table class="table table-sm mb-0 small">
+                                <thead>
+                                    <tr class="text-muted">
+                                        <th>Klíč</th>
+                                        <th class="text-end">Před</th>
+                                        <th class="text-center">→</th>
+                                        <th class="text-end">Po</th>
+                                        <th class="text-end">Δ %</th>
+                                        <th class="text-center">Aplikuje se?</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var s in _pendingSuggestions)
+                                    {
+                                        var bok = IsBoundsOk(s);
+                                        var changePct = s.OldValue.HasValue && s.OldValue.Value != 0
+                                            ? Math.Round((s.NewValue - s.OldValue.Value) / s.OldValue.Value * 100, 1)
+                                            : 0m;
+                                        <tr class="@(bok ? "" : "text-muted")">
+                                            <td><code>@s.Key</code></td>
+                                            <td class="text-end font-monospace">@(s.OldValue?.ToString("0.0##") ?? "—")</td>
+                                            <td class="text-center text-muted">→</td>
+                                            <td class="text-end font-monospace fw-bold">@s.NewValue.ToString("0.0##")</td>
+                                            <td class="text-end @(changePct > 0 ? "text-green" : "text-red")">@(changePct >= 0 ? "+" : "")@changePct.ToString("0.0")%</td>
+                                            <td class="text-center">
+                                                @if (bok) { <span class="badge bg-green">✓ ANO</span> }
+                                                else { <span class="badge bg-yellow-lt" title="Out-of-bounds — vyžaduje individuální Force klik">⊘ skip (Force only)</span> }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            <div class="small text-muted mt-2">
+                                Bulk approve aplikuje pouze bounds-OK návrhy (@_pendingSuggestions.Count(s => IsBoundsOk(s)) z @_pendingSuggestions.Count).
+                                Out-of-bounds vyžadují individuální „Force" tlačítko v řádku.
+                            </div>
                         </td>
                     </tr>
                 }
@@ -188,6 +240,13 @@
     private List<AdaptiveSettingHistoryEntity> _pendingSuggestions = new();
     private List<AdaptiveSettingHistoryEntity> _history = new();
     private bool _autoApplyEnabled;
+    private bool _showPreview;
+
+    private static bool IsBoundsOk(AdaptiveSettingHistoryEntity s)
+    {
+        var (ok, _) = AdaptiveSettingBounds.Validate(s.Key, s.NewValue, s.OldValue ?? s.NewValue);
+        return ok;
+    }
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 

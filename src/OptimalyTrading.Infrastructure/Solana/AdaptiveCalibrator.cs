@@ -36,6 +36,7 @@ public sealed class AdaptiveCalibrator : BackgroundService
     private readonly IAdaptiveSettingsService _settings;
     private readonly ILogger<AdaptiveCalibrator> _logger;
     private readonly bool _autoApplyEnabled;
+    private readonly int _safeAutoApplyMinSampleSize;
 
     public AdaptiveCalibrator(
         IServiceScopeFactory scopeFactory,
@@ -47,15 +48,13 @@ public sealed class AdaptiveCalibrator : BackgroundService
         _settings = settings;
         _logger = logger;
         _autoApplyEnabled = options.Value.AdaptiveAutoApplyEnabled;
+        _safeAutoApplyMinSampleSize = options.Value.AdaptiveAutoApplySafeMinSampleSize;
     }
-
-    /// <summary>Suggest-only = true → jen log do history, false → auto-apply (s safeguards bounds).</summary>
-    private bool SuggestOnly => !_autoApplyEnabled;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("AdaptiveCalibrator starting, tick={Min}min, window={H}h, autoApply={Mode}",
-            TickInterval.TotalMinutes, CalibrationWindowHours, _autoApplyEnabled);
+        _logger.LogInformation("AdaptiveCalibrator starting, tick={Min}min, window={H}h, autoApply={Mode}, safeAutoMinSample={SafeMin}",
+            TickInterval.TotalMinutes, CalibrationWindowHours, _autoApplyEnabled, _safeAutoApplyMinSampleSize);
 
         try { await Task.Delay(InitialDelay, stoppingToken); }
         catch (OperationCanceledException) { return; }
@@ -96,14 +95,39 @@ public sealed class AdaptiveCalibrator : BackgroundService
 
         var suggestions = ComputeSuggestions(regime, positionStats);
 
-        int applied = 0, suggested = 0;
+        int applied = 0, suggested = 0, safeAutoApplied = 0;
         foreach (var s in suggestions)
         {
             if (ct.IsCancellationRequested) break;
             var current = await _settings.GetAsync(s.Key, s.DefaultValue, ct);
             if (Math.Abs(s.Value - current) < s.MinChangeDelta) continue;
 
-            if (SuggestOnly)
+            // Decision tree:
+            //  AdaptiveAutoApplyEnabled=true                 → vždy auto-apply (po SetAsync bounds)
+            //  AdaptiveAutoApplySafeMinSampleSize > 0
+            //    AND sample ≥ threshold
+            //    AND bounds OK                               → safe auto-apply
+            //  jinak                                         → suggest-only
+            var (boundsOk, _) = AdaptiveSettingBounds.Validate(s.Key, s.Value, current);
+            var safeAutoEligible = !_autoApplyEnabled
+                                && _safeAutoApplyMinSampleSize > 0
+                                && regime.SampleSize >= _safeAutoApplyMinSampleSize
+                                && boundsOk;
+
+            if (_autoApplyEnabled || safeAutoEligible)
+            {
+                var rationale = safeAutoEligible
+                    ? $"safe-auto-applied (sample {regime.SampleSize} ≥ {_safeAutoApplyMinSampleSize}): {s.Rationale}"
+                    : s.Rationale;
+                await _settings.SetAsync(
+                    s.Key, s.Value, "auto", rationale, regime.Id,
+                    sampleSize: regime.SampleSize,
+                    rollingWindowHours: CalibrationWindowHours,
+                    ct: ct);
+                if (safeAutoEligible) safeAutoApplied++;
+                else applied++;
+            }
+            else
             {
                 // Log suggestion bez aplikace.
                 _logger.LogInformation(
@@ -113,19 +137,10 @@ public sealed class AdaptiveCalibrator : BackgroundService
                 await LogSuggestionAsync(db, s, current, regime.Id, ct);
                 suggested++;
             }
-            else
-            {
-                await _settings.SetAsync(
-                    s.Key, s.Value, "auto", s.Rationale, regime.Id,
-                    sampleSize: regime.SampleSize,
-                    rollingWindowHours: CalibrationWindowHours,
-                    ct: ct);
-                applied++;
-            }
         }
 
-        _logger.LogInformation("AdaptiveCalibrator tick: {Suggested} suggested, {Applied} applied (total candidates {Total})",
-            suggested, applied, suggestions.Count);
+        _logger.LogInformation("AdaptiveCalibrator tick: {Suggested} suggested, {SafeAuto} safe-auto, {Applied} full-auto (total candidates {Total})",
+            suggested, safeAutoApplied, applied, suggestions.Count);
     }
 
     private static async Task LogSuggestionAsync(

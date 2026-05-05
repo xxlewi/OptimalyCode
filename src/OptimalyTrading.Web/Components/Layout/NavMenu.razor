@@ -1,5 +1,9 @@
 @inject IPipelineDataService PipelineService
+@inject IServiceScopeFactory ScopeFactory
 @implements IDisposable
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.DependencyInjection
+@using OptimalyTrading.Infrastructure.Persistence
 
 <header class="navbar navbar-expand-md d-print-none py-1">
     <div class="container-xl">
@@ -44,9 +48,16 @@
                     </NavLink>
                 </li>
                 <li class="nav-item">
-                    <NavLink class="nav-link" href="/adaptive">
+                    <NavLink class="nav-link position-relative" href="/adaptive">
                         <span class="nav-link-icon"><i class="ti ti-adjustments"></i></span>
                         <span class="nav-link-title">Adaptivní</span>
+                        @if (_pendingSuggestionsCount > 0)
+                        {
+                            <span class="badge bg-yellow position-absolute" style="top:2px;right:-4px;font-size:0.65rem;padding:2px 5px"
+                                  title="@_pendingSuggestionsCount pending suggestion(s) k revizi">
+                                @_pendingSuggestionsCount
+                            </span>
+                        }
                     </NavLink>
                 </li>
                 <li class="nav-item">
@@ -77,11 +88,39 @@
 
 @code {
     private PipelineStatsDto _stats = new();
+    private int _pendingSuggestionsCount;
+    private System.Threading.Timer? _refreshTimer;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         _stats = PipelineService.GetStats();
         PipelineService.OnPipelineUpdated += HandleUpdated;
+        await RefreshPendingCountAsync();
+        // Refresh badge periodicky (každých 30s) — calibrator tikne hodinu, ale i tak.
+        _refreshTimer = new System.Threading.Timer(async _ =>
+        {
+            await RefreshPendingCountAsync();
+            await InvokeAsync(StateHasChanged);
+        }, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    private async Task RefreshPendingCountAsync()
+    {
+        try
+        {
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TradingDbContext>();
+            // Pending = nejnovější event per klíč je "suggested" (replikace logiky z /adaptive).
+            var recent = await db.AdaptiveSettingHistory
+                .OrderByDescending(h => h.ChangedAtUtc)
+                .Take(200)
+                .Select(h => new { h.Key, h.Source, h.Id })
+                .ToListAsync();
+            _pendingSuggestionsCount = recent
+                .GroupBy(h => h.Key)
+                .Count(g => g.First().Source == "suggested");
+        }
+        catch { /* fail-silent — badge se prostě neukáže */ }
     }
 
     private async void HandleUpdated()
@@ -93,5 +132,6 @@
     public void Dispose()
     {
         PipelineService.OnPipelineUpdated -= HandleUpdated;
+        _refreshTimer?.Dispose();
     }
 }
