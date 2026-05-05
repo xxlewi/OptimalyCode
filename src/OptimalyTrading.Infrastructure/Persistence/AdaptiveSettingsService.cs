@@ -75,6 +75,30 @@ public sealed class AdaptiveSettingsService : IAdaptiveSettingsService
         var oldValue = existing?.Value;
         var now = DateTime.UtcNow;
 
+        // Phase 4 safeguard — kontrola bounds + rate limit (kromě "manual" které smí user override violate).
+        if (source != "manual")
+        {
+            var (ok, reason) = Solana.AdaptiveSettingBounds.Validate(key, value, oldValue ?? value);
+            if (!ok)
+            {
+                _logger.LogWarning("AdaptiveSetting {Key}: rejected (source={Source}, reason={Reason})",
+                    key, source, reason);
+                // Audit rejection bez aplikace.
+                db.AdaptiveSettingHistory.Add(new AdaptiveSettingHistoryEntity
+                {
+                    Key = key,
+                    OldValue = oldValue,
+                    NewValue = value,
+                    Source = "rejected",
+                    ChangedAtUtc = now,
+                    MarketRegimeSnapshotId = regimeSnapshotId,
+                    Rationale = $"REJECTED: {reason}"
+                });
+                await db.SaveChangesAsync(ct);
+                return;
+            }
+        }
+
         if (existing == null)
         {
             db.AdaptiveSettings.Add(new AdaptiveSettingEntity

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using OptimalyTrading.Application.Interfaces;
 using OptimalyTrading.Domain.Entities;
 using OptimalyTrading.Infrastructure.Persistence;
@@ -31,27 +32,30 @@ public sealed class AdaptiveCalibrator : BackgroundService
     /// <summary>Window pro kalibraci — 24h dává rozumný balance: aktuální data, statisticky validní.</summary>
     private const int CalibrationWindowHours = 24;
 
-    /// <summary>Suggest-only mode — true = jen log, neaplikuje. Default true pro safety.</summary>
-    private const bool SuggestOnly = true;
-
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IAdaptiveSettingsService _settings;
     private readonly ILogger<AdaptiveCalibrator> _logger;
+    private readonly bool _autoApplyEnabled;
 
     public AdaptiveCalibrator(
         IServiceScopeFactory scopeFactory,
         IAdaptiveSettingsService settings,
+        IOptions<SolanaOptions> options,
         ILogger<AdaptiveCalibrator> logger)
     {
         _scopeFactory = scopeFactory;
         _settings = settings;
         _logger = logger;
+        _autoApplyEnabled = options.Value.AdaptiveAutoApplyEnabled;
     }
+
+    /// <summary>Suggest-only = true → jen log do history, false → auto-apply (s safeguards bounds).</summary>
+    private bool SuggestOnly => !_autoApplyEnabled;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("AdaptiveCalibrator starting, tick={Min}min, window={H}h, suggestOnly={Mode}",
-            TickInterval.TotalMinutes, CalibrationWindowHours, SuggestOnly);
+        _logger.LogInformation("AdaptiveCalibrator starting, tick={Min}min, window={H}h, autoApply={Mode}",
+            TickInterval.TotalMinutes, CalibrationWindowHours, _autoApplyEnabled);
 
         try { await Task.Delay(InitialDelay, stoppingToken); }
         catch (OperationCanceledException) { return; }
