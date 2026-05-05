@@ -42,8 +42,12 @@ public sealed class ExecutionWorker : BackgroundService
     private static readonly TimeSpan MaxHoldDuration = TimeSpan.FromHours(4);
     private const decimal TimeExitMinPeak = 1.2m;
 
-    /// <summary>Min FinalScore pro DryRun auto-buy. 75 zachycuje Buy + StrongBuy (FinalScore 75+).</summary>
+    /// <summary>Min FinalScore pro live DryRun auto-buy. 75 zachycuje Buy + StrongBuy (kvalitní signál).</summary>
     private const int MinFinalScoreForAutoBuy = 75;
+
+    /// <summary>Min FinalScore pro retroaktivní backfill — 60 zahrnuje i Watch bracket pro
+    /// statisticky robustnější backtest (~4× víc pozic). Live AutoBuy zůstává přísnější.</summary>
+    private const int MinFinalScoreForBackfill = 60;
 
     /// <summary>Lookback pro live AutoBuy — decisions z posledních 2h ještě bez pozice.</summary>
     private static readonly TimeSpan AutoBuyLookback = TimeSpan.FromHours(2);
@@ -108,10 +112,10 @@ public sealed class ExecutionWorker : BackgroundService
 
     private async Task BackfillHistoricalDecisionsAsync(TradingDbContext db, IExecutionService executor, CancellationToken ct)
     {
-        // VŠECHNA decisions co prošla buy thresholdem a ještě nemají pozici.
-        // Naprosto bez time filtru — chceme retroaktivní backtest na všech historických signálech.
+        // Backfill používá širší threshold než live AutoBuy — chceme statisticky robustní backtest.
+        // Watch bracket (60-74) typicky 4× víc decisions než Buy (75-99) → richer dataset.
         var historicalDecisions = await db.DecisionLogs
-            .Where(d => d.FinalScore >= MinFinalScoreForAutoBuy && d.MarketCapSolAtDecision > 0)
+            .Where(d => d.FinalScore >= MinFinalScoreForBackfill && d.MarketCapSolAtDecision > 0)
             .OrderBy(d => d.DecidedAtUtc)  // chronologicky kvůli "as-if-live" simulaci
             .ToListAsync(ct);
 
