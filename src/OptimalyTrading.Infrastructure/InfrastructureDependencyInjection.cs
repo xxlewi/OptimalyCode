@@ -69,6 +69,12 @@ public static class InfrastructureDependencyInjection
         services.AddSingleton<IStrategy>(sp => sp.GetRequiredService<ReputationGateStrategy>());
         services.AddHostedService(sp => sp.GetRequiredService<ReputationGateStrategy>());
 
+        // Phase 8.4 Cluster Sniper strategy — 3+ wallets ze známého clusteru kupí stejný mint <10s.
+        services.Configure<ClusterSniperOptions>(configuration.GetSection(ClusterSniperOptions.SectionName));
+        services.AddSingleton<ClusterSniperStrategy>();
+        services.AddSingleton<IStrategy>(sp => sp.GetRequiredService<ClusterSniperStrategy>());
+        services.AddHostedService(sp => sp.GetRequiredService<ClusterSniperStrategy>());
+
         // Phase 7 Alerts (Discord webhook + Telegram bot) — singleton HttpClient pro lehkou
         // POST koncovku, oba kanály opt-in přes appsettings (Alerts:Discord:Enabled, Alerts:Telegram:Enabled).
         services.Configure<AlertOptions>(configuration.GetSection(AlertOptions.SectionName));
